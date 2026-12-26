@@ -1,0 +1,140 @@
+{
+ "title": "Sample (install test)",
+ "slug": "sample",
+ "voice": "voice.mp3",
+ "words": "words.json",
+ "tail": 0.8,
+ "look": {
+  "grade": "warm"
+ },
+ "music": null,
+ "images": {
+  "street": "img/set_street.png",
+  "troffea_stand": "img/troffea_stand.png",
+  "troffea_dance_a": "img/troffea_dance_a.png",
+  "troffea_dance_b": "img/troffea_dance_b.png",
+  "troffea_spin": "img/troffea_spin.png",
+  "troffea_tired": "img/troffea_tired.png",
+  "troffea_kneel": "img/troffea_kneel.png",
+  "troffea_shrine": "img/troffea_shrine.png"
+ },
+ "motion": {
+  "cast": {
+   "troffea": {
+    "troffea_stand": [],
+    "troffea_dance_a": [
+     "dance"
+    ],
+    "troffea_dance_b": [
+     "dance"
+    ],
+    "troffea_spin": [
+     "dance",
+     "spin",
+     "week"
+    ],
+    "troffea_tired": [
+     "death",
+     "tired",
+     "week",
+     "either"
+    ],
+    "troffea_kneel": [
+     "impact",
+     "death",
+     "stop",
+     "tired"
+    ],
+    "troffea_shrine": [
+     "cross",
+     "shrine",
+     "shoes",
+     "stopped"
+    ]
+   }
+  },
+  "loops": {
+   "troffea_dance_a": "troffea_dance_b"
+  },
+  "sprites": {},
+  "kinds": {}
+ },
+ "shots": [
+  {
+   "id": "s01",
+   "say": "The woman stepped out of her front door",
+   "set": "street",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "troffea_stand",
+     "x": 380,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "neutral",
+     "expr": [
+      {
+       "at": "door",
+       "eyes": "bored"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "say": "and started dancing in the street.",
+   "set": "street",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "troffea_dance_a",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "say": "There was no music",
+   "set": "street",
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     930,
+     1.05
+    ]
+   ],
+   "layers": [
+    {
+     "img": "troffea_dance_b",
+     "x": 620,
+     "y": 1620,
+     "h": 900,
+     "eyes": "bored"
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "say": "and she wasn't smiling,",
+   "set": "street",
+   "layers": [
+    {
+     "img": "troffea_dance_a",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "deadpan"
+    }
+   ]
+  }
+ ]
+}

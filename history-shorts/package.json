@@ -1,0 +1,14 @@
+{
+  "name": "history-shorts",
+  "private": true,
+  "description": "Claude skill: true history stories into Voggle-style 9:16 Shorts (Higgsfield pictures, 2D motion, cartoon eyes)",
+  "engines": {"node": ">=18"},
+  "dependencies": {
+    "@remotion/bundler": "4.0.290",
+    "@remotion/google-fonts": "4.0.290",
+    "@remotion/renderer": "4.0.290",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.290"
+  }
+}

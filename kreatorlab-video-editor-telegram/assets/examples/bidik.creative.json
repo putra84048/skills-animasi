@@ -1,0 +1,90 @@
+{
+  "_note": "BIDIK sample, timothy.mp4 section on childhood imagination ('Mimpi apapun, kita imajinatif ... main pakai kursi ... gue bayangin itu sebagai kastil ... pengen jadi astronot ... oh mimpi jangan ketinggian ... mimpinya dibunuh sama orang-orang di sekitar kita').",
+  "style": "bidik",
+  "concept": {
+    "idea": "as kids we turned a chair into a castle; then people told us not to dream so high",
+    "signature": "the TV: the speaker plays on an old wooden set, what people said comes up as subtitles, it switches off on 'kita'"
+  },
+  "emphasize": [
+    3,
+    10,
+    40,
+    56,
+    62
+  ],
+  "end_hold": 1.4,
+  "overlays": [
+    {
+      "type": "Fokus",
+      "start": "w:0-0.05",
+      "end": "w:3e+0.3",
+      "at": "w:2"
+    },
+    {
+      "type": "Coret",
+      "start": "w:16-0.1",
+      "end": "w:29e+0.6",
+      "items": [
+        {
+          "icon": "kursi",
+          "at": "w:18",
+          "label": "kursi"
+        },
+        {
+          "icon": "kastil",
+          "at": "w:27",
+          "label": "kastil",
+          "labelAt": "w:28"
+        }
+      ]
+    },
+    {
+      "type": "Kaset",
+      "start": "w:41-0.35",
+      "end": "w:44e+0.5",
+      "title": "Pengen jadi astronot",
+      "titleAt": "w:42"
+    },
+    {
+      "type": "Tracking",
+      "start": "w:52-0.05",
+      "end": "w:52e+0.5",
+      "mode": "ff"
+    },
+    {
+      "type": "Coret",
+      "start": "w:63-0.1",
+      "end": "w:72e",
+      "items": [
+        {
+          "icon": "bintang",
+          "at": "w:64",
+          "label": "mimpi",
+          "cross": "w:66"
+        }
+      ],
+      "layout": "right"
+    },
+    {
+      "type": "TvPage",
+      "start": "w:73-0.1",
+      "end": "end",
+      "signature": true,
+      "offAt": "w:95e",
+      "lines": [
+        {
+          "text": "gak punya modal",
+          "at": "w:76"
+        },
+        {
+          "text": "gak bisa jadi itu",
+          "at": "w:85"
+        },
+        {
+          "text": "mimpinya dibunuh",
+          "at": "w:89"
+        }
+      ]
+    }
+  ]
+}

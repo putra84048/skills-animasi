@@ -1,0 +1,52 @@
+{
+ "gaya": "kalem",
+ "judul": ["TELUR", "SIAPA INI?"],
+ "seri": ["DUNIA", "NABEL"],
+ "bagian_berikut": "Bagian 3: Telur Balado",
+ "nama_berkas": "telur-siapa-ini",
+ "bahasa": "id",
+ "fps": 30,
+ "mulai": 0.30,
+ "kartu": 2.6,
+ "penutur": {
+  "nabel": {"label": null, "warna": "putih"},
+  "ibu": {"label": "IBU", "warna": "pink"},
+  "bapak": {"label": "BAPAK", "warna": "hijau"},
+  "kakek": {"label": "KAKEK SALIM", "warna": "oranye"}
+ },
+ "baris": [
+  {"berkas": "01_nabel", "penutur": "nabel", "teks": "Telur di rumah | nambah dua. | Ibu | makin pusing.", "jeda": 0.25},
+  {"berkas": "02_ibu", "penutur": "ibu", "teks": "Ini telur siapa? | Nggak ada | yang beli!", "jeda": 0.25},
+  {"berkas": "03_nabel", "penutur": "nabel", "teks": "Bapak | pura-pura | minum teh. | Gelasnya | kosong.", "jeda": 0.25},
+  {"berkas": "04_bapak", "penutur": "bapak", "teks": "Mungkin... | ayamnya | nyasar?", "jeda": 0.40},
+  {"berkas": "05_nabel", "penutur": "nabel", "teks": "Kita nggak | punya ayam. | Jadi malemnya, | gue balik | ke pos ronda.", "jeda": 0.25},
+  {"berkas": "06_kakek", "penutur": "kakek", "teks": "Itu dari Kakek. | Uang muka. | Dadar kan | butuh | dua telur.", "jeda": 0.25},
+  {"berkas": "07_nabel", "penutur": "nabel", "teks": "Terus Kakek | ngeluarin | dua telur lagi. | Dari dalem | peci.", "jeda": 0.25},
+  {"berkas": "08_kakek", "penutur": "kakek", "teks": "Buat lusa. | Telur balado.", "jeda": 0.40},
+  {"berkas": "09_nabel", "penutur": "nabel", "teks": "Jam dua, | Bapak dateng | bawa wajan. | Tapi | di belakangnya... | ada Ibu.", "jeda": 0.20},
+  {"berkas": "10_ibu", "penutur": "ibu", "teks": "Mulai sekarang, | masaknya | rame-rame | di sini.", "jeda": 0.40},
+  {"berkas": "11_nabel", "penutur": "nabel", "teks": "Sekarang | pos ronda | jadi | warung dadar. | Gue? | Tetep | alergi telur.", "jeda": 0.0}
+ ],
+ "koreksi": {
+  "01_nabel": {"5": [2.33, 2.55], "6": [2.58, 2.98], "7": [3.08, 3.62]},
+  "11_nabel": {"6": [2.72, 3.10], "7": [3.48, 3.72], "8": [3.74, 4.12], "9": [4.16, 4.56]}
+ },
+ "musik": {
+  "bagian": [
+   {"dari": 0, "suasana": "jenaka"},
+   {"dari": "05_nabel@jadi-0.35", "suasana": "malam"},
+   {"dari": "09_nabel-0.10", "suasana": "tegang"},
+   {"dari": "10_ibu-0.05", "suasana": "hangat"},
+   {"dari": "11_nabel-0.05", "suasana": "jenaka", "kuat": 0.9}
+  ],
+  "aksen": [
+   {"bunyi": "sengat", "di": "02_ibu"},
+   {"bunyi": "ting", "di": "03_nabel@kosong"},
+   {"bunyi": "boing", "di": "04_bapak@nyasar"},
+   {"bunyi": "desir", "di": "05_nabel@jadi-0.05"},
+   {"bunyi": "kilau", "di": "07_nabel@peci"},
+   {"bunyi": "ungkap", "di": "09_nabel@ibu"},
+   {"bunyi": "wahwah", "di": "11_nabel@alergi"}
+  ]
+ }
+}

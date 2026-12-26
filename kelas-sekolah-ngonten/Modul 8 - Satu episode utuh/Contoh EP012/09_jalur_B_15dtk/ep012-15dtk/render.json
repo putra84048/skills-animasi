@@ -1,0 +1,15 @@
+{
+ "page": "scene.html",
+ "durasi": 16.1,
+ "fps": 30,
+ "judul": "EP012 16 dtk (engine)",
+ "out": "EP012_16dtk_engine.mp4",
+ "still": [
+  2.5,
+  5.8,
+  8.8,
+  12.4,
+  14.5
+ ],
+ "contoh": true
+}

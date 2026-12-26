@@ -1,0 +1,1636 @@
+{
+ "title": "The Dancing Plague of 1518",
+ "slug": "dancing-plague",
+ "voice": "voice-tight.wav",
+ "words": "words-tight.json",
+ "tail": 0.8,
+ "look": {
+  "grade": "warm"
+ },
+ "music": null,
+ "images": {
+  "street": "img/set_street.png",
+  "cathedral": "img/set_cathedral.png",
+  "study": "img/set_study.png",
+  "council": "img/set_council.png",
+  "guildhall": "img/set_guildhall.png",
+  "horsemarket": "img/set_horsemarket.png",
+  "grainmarket": "img/set_grainmarket.png",
+  "shrine": "img/set_shrine.png",
+  "crowd": "img/scene_crowd.png",
+  "collapse": "img/scene_collapse.png",
+  "chronicle": "img/scene_chronicle.png",
+  "map": "img/scene_map.png",
+  "hero_band": "img/scene_hero_band.png",
+  "troffea_stand": "img/troffea_stand.png",
+  "troffea_dance_a": "img/troffea_dance_a.png",
+  "troffea_dance_b": "img/troffea_dance_b.png",
+  "troffea_tired": "img/troffea_tired.png",
+  "troffea_shrine": "img/troffea_shrine.png",
+  "troffea_spin": "img/troffea_spin.png",
+  "troffea_kneel": "img/troffea_kneel.png",
+  "doctor_a_stand": "img/doctor_a_stand.png",
+  "doctor_a_point": "img/doctor_a_point.png",
+  "doctor_a_dance": "img/doctor_a_dance.png",
+  "doctor_a_think": "img/doctor_a_think.png",
+  "doctor_a_shrug": "img/doctor_a_shrug.png",
+  "doctor_b_flask": "img/doctor_b_flask.png",
+  "doctor_b_raise": "img/doctor_b_raise.png",
+  "council_stand": "img/council_stand.png",
+  "council_point": "img/council_point.png",
+  "council_cross": "img/council_cross.png",
+  "council_shout": "img/council_shout.png",
+  "council_stop": "img/council_stop.png",
+  "carpenter": "img/carpenter.png",
+  "carpenter_hammer": "img/carpenter_hammer.png",
+  "tanner": "img/tanner.png",
+  "tanner_shrug": "img/tanner_shrug.png",
+  "drummer": "img/drummer.png",
+  "drummer_b": "img/drummer_b.png",
+  "fiddler": "img/fiddler.png",
+  "fiddler_b": "img/fiddler_b.png",
+  "piper": "img/piper.png",
+  "piper_b": "img/piper_b.png",
+  "horner": "img/horner.png",
+  "horner_b": "img/horner_b.png",
+  "dancer_m": "img/dancer_m.png",
+  "dancer_m_b": "img/dancer_m_b.png",
+  "dancer_f": "img/dancer_f.png",
+  "dancer_f_b": "img/dancer_f_b.png",
+  "dancer_old": "img/dancer_old.png",
+  "dancer_old_b": "img/dancer_old_b.png",
+  "dancer_down": "img/dancer_down.png",
+  "priest_shoes": "img/priest_shoes.png",
+  "priest_cross": "img/priest_cross.png",
+  "devil": "img/devil.png",
+  "coins": "img/coins.png",
+  "hand_point": "img/hand_point.png",
+  "hand_quill": "img/hand_quill.png",
+  "coin_single": "img/coin_single.png",
+  "shoe_red": "img/shoe_red.png",
+  "cross_wood": "img/cross_wood.png",
+  "plank": "img/plank.png",
+  "dust_puff": "img/dust_puff.png",
+  "decree": "img/decree.png",
+  "fg_shoulder": "img/fg_shoulder.png",
+  "hat_beret": "img/hat_beret.png"
+ },
+ "motion": {
+  "cast": {
+   "troffea": {
+    "troffea_stand": [],
+    "troffea_dance_a": [
+     "dance"
+    ],
+    "troffea_dance_b": [
+     "dance"
+    ],
+    "troffea_spin": [
+     "dance",
+     "spin",
+     "week"
+    ],
+    "troffea_tired": [
+     "death",
+     "tired",
+     "week",
+     "either"
+    ],
+    "troffea_kneel": [
+     "impact",
+     "death",
+     "stop",
+     "tired"
+    ],
+    "troffea_shrine": [
+     "cross",
+     "shrine",
+     "shoes",
+     "stopped"
+    ]
+   },
+   "doctor_a": {
+    "doctor_a_stand": [],
+    "doctor_a_point": [
+     "talk",
+     "ruled",
+     "said",
+     "order"
+    ],
+    "doctor_a_think": [
+     "think",
+     "natural",
+     "disease",
+     "knows",
+     "explain"
+    ],
+    "doctor_a_shrug": [
+     "obvious",
+     "neg",
+     "shock",
+     "nobody",
+     "really"
+    ],
+    "doctor_a_dance": [
+     "dance"
+    ]
+   },
+   "doctor_b": {
+    "doctor_b_flask": [],
+    "doctor_b_raise": [
+     "blood",
+     "heat",
+     "overheat",
+     "caused"
+    ]
+   },
+   "council": {
+    "council_stand": [],
+    "council_point": [
+     "order",
+     "work",
+     "told",
+     "sent"
+    ],
+    "council_cross": [
+     "worked",
+     "finally"
+    ],
+    "council_shout": [
+     "bann",
+     "order",
+     "impact",
+     "changed"
+    ],
+    "council_stop": [
+     "neg",
+     "bann",
+     "stop",
+     "mind"
+    ]
+   },
+   "carpenter": {
+    "carpenter": [],
+    "carpenter_hammer": [
+     "work",
+     "stage",
+     "wooden",
+     "went"
+    ]
+   },
+   "tanner": {
+    "tanner": [],
+    "tanner_shrug": [
+     "shock",
+     "halls",
+     "neg",
+     "turn"
+    ]
+   },
+   "priest": {
+    "priest_shoes": [
+     "shoes",
+     "feet"
+    ],
+    "priest_cross": [
+     "cross",
+     "crosses"
+    ]
+   }
+  },
+  "loops": {
+   "dancer_m": "dancer_m_b",
+   "dancer_f": "dancer_f_b",
+   "dancer_old": "dancer_old_b",
+   "drummer": "drummer_b",
+   "fiddler": "fiddler_b",
+   "piper": "piper_b",
+   "horner": "horner_b",
+   "troffea_dance_a": "troffea_dance_b"
+  },
+  "sprites": {
+   "dust_puff": {
+    "dust": true
+   },
+   "coins": {
+    "words": [
+     "paid"
+    ],
+    "mode": "drop",
+    "x": 540,
+    "y": 1880,
+    "h": 420
+   },
+   "coin_single": {
+    "words": [
+     "paid",
+     "pay",
+     "money",
+     "hiring"
+    ],
+    "mode": "rain",
+    "size": 120,
+    "count": 12,
+    "coin": true
+   },
+   "hat_beret": {
+    "words": [
+     "joining",
+     "wild"
+    ],
+    "mode": "burst",
+    "size": 210,
+    "count": 3,
+    "y": 1150,
+    "speed": 1500
+   },
+   "shoe_red": {
+    "words": [
+     "shoes"
+    ],
+    "mode": "toss",
+    "from": [
+     1180,
+     1250
+    ],
+    "arc": 260,
+    "size": 150
+   },
+   "cross_wood": {
+    "words": [
+     "crosses"
+    ],
+    "mode": "prop",
+    "from": "right",
+    "x": 790,
+    "y": 1560,
+    "h": 560
+   },
+   "plank": {
+    "words": [
+     "stages",
+     "wooden"
+    ],
+    "mode": "drop",
+    "x": 560,
+    "y": 1700,
+    "h": 230
+   },
+   "hand_point": {
+    "words": [
+     "told",
+     "ordered"
+    ],
+    "mode": "prop",
+    "from": "left",
+    "x": 230,
+    "y": 860,
+    "h": 560,
+    "bob": "press",
+    "hand": true
+   },
+   "decree": {
+    "words": [
+     "banned"
+    ],
+    "mode": "drop",
+    "x": 540,
+    "y": 1700,
+    "h": 640
+   }
+  },
+  "kinds": {
+   "map": {
+    "kind": "map",
+    "pins": [
+     [
+      705,
+      750
+     ],
+     [
+      270,
+      480
+     ]
+    ]
+   },
+   "chronicle": {
+    "kind": "doc",
+    "at": [
+     150,
+     1330
+    ],
+    "size": 110
+   }
+  },
+  "pen": "hand_quill",
+  "fg": "fg_shoulder",
+  "fgSets": [
+   "street",
+   "horsemarket",
+   "grainmarket"
+  ]
+ },
+ "shots": [
+  {
+   "id": "s01",
+   "say": "The woman stepped out of her front door",
+   "set": "street",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "troffea_stand",
+     "x": 380,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "neutral",
+     "expr": [
+      {
+       "at": "door",
+       "eyes": "bored"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "say": "and started dancing in the street.",
+   "set": "street",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "troffea_dance_a",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "say": "There was no music",
+   "set": "street",
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     930,
+     1.05
+    ]
+   ],
+   "layers": [
+    {
+     "img": "troffea_dance_b",
+     "x": 620,
+     "y": 1620,
+     "h": 900,
+     "eyes": "bored"
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "say": "and she wasn't smiling,",
+   "set": "street",
+   "layers": [
+    {
+     "img": "troffea_dance_a",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "say": "but she didn't stop,",
+   "set": "street",
+   "grade": "gold",
+   "layers": [
+    {
+     "img": "troffea_spin",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s06",
+   "say": "not that night",
+   "set": "street",
+   "grade": "night",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "troffea_dance_a",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "bored"
+    }
+   ]
+  },
+  {
+   "id": "s07",
+   "say": "and not the next day either.",
+   "set": "street",
+   "grade": "natural",
+   "layers": [
+    {
+     "img": "troffea_tired",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "bored",
+     "expr": [
+      {
+       "at": "either",
+       "eyes": "deadpan"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s08",
+   "say": "She danced for nearly a week,",
+   "set": "street",
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     715,
+     1.25
+    ]
+   ],
+   "layers": [
+    {
+     "img": "troffea_tired",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "flip": true,
+     "eyes": "bored",
+     "expr": [
+      {
+       "at": "week",
+       "eyes": "sad"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s09",
+   "say": "and by then, more than 30 other people",
+   "join": "whip",
+   "grade": "warm",
+   "cam": [
+    [
+     540,
+     1110,
+     1.2
+    ],
+    [
+     540,
+     1100,
+     1.24
+    ]
+   ],
+   "layers": [
+    {
+     "img": "crowd",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "say": "had started dancing too.",
+   "set": "street",
+   "layers": [
+    {
+     "img": "dancer_m",
+     "x": 230,
+     "y": 1880,
+     "h": 1250,
+     "eyes": "deadpan",
+     "enter": "drop",
+     "enterAt": "had"
+    },
+    {
+     "img": "dancer_old",
+     "x": 850,
+     "y": 1860,
+     "h": 1200,
+     "eyes": "bored",
+     "enter": "drop",
+     "enterAt": "started"
+    },
+    {
+     "img": "troffea_tired",
+     "x": 540,
+     "y": 1920,
+     "h": 1350,
+     "eyes": "bored"
+    },
+    {
+     "img": "dancer_f",
+     "x": 720,
+     "y": 1700,
+     "h": 1100,
+     "eyes": "deadpan",
+     "enter": "drop",
+     "enterAt": "too"
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "say": "This was Strasbourg",
+   "set": "cathedral",
+   "grade": "gold",
+   "cam": [
+    [
+     540,
+     900,
+     1.15
+    ],
+    [
+     540,
+     960,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "s12",
+   "say": "in July 1518,",
+   "set": "cathedral",
+   "grade": "gold",
+   "cam": [
+    [
+     540,
+     600,
+     1.3
+    ],
+    [
+     540,
+     560,
+     1.36
+    ]
+   ],
+   "punch": [
+    "1518"
+   ]
+  },
+  {
+   "id": "s13",
+   "say": "and the woman was Frau Troffea.",
+   "set": "street",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "troffea_stand",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "neutral",
+     "expr": [
+      {
+       "at": "troffea",
+       "eyes": "deadpan"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "say": "Nobody could explain it,",
+   "set": "street",
+   "layers": [
+    {
+     "img": "council_stand",
+     "x": 300,
+     "y": 1900,
+     "h": 1450,
+     "eyes": "sceptical"
+    },
+    {
+     "img": "troffea_dance_a",
+     "x": 800,
+     "y": 1700,
+     "h": 1000,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s15",
+   "say": "so the city asked its doctors,",
+   "set": "study",
+   "grade": "natural",
+   "layers": [
+    {
+     "img": "doctor_a_stand",
+     "x": 330,
+     "y": 1900,
+     "h": 1450,
+     "eyes": "neutral",
+     "enter": "left",
+     "enterAt": "asked"
+    },
+    {
+     "img": "doctor_b_flask",
+     "x": 790,
+     "y": 1920,
+     "h": 1350,
+     "eyes": "neutral",
+     "enter": "right",
+     "enterAt": "doctors"
+    }
+   ]
+  },
+  {
+   "id": "s16",
+   "say": "and the doctors ruled out",
+   "set": "study",
+   "layers": [
+    {
+     "img": "doctor_a_point",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "sceptical"
+    }
+   ]
+  },
+  {
+   "id": "s17",
+   "say": "curses and demons.",
+   "set": "study",
+   "grade": "red",
+   "layers": [
+    {
+     "img": "devil",
+     "x": 540,
+     "y": 1700,
+     "h": 1100,
+     "eyes": "sly",
+     "prop": true,
+     "enter": "drop",
+     "enterAt": "curses",
+     "exit": "right",
+     "exitAt": "demons",
+     "mouth": "teeth"
+    }
+   ]
+  },
+  {
+   "id": "s18",
+   "say": "It was a natural disease,",
+   "set": "study",
+   "grade": "natural",
+   "layers": [
+    {
+     "img": "doctor_a_point",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "happy"
+    }
+   ]
+  },
+  {
+   "id": "s19",
+   "say": "they said, caused by overheated blood.",
+   "set": "study",
+   "layers": [
+    {
+     "img": "doctor_b_flask",
+     "x": 540,
+     "y": 2000,
+     "h": 1700,
+     "eyes": "neutral"
+    }
+   ]
+  },
+  {
+   "id": "s20",
+   "say": "So the cure was obvious:",
+   "set": "study",
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     750,
+     1.2
+    ]
+   ],
+   "layers": [
+    {
+     "img": "doctor_a_stand",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "sly"
+    }
+   ]
+  },
+  {
+   "id": "s21",
+   "say": "they had to dance it out.",
+   "set": "study",
+   "grade": "gold",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "doctor_a_dance",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "deadpan",
+     "mouth": "laugh"
+    }
+   ]
+  },
+  {
+   "id": "s22",
+   "say": "And the city council got to work.",
+   "set": "council",
+   "grade": "gold",
+   "layers": [
+    {
+     "img": "council_stand",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "neutral",
+     "swap": [
+      {
+       "at": "work",
+       "img": "council_point"
+      }
+     ],
+     "expr": [
+      {
+       "at": "work",
+       "eyes": "angry"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s23",
+   "say": "The carpenters and the tanners",
+   "set": "guildhall",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "carpenter",
+     "x": 320,
+     "y": 1900,
+     "h": 1400,
+     "eyes": "neutral",
+     "enter": "left",
+     "enterAt": "carpenters"
+    },
+    {
+     "img": "tanner",
+     "x": 770,
+     "y": 1900,
+     "h": 1400,
+     "eyes": "bored",
+     "enter": "right",
+     "enterAt": "tanners"
+    }
+   ]
+  },
+  {
+   "id": "s24",
+   "say": "were told to turn their guild halls",
+   "set": "guildhall",
+   "layers": [
+    {
+     "img": "carpenter",
+     "x": 560,
+     "y": 1880,
+     "h": 1300,
+     "eyes": "worried"
+    },
+    {
+     "img": "tanner",
+     "x": 860,
+     "y": 1860,
+     "h": 1250,
+     "eyes": "worried",
+     "swap": [
+      {
+       "at": "halls",
+       "img": "tanner_shrug"
+      }
+     ],
+     "expr": [
+      {
+       "at": "halls",
+       "eyes": "shocked"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s25",
+   "say": "into dance floors.",
+   "set": "guildhall",
+   "grade": "gold",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "dancer_m",
+     "x": 250,
+     "y": 1850,
+     "h": 1200,
+     "eyes": "deadpan"
+    },
+    {
+     "img": "tanner",
+     "x": 820,
+     "y": 1870,
+     "h": 1250,
+     "eyes": "deadpan",
+     "flip": true
+    },
+    {
+     "img": "troffea_dance_a",
+     "x": 560,
+     "y": 1920,
+     "h": 1350,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s26",
+   "say": "Wooden stages went up in the horse market",
+   "set": "horsemarket",
+   "cam": [
+    [
+     540,
+     1100,
+     1.25
+    ],
+    [
+     540,
+     1000,
+     1
+    ]
+   ],
+   "layers": [
+    {
+     "img": "carpenter",
+     "x": 800,
+     "y": 1500,
+     "h": 900,
+     "eyes": "neutral",
+     "enter": "right",
+     "enterAt": "went"
+    }
+   ]
+  },
+  {
+   "id": "s27",
+   "say": "and the grain market.",
+   "set": "grainmarket",
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     1050,
+     1.15
+    ]
+   ],
+   "layers": [
+    {
+     "img": "carpenter_hammer",
+     "x": 300,
+     "y": 1560,
+     "h": 800,
+     "eyes": "neutral"
+    }
+   ]
+  },
+  {
+   "id": "s28",
+   "say": "And dozens of musicians were paid",
+   "set": "horsemarket",
+   "grade": "gold",
+   "layers": [
+    {
+     "img": "drummer",
+     "x": 190,
+     "y": 1550,
+     "h": 950,
+     "eyes": "neutral",
+     "enter": "drop",
+     "enterAt": "dozens"
+    },
+    {
+     "img": "fiddler",
+     "x": 420,
+     "y": 1560,
+     "h": 950,
+     "eyes": "neutral",
+     "enter": "drop",
+     "enterAt": "of"
+    },
+    {
+     "img": "piper",
+     "x": 660,
+     "y": 1550,
+     "h": 950,
+     "eyes": "neutral",
+     "enter": "drop",
+     "enterAt": "musicians"
+    },
+    {
+     "img": "horner",
+     "x": 890,
+     "y": 1560,
+     "h": 950,
+     "eyes": "neutral",
+     "enter": "drop",
+     "enterAt": "were"
+    }
+   ]
+  },
+  {
+   "id": "s29",
+   "say": "to play drums,",
+   "set": "horsemarket",
+   "layers": [
+    {
+     "img": "drummer",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s30",
+   "say": "fiddles,",
+   "set": "horsemarket",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "fiddler",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "bored"
+    }
+   ]
+  },
+  {
+   "id": "s31",
+   "say": "pipes and horns,",
+   "set": "horsemarket",
+   "layers": [
+    {
+     "img": "piper",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "deadpan",
+     "swap": [
+      {
+       "at": "horns",
+       "img": "horner"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s32",
+   "say": "to keep everybody moving.",
+   "grade": "gold",
+   "cam": [
+    [
+     540,
+     1110,
+     1.2
+    ],
+    [
+     540,
+     1100,
+     1.24
+    ]
+   ],
+   "layers": [
+    {
+     "img": "hero_band",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s33",
+   "say": "That was until people started dropping.",
+   "set": "horsemarket",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "dancer_m",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "bored",
+     "swap": [
+      {
+       "at": "dropping",
+       "img": "dancer_down"
+      }
+     ],
+     "expr": [
+      {
+       "at": "dropping",
+       "eyes": "dead"
+      }
+     ],
+     "moves": [
+      {
+       "at": "dropping",
+       "to": {
+        "h": 700,
+        "y": 1880
+       },
+       "dur": 0.04,
+       "cut": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s34",
+   "say": "Dancers collapsed in the summer heat,",
+   "grade": "red",
+   "layers": [
+    {
+     "img": "collapse",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": [
+      "dead",
+      "worried",
+      "worried",
+      "worried",
+      "dead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s35",
+   "say": "and by one account,",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "chronicle",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": "none"
+    }
+   ],
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     900,
+     1.12
+    ]
+   ]
+  },
+  {
+   "id": "s36",
+   "say": "as many as 15 a day were dying,",
+   "set": "street",
+   "grade": "grey",
+   "layers": [
+    {
+     "img": "dancer_down",
+     "x": 540,
+     "y": 1800,
+     "h": 700,
+     "eyes": "dead"
+    },
+    {
+     "img": "troffea_tired",
+     "x": 820,
+     "y": 1650,
+     "h": 1100,
+     "eyes": "sad",
+     "swap": [
+      {
+       "at": "dying",
+       "img": "troffea_kneel",
+       "smear": false
+      }
+     ],
+     "mouth": "wavy"
+    }
+   ],
+   "punch": [
+    "15"
+   ]
+  },
+  {
+   "id": "s37",
+   "say": "although nobody knows how many really did.",
+   "set": "study",
+   "grade": "natural",
+   "layers": [
+    {
+     "img": "doctor_a_stand",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "sideeye"
+    }
+   ]
+  },
+  {
+   "id": "s38",
+   "say": "And the music wasn't helping,",
+   "set": "horsemarket",
+   "grade": "gold",
+   "layers": [
+    {
+     "img": "drummer",
+     "x": 330,
+     "y": 1900,
+     "h": 1350,
+     "eyes": "happy"
+    },
+    {
+     "img": "horner",
+     "x": 780,
+     "y": 1900,
+     "h": 1350,
+     "eyes": "happy",
+     "flip": true,
+     "mouth": "laugh"
+    }
+   ]
+  },
+  {
+   "id": "s39",
+   "say": "because it was drawing crowds,",
+   "grade": "warm",
+   "join": "whip",
+   "layers": [
+    {
+     "img": "crowd",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "flip": true,
+     "eyes": "deadpan"
+    }
+   ],
+   "cam": [
+    [
+     540,
+     1110,
+     1.2
+    ],
+    [
+     540,
+     1100,
+     1.24
+    ]
+   ]
+  },
+  {
+   "id": "s40",
+   "say": "and the crowds were joining in.",
+   "set": "horsemarket",
+   "layers": [
+    {
+     "img": "dancer_f",
+     "x": 220,
+     "y": 1850,
+     "h": 1150,
+     "eyes": "deadpan",
+     "enter": "bottom",
+     "enterAt": "crowds"
+    },
+    {
+     "img": "dancer_old",
+     "x": 860,
+     "y": 1850,
+     "h": 1150,
+     "eyes": "bored",
+     "flip": true,
+     "enter": "bottom",
+     "enterAt": "were"
+    },
+    {
+     "img": "dancer_m",
+     "x": 540,
+     "y": 1850,
+     "h": 1300,
+     "eyes": "deadpan",
+     "enter": "bottom",
+     "enterAt": "joining"
+    }
+   ]
+  },
+  {
+   "id": "s41",
+   "say": "According to one family chronicle,",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "chronicle",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": "none"
+    }
+   ],
+   "cam": [
+    [
+     400,
+     1100,
+     1.35
+    ],
+    [
+     420,
+     1050,
+     1.5
+    ]
+   ]
+  },
+  {
+   "id": "s42",
+   "say": "400 people caught it.",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "crowd",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": "shocked"
+    }
+   ],
+   "cam": [
+    [
+     540,
+     1150,
+     1.4
+    ],
+    [
+     540,
+     1110,
+     1.2
+    ]
+   ],
+   "punch": [
+    "400"
+   ]
+  },
+  {
+   "id": "s43",
+   "say": "So the council changed its mind.",
+   "set": "council",
+   "grade": "cold",
+   "layers": [
+    {
+     "img": "council_cross",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "sceptical"
+    }
+   ]
+  },
+  {
+   "id": "s44",
+   "say": "It banned almost all music",
+   "set": "council",
+   "grade": "cold",
+   "layers": [
+    {
+     "img": "council_stop",
+     "x": 300,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "angry"
+    }
+   ],
+   "gfx": [
+    {
+     "type": "stamp",
+     "at": "music",
+     "text": "No music",
+     "x": 600,
+     "y": 1420,
+     "size": 100
+    }
+   ]
+  },
+  {
+   "id": "s45",
+   "say": "and dancing in the city,",
+   "set": "street",
+   "grade": "cold",
+   "layers": [
+    {
+     "img": "troffea_tired",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "sad"
+    }
+   ]
+  },
+  {
+   "id": "s46",
+   "say": "and it sent the worst dancers",
+   "set": "street",
+   "grade": "grey",
+   "layers": [
+    {
+     "img": "dancer_old",
+     "x": 330,
+     "y": 1900,
+     "h": 1300,
+     "eyes": "worried",
+     "exit": "left",
+     "exitAt": "dancers"
+    },
+    {
+     "img": "troffea_tired",
+     "x": 720,
+     "y": 1900,
+     "h": 1350,
+     "eyes": "worried"
+    }
+   ]
+  },
+  {
+   "id": "s47",
+   "say": "to a shrine of Saint Vitus,",
+   "set": "shrine",
+   "grade": "natural",
+   "join": "whip"
+  },
+  {
+   "id": "s48",
+   "say": "30 miles away,",
+   "grade": "warm",
+   "layers": [
+    {
+     "img": "map",
+     "x": 540,
+     "y": 1920,
+     "h": 1920,
+     "shadow": false,
+     "bob": false,
+     "eyes": "none"
+    }
+   ],
+   "cam": [
+    [
+     540,
+     960,
+     1
+    ],
+    [
+     540,
+     960,
+     1.15
+    ]
+   ]
+  },
+  {
+   "id": "s49",
+   "say": "where priests put red shoes on their feet",
+   "set": "shrine",
+   "grade": "natural",
+   "layers": [
+    {
+     "img": "priest_shoes",
+     "x": 540,
+     "y": 2050,
+     "h": 1700,
+     "eyes": "neutral"
+    }
+   ]
+  },
+  {
+   "id": "s50",
+   "say": "and crosses in their hands.",
+   "set": "shrine",
+   "layers": [
+    {
+     "img": "troffea_shrine",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "bored"
+    }
+   ]
+  },
+  {
+   "id": "s51",
+   "say": "And by September, the dancing had stopped.",
+   "set": "street",
+   "grade": "natural",
+   "cam": [
+    [
+     540,
+     1000,
+     1
+    ],
+    [
+     540,
+     900,
+     1.08
+    ]
+   ],
+   "layers": [
+    {
+     "img": "troffea_shrine",
+     "x": 540,
+     "y": 1800,
+     "h": 1150,
+     "eyes": "neutral",
+     "expr": [
+      {
+       "at": "stopped",
+       "eyes": "bored"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s52",
+   "say": "Strasbourg had tried to cure a dancing plague",
+   "set": "horsemarket",
+   "grade": "gold",
+   "layers": [
+    {
+     "img": "drummer",
+     "x": 200,
+     "y": 1560,
+     "h": 1000,
+     "eyes": "happy"
+    },
+    {
+     "img": "fiddler",
+     "x": 430,
+     "y": 1560,
+     "h": 1000,
+     "eyes": "happy",
+     "mouth": "laugh"
+    },
+    {
+     "img": "piper",
+     "x": 660,
+     "y": 1560,
+     "h": 1000,
+     "eyes": "happy"
+    },
+    {
+     "img": "horner",
+     "x": 890,
+     "y": 1560,
+     "h": 1000,
+     "eyes": "happy"
+    },
+    {
+     "img": "troffea_dance_a",
+     "x": 540,
+     "y": 2250,
+     "h": 1000,
+     "eyes": "deadpan"
+    }
+   ]
+  },
+  {
+   "id": "s53",
+   "say": "by hiring a band.",
+   "set": "council",
+   "grade": "gold",
+   "layers": [
+    {
+     "img": "council_stand",
+     "x": 540,
+     "y": 3250,
+     "h": 3100,
+     "eyes": "happy"
+    }
+   ],
+   "punch": [
+    "band"
+   ]
+  },
+  {
+   "id": "s54",
+   "say": "What finally worked",
+   "set": "council",
+   "grade": "cold",
+   "layers": [
+    {
+     "img": "council_cross",
+     "x": 540,
+     "y": 1900,
+     "h": 1500,
+     "eyes": "sly"
+    }
+   ]
+  },
+  {
+   "id": "s55",
+   "say": "was taking the band away.",
+   "set": "horsemarket",
+   "grade": "natural",
+   "cam": [
+    [
+     540,
+     1000,
+     1
+    ],
+    [
+     540,
+     900,
+     1.1
+    ]
+   ],
+   "layers": [
+    {
+     "img": "troffea_shrine",
+     "x": 540,
+     "y": 1600,
+     "h": 1000,
+     "eyes": "deadpan"
+    }
+   ]
+  }
+ ]
+}

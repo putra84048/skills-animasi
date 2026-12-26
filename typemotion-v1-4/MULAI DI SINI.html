@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mulai di Sini · TypeMotion</title>
+<link rel="icon" href="panduan/ikon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Caveat+Brush&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panduan/panduan.css">
+</head>
+<body>
+
+<header class="top">
+  <img src="panduan/logo.png" alt="typemotion" class="logo">
+  <nav>
+    <a href="#pasang">Pasang</a>
+    <a href="#pakai">Pakai</a>
+    <a href="#gaya">Gaya</a>
+    <a href="#toon">3D Toon</a>
+    <a href="#masalah">Kalau macet</a>
+  </nav>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="hero-text">
+    <p class="hand">makasih udah beli!</p>
+    <h1>Pasang <span class="hl">2 menit</span>, langsung bikin video.</h1>
+    <p class="lead">Ikuti 3 langkah pasang, lalu tinggal ketik idenya ke Claude. Tonton videonya dulu kalau mau cepat.</p>
+    <div class="need">
+      <h3>Yang kamu butuhkan</h3>
+      <ul>
+        <li><b>Langganan Claude Pro atau Max</b> (Claude Code sudah termasuk)</li>
+        <li><b>Komputer Windows 10/11 atau Mac</b>, ruang kosong sekitar 2 GB</li>
+        <li><b>Internet</b> untuk pemasangan pertama</li>
+        <li>Node.js dan ffmpeg: <b>dipasangkan otomatis</b> oleh installer</li>
+      </ul>
+    </div>
+  </div>
+  <div class="hero-vid" id="vidBox">
+    <img src="panduan/maskot.png" alt="" class="maskot">
+  </div>
+</section>
+
+<!-- ============ PASANG ============ -->
+<section id="pasang" class="block">
+  <h2><span class="tag">Bagian 1</span> Pasang TypeMotion</h2>
+
+  <div class="step">
+    <div class="num">1</div>
+    <div class="txt">
+      <h3>Extract file ZIP-nya</h3>
+      <p>Klik kanan <code>TypeMotion-v1.0.zip</code>, pilih <b>Extract All…</b>, lalu <b>Extract</b>. Jangan jalankan apa pun dari dalam ZIP.</p>
+      <p class="mac">Mac: cukup klik dua kali file ZIP-nya.</p>
+    </div>
+    <div class="mock win">
+      <div class="win-bar"><i></i><i></i><i></i><span>Downloads</span></div>
+      <div class="win-body files">
+        <div class="file zip sel"><span class="ico">ZIP</span>TypeMotion-v1.0.zip</div>
+        <div class="ctx">
+          <div>Open</div>
+          <div class="hot">Extract All…</div>
+          <div>Share</div>
+          <div>Copy</div>
+        </div>
+        <div class="cursor c1"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">2</div>
+    <div class="txt">
+      <h3>Klik dua kali <code>PASANG-Windows.bat</code></h3>
+      <p>Windows biasanya menampilkan layar biru <b>“Windows protected your PC”</b>. Ini normal untuk file baru. Klik <b>More info</b>, lalu <b>Run anyway</b>.</p>
+      <p class="mac">Mac: klik dua kali <code>PASANG-Mac.command</code>. Kalau diblokir, buka <b>System Settings → Privacy &amp; Security</b>, gulir ke bawah, klik <b>Open Anyway</b>.</p>
+    </div>
+    <div class="mock smart">
+      <div class="smart-in">
+        <b>Windows protected your PC</b>
+        <p>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</p>
+        <span class="link hotline">More info</span>
+        <div class="smart-btns"><span class="btn ghost hot">Run anyway</span><span class="btn ghost">Don't run</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">3</div>
+    <div class="txt">
+      <h3>Tekan <kbd>Y</kbd> kalau ditanya, lalu tunggu “Selesai”</h3>
+      <p>Installer mengecek Node.js dan ffmpeg. Kalau belum ada, tekan <kbd>Y</kbd> dan ia memasangnya sendiri. Lalu 34 skill disalin ke folder Claude.</p>
+      <p>Setelah selesai: <b>tutup dan buka lagi aplikasi Claude</b>. Kalau Node.js atau ffmpeg baru saja dipasang, restart komputer sekali.</p>
+    </div>
+    <div class="mock term">
+      <div class="term-bar">Pasang TypeMotion</div>
+      <pre class="term-body" data-type>  [1/2] Memeriksa Node.js dan ffmpeg ...
+        Node.js  : BELUM ADA
+        ffmpeg   : BELUM ADA
+        Pasang yang belum ada sekarang [Y,N]? <b class="y">Y</b>
+        Memasang Node.js ...  ✔
+        Memasang ffmpeg ...   ✔
+
+  [2/2] Memasang skill ...
+
+  <b class="ok">Selesai. 34 skill TypeMotion terpasang.</b></pre>
+    </div>
+  </div>
+
+  <div class="alt">
+    <b>Cara cadangan (Windows &amp; Mac):</b> buka Claude Code, pilih folder hasil extract <code>TypeMotion-v1.0</code>, lalu ketik <span class="copy" data-copy="Tolong pasang TypeMotion dari folder ini.">Tolong pasang TypeMotion dari folder ini.</span> Claude akan memasangkannya.
+  </div>
+</section>
+
+<!-- ============ PAKAI ============ -->
+<section id="pakai" class="block">
+  <h2><span class="tag">Bagian 2</span> Bikin video pertamamu</h2>
+
+  <div class="step">
+    <div class="num">4</div>
+    <div class="txt">
+      <h3>Buka Claude Code di folder kosong</h3>
+      <p>Buka aplikasi Claude, masuk tab <b>Code</b>, lalu pilih atau buat folder kosong, misalnya <code>Documents\VideoKu</code>. Semua video nanti tersimpan di sini.</p>
+      <p class="mac">Pakai terminal? Masuk ke folder itu lalu ketik <code>claude</code>.</p>
+    </div>
+    <div class="mock app">
+      <div class="app-bar"><span class="dot"></span>Claude Code<span class="path">📁 Documents\VideoKu</span></div>
+      <div class="app-body">
+        <div class="msg user" data-typer="Pakai TypeMotion gaya Diorama Low-Poly. Bikin video 20 detik: perjalanan biji kopi dari kebun ke cangkir."></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">5</div>
+    <div class="txt">
+      <h3>Ketik idemu, setujui ceritanya</h3>
+      <p>Sebut gaya dan idenya. Claude menulis cerita singkat per adegan dan minta persetujuanmu. Mau ganti? Bilang saja. Sudah pas? Ketik <b>“oke, lanjut”</b>.</p>
+      <p>Belum tahu gaya mana? Ketik <span class="copy" data-copy="Pakai TypeMotion, aku mau video promo kopi susu. Gaya apa yang cocok?">Pakai TypeMotion, aku mau video promo kopi susu. Gaya apa yang cocok?</span></p>
+    </div>
+    <div class="mock app">
+      <div class="app-bar"><span class="dot"></span>Claude Code</div>
+      <div class="app-body">
+        <div class="msg bot"><b>Cerita “Dari Kebun ke Cangkir” (20 detik)</b><br>1. Buah kopi merah dipetik di kebun<br>2. Biji dijemur di bawah matahari<br>3. Disangrai sampai cokelat<br>4. Digiling, diseduh, jadi secangkir kopi<br><i>Lanjut dengan cerita ini?</i></div>
+        <div class="msg user short">oke, lanjut</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">6</div>
+    <div class="txt">
+      <h3>Tunggu render, video jadi</h3>
+      <p>Pertama kali, Claude memasang bahan project beberapa menit. Lalu ia merender gambar uji, mengecek, dan merender videonya. Hasilnya file <b>mp4 1080×1920</b> di folder <code>out</code>, siap upload ke Reels, TikTok, atau Shorts.</p>
+      <p>Mau revisi? Ketik saja: “warna langitnya bikin senja”, “perlambat adegan 3”, “ganti teksnya jadi bahasa Inggris”.</p>
+    </div>
+    <div class="mock win">
+      <div class="win-bar"><i></i><i></i><i></i><span>VideoKu › kopi › out</span></div>
+      <div class="win-body files">
+        <div class="file vid sel"><span class="ico play">▶</span>kopi-lowpoly.mp4</div>
+        <div class="toast-ok">✔ Video jadi!</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sound">
+    <div>
+      <h3>🔊 Soal suara</h3>
+      <p>TypeMotion membuat <b>gambarnya</b>, tanpa suara. Untuk narasi, efek, dan musik, pakai <b>ElevenLabs</b> (atau rekam sendiri), lalu minta Claude:</p>
+      <p><span class="copy" data-copy="Gabungkan suara.mp3 ke video kopi-lowpoly.mp4.">Gabungkan suara.mp3 ke video kopi-lowpoly.mp4.</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GAYA ============ -->
+<section id="gaya" class="block">
+  <h2><span class="tag">Bagian 3</span> Gaya unggulan, gaya bonus + contoh prompt</h2>
+  <p class="lead">Gaya bertanda <b>Unggulan</b> paling kuat buat Reels dan Shorts, mulai dari situ. Sisanya gaya bonus, tetap lengkap. Ceritanya bebas, gaya cuma “bajunya”. Klik prompt untuk menyalin, lalu ganti idenya sesukamu.</p>
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<!-- ============ 3D TOON ============ -->
+<section id="toon" class="block">
+  <h2><span class="tag">Bagian 4</span> 3D Toon: cerita bertokoh di set 3D</h2>
+  <p class="lead">Selain gaya-gaya visual itu, paketmu juga berisi <b>3D Toon</b>: ruangan dan jalan 3D dengan cahaya dan bayangan sungguhan, tokoh 2D yang berakting di dalamnya, dan caption per kata. Cocok untuk cerita horor, misteri, drama, atau komedi yang lebih panjang.</p>
+
+  <div class="step">
+    <div class="num">7</div>
+    <div class="txt">
+      <h3>Sudah terpasang, tinggal panggil</h3>
+      <p>Installer TypeMotion sudah sekaligus memasang 3D Toon (namanya <code>toon-3d-reels</code>). Buka Claude Code di folder kosong, lalu ketik:</p>
+      <p><span class="copy" data-copy="Pakai 3D Toon (skill toon-3d-reels). Cek Node.js dan ffmpeg di komputer saya, lalu buat project uji dan tunjukkan satu gambar hasilnya. Jangan render video dulu.">Pakai 3D Toon (skill toon-3d-reels). Cek Node.js dan ffmpeg di komputer saya, lalu buat project uji dan tunjukkan satu gambar hasilnya. Jangan render video dulu.</span></p>
+      <p>Sesudah itu tempel naskahmu. Claude akan bertanya dulu soal tampilan, tempat, cahaya, tokoh, dan suara, lalu membuat pilot singkat sebelum render penuh.</p>
+      <p>3D Toon <b>bisa merekam narasi</b> lewat akun ElevenLabs milikmu. API key diisi di terminalmu sendiri (<code>node scripts/set-key.mjs</code>), <b>jangan</b> ditempel ke chat.</p>
+    </div>
+    <div class="mock win">
+      <div class="win-bar"><i></i><i></i><i></i><span>3D Toon · contoh hasil</span></div>
+      <div class="win-body"><img src="panduan/3dtoon.jpg" alt="Contoh hasil 3D Toon" style="width:100%;display:block;border-radius:8px"></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">8</div>
+    <div class="txt">
+      <h3>Belajar pelan-pelan: modul + 18 kelas video</h3>
+      <p>Buka folder <code>3D Toon</code> di paket ini: ada <b>Modul PDF</b> (Panduan Windows, Panduan Mac, Rujukan Lengkap) dan <b>BACA DULU 3D Toon.txt</b>.</p>
+      <p><b>18 kelas video</b> (±1,5 menit per video) diunduh terpisah dari halaman unduhan pesananmu: <i>Kelas Video 1</i> dan <i>Kelas Video 2</i>. Pelajaran 02 dan 03 (cara pasang) boleh dilewati, karena 3D Toon sudah terpasang lewat installer TypeMotion.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TIPS ============ -->
+<section class="block tips">
+  <h2>Tips biar hasilnya makin bagus</h2>
+  <div class="tipgrid">
+    <div class="tip"><b>Sebut durasi</b><p>“video 15 detik” atau “30 detik”. Untuk Reels, 15–30 detik paling aman.</p></div>
+    <div class="tip"><b>Ceritakan adegannya</b><p>Makin jelas siapa melakukan apa, makin pas hasilnya. Contoh: “ibu penjual nasi uduk, pagi hari, pelanggan antre”.</p></div>
+    <div class="tip"><b>Teks di video</b><p>Tulis kalimat yang kamu mau muncul, atau minta “caption bahasa Inggris”.</p></div>
+    <div class="tip"><b>Revisi sedikit-sedikit</b><p>Satu permintaan per pesan: warna, lalu kecepatan, lalu teks. Claude akan render ulang.</p></div>
+    <div class="tip"><b>Gabung gaya</b><p>Boleh: “intro pakai Logo Reveal, isinya Infografis Gerak”.</p></div>
+    <div class="tip"><b>Simpan per folder</b><p>Satu video satu folder. Mau bikin versi lain? Minta Claude salin foldernya dulu.</p></div>
+  </div>
+</section>
+
+<!-- ============ MASALAH ============ -->
+<section id="masalah" class="block">
+  <h2>Kalau macet</h2>
+  <div class="faq">
+    <details><summary>Muncul “Windows protected your PC”</summary><p>Normal. Klik <b>More info</b> lalu <b>Run anyway</b>. Ini muncul karena file .bat baru diunduh.</p></details>
+    <details><summary>“Folder skills tidak ditemukan”</summary><p>Kamu menjalankan installer dari dalam ZIP. Extract dulu (klik kanan → Extract All), lalu jalankan dari folder hasil extract.</p></details>
+    <details><summary>“node” atau “ffmpeg” tidak dikenali</summary><p>Restart komputer sekali setelah memasang. Masih gagal? Ketik ke Claude: “cek dan pasang Node.js dan ffmpeg di komputerku”.</p></details>
+    <details><summary>Claude tidak kenal TypeMotion</summary><p>Tutup aplikasi Claude sepenuhnya lalu buka lagi. Cek folder <code>C:\Users\namamu\.claude\skills</code> (Mac: <code>~/.claude/skills</code>) berisi folder <code>typemotion-…</code>. Kalau kosong, jalankan installer lagi.</p></details>
+    <details><summary>Mac: “cannot be opened” / diblokir</summary><p>Buka <b>System Settings → Privacy &amp; Security</b>, gulir ke bawah, klik <b>Open Anyway</b>. Di macOS lama: klik kanan file → <b>Open</b> → <b>Open</b>. Atau pakai cara cadangan: minta Claude memasangkan.</p></details>
+    <details><summary>Gambar hasil render putih atau kosong</summary><p>Minta Claude render ulang. Tutup aplikasi berat (game, editor video) saat render.</p></details>
+    <details><summary>Render lama sekali</summary><p>Gaya 3D (Low-Poly, Studio Produk, Origami, Potongan Tanah, dll.) lebih berat. Laptop biasa butuh beberapa menit per video 20 detik. Itu wajar.</p></details>
+    <details><summary>Kuota Claude cepat habis</summary><p>Minta video lebih pendek dulu, dan revisi dengan permintaan yang jelas sekaligus, bukan bolak-balik.</p></details>
+  </div>
+  <div class="help">
+    <img src="panduan/maskot.png" alt="">
+    <div>
+      <b>Masih bingung?</b> DM Instagram <a href="https://instagram.com/typemotion.id" target="_blank" rel="noopener">@typemotion.id</a>, kirim screenshot pesan errornya.
+      <p class="small">Update gaya baru dikirim ke email pembelian. Pasang ulang cukup jalankan installer versi baru. Baca <code>LISENSI.txt</code>: boleh dipakai untuk konten sendiri dan klien, tidak boleh dibagikan atau dijual ulang.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <img src="panduan/logo.png" alt="typemotion">
+  <p>Kamu ketik, dia bergerak. · <span id="ver"></span></p>
+</footer>
+
+<div class="toast" id="toast">Tersalin!</div>
+<script src="panduan/katalog.js"></script>
+<script src="panduan/panduan.js"></script>
+</body>
+</html>

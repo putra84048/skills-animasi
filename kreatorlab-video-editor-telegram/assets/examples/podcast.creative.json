@@ -1,0 +1,196 @@
+{
+  "style": "podcast",
+  "concept": {
+    "idea": "too many ideas, one never kept",
+    "signature": "the quote card 'justru kebanyakan ide' and the three ideas lighting up above his head"
+  },
+  "remove_words": [
+    [
+      61,
+      65
+    ],
+    [
+      131,
+      132
+    ]
+  ],
+  "keep_words": [
+    33
+  ],
+  "emphasize": [
+    10,
+    11,
+    35,
+    36,
+    41,
+    42,
+    59,
+    78,
+    79,
+    94,
+    95,
+    105,
+    114
+  ],
+  "camera": [
+    {
+      "at": "t:0",
+      "preset": "talk"
+    },
+    {
+      "at": "w:16-0.08",
+      "preset": "close",
+      "dur": 0
+    },
+    {
+      "at": "w:26-0.08",
+      "preset": "talk",
+      "dur": 0
+    },
+    {
+      "at": "w:33-0.06",
+      "preset": "close",
+      "dur": 0
+    },
+    {
+      "at": "w:37-0.08",
+      "preset": "talk",
+      "dur": 0
+    },
+    {
+      "at": "w:66-0.06",
+      "preset": "close",
+      "dur": 0
+    },
+    {
+      "at": "w:73-0.06",
+      "preset": "talk",
+      "dur": 0
+    },
+    {
+      "at": "w:97",
+      "preset": "close",
+      "dur": 0
+    },
+    {
+      "at": "w:122-0.06",
+      "preset": "talk",
+      "dur": 0
+    }
+  ],
+  "overlays": [
+    {
+      "type": "PageCut",
+      "start": "w:13-0.15",
+      "end": "w:16+0.35",
+      "signature": true,
+      "enter": "fade",
+      "exit": "fade",
+      "lines": [
+        {
+          "text": "bukan kekurangan ide,",
+          "at": "w:13-0.1",
+          "size": 52,
+          "color": "muted"
+        },
+        {
+          "text": "_justru_",
+          "at": "w:13",
+          "size": 84
+        },
+        {
+          "text": "*kebanyakan ide*",
+          "at": "w:14",
+          "size": 132,
+          "font": "display"
+        }
+      ]
+    },
+    {
+      "type": "IconRow",
+      "start": "w:19-0.1",
+      "end": "w:33+0.6",
+      "y": 300,
+      "items": [
+        {
+          "name": "store",
+          "at": "w:20",
+          "label": "bisnis"
+        },
+        {
+          "name": "video",
+          "at": "w:24",
+          "label": "content creator"
+        },
+        {
+          "name": "briefcase",
+          "at": "w:31",
+          "label": "bidang lain"
+        }
+      ]
+    },
+    {
+      "type": "BlurBeat",
+      "start": "w:69-0.15",
+      "end": "w:72e+0.35",
+      "text": "mengulang semuanya",
+      "textAt": "w:69",
+      "big": "dari nol",
+      "bigAt": "w:71"
+    },
+    {
+      "type": "PageCut",
+      "start": "w:90-0.2",
+      "end": "w:99e+0.35",
+      "enter": "fade",
+      "exit": "fade",
+      "lines": [
+        {
+          "text": "bukan belum nemu ide yang paling bagus,",
+          "at": "w:90-0.1",
+          "size": 42,
+          "color": "muted"
+        },
+        {
+          "text": "_tapi kita belum cukup lama_",
+          "at": "w:90",
+          "size": 62
+        },
+        {
+          "text": "*bertahan*",
+          "at": "w:95",
+          "size": 150,
+          "font": "display"
+        },
+        {
+          "text": "sama satu ide tersebut.",
+          "at": "w:96",
+          "size": 52
+        }
+      ]
+    },
+    {
+      "type": "IconRow",
+      "start": "w:104-0.1",
+      "end": "w:115e+0.35",
+      "y": 300,
+      "items": [
+        {
+          "name": "target",
+          "at": "w:105",
+          "label": "konsisten"
+        },
+        {
+          "name": "calendar",
+          "at": "w:110",
+          "label": "setahun"
+        },
+        {
+          "name": "trending-up",
+          "at": "w:114",
+          "label": "berkembang"
+        }
+      ]
+    }
+  ]
+}

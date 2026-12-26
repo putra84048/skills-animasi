@@ -1,0 +1,243 @@
+# INDEX — 241 Skills Animasi
+
+- **2d-stickman-3d-background** — Kit video 2D stickman di dunia 3D untuk Shorts vertikal 1080x1920 (paket tanpa SKILL.md asli; wrapper ditambahkan saat instalasi). Baca README.md, CLA
+- **anatomy** — Build crafted, highly detailed, interactive isometric SVG figures that explain a technical idea as a real physical object (a test rig, a dial gauge, a
+- **anatomy-film** — Turn an anatomy-style isometric cutaway figure into a vertical short-form explainer video (TikTok, Instagram Reels, YouTube Shorts; 1080x1920, ~30-40 
+- **animasi-ai-arsip-media** — Arsip media lepas dari topik Telegram ANIMASI AI (gambar referensi + contoh mp4). Pakai saat user minta contoh/referensi media dari grup itu.
+- **bonus-sound-effect-motion-format** — Asset pack 34 efek suara Motion Format dalam WAV dan MP3, 8 kategori (paket tanpa SKILL.md asli; wrapper ditambahkan saat instalasi). Baca BACA-DULU.t
+- **boris-3d** — Makes finished animated videos and single shots in 15 code-built styles from one sentence, using the shipped style engines, plain three.js pages rende
+- **boris-3d/pack/engine-skills/blender-toon-shorts** — Build 3D cartoon shorts in boris3d Suite with the Blender engine - our own big-headed toon characters with drawn faces that change on the words (49 ex
+- **boris-3d/pack/engine-skills/flat-explainer-video** — Build a flat-vector explainer (9:16 short or 16:9 video) in boris3d Suite from a timed voiceover - bright rounded shapes with one consistent light, th
+- **boris-3d/pack/engine-skills/intro-edit** — Edit a video's intro read into a finished, product-keynote style opening - animated text and graphics synced to the speech on a HyperFrames 4K canvas 
+- **boris-3d/pack/engine-skills/lowpoly-shorts** — Build a low-poly 3D short (9:16 or 16:9) in boris3d Suite from a timed voiceover - library people with mocap clips, library sets and props, a low-res 
+- **boris-3d/pack/engine-skills/newspaper-collage-video** — Build a newspaper-collage explainer in boris3d Suite from a timed voiceover - one broadsheet front page with a panel per chapter, cut-out engraving im
+- **boris-3d/pack/engine-skills/paper-editorial-video** — Build a paper editorial collage explainer (vertical 9:16 shorts or 16:9) from a timed voiceover, entirely procedurally in Three.js - paper and grid bo
+- **boris-3d/pack/engine-skills/pixel-explainer-video** — Turn a voiceover audio file into a finished, fully produced explainer video in a 3D pixel-art style (Three.js rendered at 320x180 on a strict 16-colou
+- **boris-3d/pack/engine-skills/recon-reconstruction** — Build a narrated 3D reconstruction documentary (matte clay Three.js scenes in a seamless high-key studio, real maps from OpenStreetMap and elevation d
+- **boris-3d/pack/engine-skills/roblox-story-shorts** — Build a Roblox story short (9:16, 1080x1920) in an Boris 3D project - blocky R6 avatars with decal faces act out every sentence of the narration liter
+- **boris-3d/pack/engine-skills/roblox-story-shorts/script** — Write NEW original narration scripts for Roblox story shorts (9:16, 35-52 s or 105-115 s) in this format - "In this world, ..." rule hook, escalating 
+- **boris-3d/pack/engine-skills/starter-style** — Build a video, or grow a new style, on the boris3d Suite STARTER engine - the plain Three.js base of the style builder, 2D (flat shapes in pixels) or 
+- **boris-3d/pack/engine-skills/stickman-explainer** — Build a narrated explainer in the MS Paint stick-figure style (big-head scribbly stick figures, flat Paint backdrops, a new picture for every clause o
+- **boris-3d/pack/engine-skills/stickstory-videos** — Build Stick stories videos in boris3d Suite with the stickstory engine - 16:9 "What if you..." story videos (8-12 minutes typical, also shorter; 9:16 
+- **boris-3d/pack/engine-skills/talking-head-edit** — Edit raw talking-head / tutorial footage end to end - a screen recording (with the good mic audio) plus one or MANY facecam clips - into two frame-syn
+- **boris-3d/pack/engine-skills/toon-shorts** — Build 3D cartoon shorts in boris3d Suite with the toon engine - our own big-headed cartoon characters with painted, expressive faces (expression sprit
+- **boris-3d/pack/packs/editorial-mind-reel** — Turn a voiceover (or an existing reel) into a 9:16 "editorial print" motion reel - monochrome paper & dark-pitch worlds, halftone + grain, Archivo Bla
+- **boris-3d/pack/packs/handdrawn-animator** — Turn narration audio (a video or audio file) into a fully hand-drawn, word-synced animated explainer rendered frame by frame in pure JavaScript (Node 
+- **boris-3d/pack/packs/pixel-explainer-video** — Turn a voiceover audio file into a finished, fully produced explainer video in a 3D pixel-art style (Three.js rendered at 320x180 on a strict 16-colou
+- **boris-3d/pack/packs/ps1-lowpoly-video** — Turn a narration/voiceover (or the audio of an existing video) into a fully procedural, character-driven PS1-style low-poly animated film rendered wit
+- **boris-3d/pack/packs/ps1-shorts** — Make PS1-style (low-poly, vertex-wobble, 15-bit dither) vertical educational shorts with a deterministic Three.js engine, end to end. Covers project s
+- **boris-3d/pack/packs/smooth-recut** — Package any talking-head or voiceover video with Apple-style, buttery-smooth animated text and graphics synced to the speech, on a HyperFrames 4K canv
+- **boris-3d-blender-pack** — Boris 3D Optional Blender Cartoon Pack — edisi Blender 3D cartoon shorts: engine scripts, character/prop builders, set assets, sample. Baca README.txt
+- **boris-3d-blender-pack/engine-skills/blender-toon-shorts** — Build 3D cartoon shorts in boris3d Suite with the Blender engine - our own big-headed toon characters with drawn faces that change on the words (49 ex
+- **boris-3d-engines** — Boris 3D Engines Pack — style engines (engine code, characters, sets, props, faces, fonts, sounds, samples, engine-skills) untuk skill boris-3d. Baca 
+- **boris-3d-engines/engine-skills/blender-toon-shorts** — Build 3D cartoon shorts in boris3d Suite with the Blender engine - our own big-headed toon characters with drawn faces that change on the words (49 ex
+- **boris-3d-engines/engine-skills/flat-explainer-video** — Build a flat-vector explainer (9:16 short or 16:9 video) in boris3d Suite from a timed voiceover - bright rounded shapes with one consistent light, th
+- **boris-3d-engines/engine-skills/intro-edit** — Edit a video's intro read into a finished, product-keynote style opening - animated text and graphics synced to the speech on a HyperFrames 4K canvas 
+- **boris-3d-engines/engine-skills/lowpoly-shorts** — Build a low-poly 3D short (9:16 or 16:9) in boris3d Suite from a timed voiceover - library people with mocap clips, library sets and props, a low-res 
+- **boris-3d-engines/engine-skills/newspaper-collage-video** — Build a newspaper-collage explainer in boris3d Suite from a timed voiceover - one broadsheet front page with a panel per chapter, cut-out engraving im
+- **boris-3d-engines/engine-skills/paper-editorial-video** — Build a paper editorial collage explainer (vertical 9:16 shorts or 16:9) from a timed voiceover, entirely procedurally in Three.js - paper and grid bo
+- **boris-3d-engines/engine-skills/pixel-explainer-video** — Turn a voiceover audio file into a finished, fully produced explainer video in a 3D pixel-art style (Three.js rendered at 320x180 on a strict 16-colou
+- **boris-3d-engines/engine-skills/recon-reconstruction** — Build a narrated 3D reconstruction documentary (matte clay Three.js scenes in a seamless high-key studio, real maps from OpenStreetMap and elevation d
+- **boris-3d-engines/engine-skills/roblox-story-shorts** — Build a Roblox story short (9:16, 1080x1920) in an Boris 3D project - blocky R6 avatars with decal faces act out every sentence of the narration liter
+- **boris-3d-engines/engine-skills/roblox-story-shorts/script** — Write NEW original narration scripts for Roblox story shorts (9:16, 35-52 s or 105-115 s) in this format - "In this world, ..." rule hook, escalating 
+- **boris-3d-engines/engine-skills/starter-style** — Build a video, or grow a new style, on the boris3d Suite STARTER engine - the plain Three.js base of the style builder, 2D (flat shapes in pixels) or 
+- **boris-3d-engines/engine-skills/stickman-explainer** — Build a narrated explainer in the MS Paint stick-figure style (big-head scribbly stick figures, flat Paint backdrops, a new picture for every clause o
+- **boris-3d-engines/engine-skills/stickstory-videos** — Build Stick stories videos in boris3d Suite with the stickstory engine - 16:9 "What if you..." story videos (8-12 minutes typical, also shorter; 9:16 
+- **boris-3d-engines/engine-skills/talking-head-edit** — Edit raw talking-head / tutorial footage end to end - a screen recording (with the good mic audio) plus one or MANY facecam clips - into two frame-syn
+- **boris-3d-engines/engine-skills/toon-shorts** — Build 3D cartoon shorts in boris3d Suite with the toon engine - our own big-headed cartoon characters with painted, expressive faces (expression sprit
+- **boris-3d-engines/packs/editorial-mind-reel** — Turn a voiceover (or an existing reel) into a 9:16 "editorial print" motion reel - monochrome paper & dark-pitch worlds, halftone + grain, Archivo Bla
+- **boris-3d-engines/packs/handdrawn-animator** — Turn narration audio (a video or audio file) into a fully hand-drawn, word-synced animated explainer rendered frame by frame in pure JavaScript (Node 
+- **boris-3d-engines/packs/pixel-explainer-video** — Turn a voiceover audio file into a finished, fully produced explainer video in a 3D pixel-art style (Three.js rendered at 320x180 on a strict 16-colou
+- **boris-3d-engines/packs/ps1-lowpoly-video** — Turn a narration/voiceover (or the audio of an existing video) into a fully procedural, character-driven PS1-style low-poly animated film rendered wit
+- **boris-3d-engines/packs/ps1-shorts** — Make PS1-style (low-poly, vertex-wobble, 15-bit dither) vertical educational shorts with a deterministic Three.js engine, end to end. Covers project s
+- **boris-3d-engines/packs/smooth-recut** — Package any talking-head or voiceover video with Apple-style, buttery-smooth animated text and graphics synced to the speech, on a HyperFrames 4K canv
+- **boris-3d-lite** — Boris 3D Lite: paket ringan 36 file (skill utama tanpa engines pack). Terpisah dari boris-3d full.
+- **boris-3d-lite/skills/boris-3d** — Makes finished animated videos and single shots in 15 code-built styles from one sentence, using the shipped style engines, plain three.js pages rende
+- **boris-3d-skill-md** — Makes finished animated videos and single shots in 15 code-built styles from one sentence, using the shipped style engines, plain three.js pages rende
+- **cartoon-audio-short** — Make a vertical animated cartoon short. Offers 10 ideas, writes the script, then turns the user's voiceover into a finished MP4 with music and SFX at 
+- **coded-3d-shorts** — Coded 3D Shorts with Claude: PDF panduan bikin shorts 3D dengan kode. Pakai saat user minta shorts 3D coded mengikuti panduan ini.
+- **dukun-viral** — Dukun.Viral: aturan + tutorial aplikasi faceless video (Windows/HP) dari share-kit member grup. Pakai saat user tanya cara pakai/aturan Dukun.Viral.
+- **formula-film** — Make a 35-45 second vertical video (TikTok, Instagram Reels, YouTube Shorts; 1080x1920) that rips the printed label off real products and shows what i
+- **free-shorts** — Make a narrated 9:16 cartoon Short (30-75 s) from a true story and a voice file, drawn entirely in code, in one of two looks - Stickman (white stickme
+- **history-docs** — Make a narrated history documentary video (1–20 min, 16:9) in a case-file look (dark desk, lamp light, sepia prints, typewriter labels, red pen, stamp
+- **history-shorts** — Make a 9:16 history Short (60-160 s) from one true, absurd story told deadpan - realistic cut-out people on period sets, cartoon eyes drawn on every f
+- **kelas-sekolah-ngonten** — Kelas Sekolah Ngonten: materi kursus bikin episode animasi/konten utuh (modul 0-8, prompt PDF, contoh episode EP012). Pakai saat user minta belajar/ik
+- **kinetic-mograph** — Master playbook & engine untuk membedah video referensi, menerapkan fisika Additive Keyframe Overlapping (Null-layer estafet ala Alight Motion), dan m
+- **kreatorlab-blender** — >-
+- **kreatorlab-blender-v0-2-1** — >-
+- **kreatorlab-ketik** — >-
+- **kreatorlab-motion-3d** — Kreatorlab Motion 3D: cinematic 3D/stylized videos. In a Claude chat (phone or web) the film is made in the chat and delivered as a Studio file the bu
+- **kreatorlab-motion-3d-v2-3-0** — Kreatorlab Motion 3D: cinematic 3D/stylized videos rendered on the buyer's own computer, needs Claude Code, not claude.ai chat. Two ways in: an idea o
+- **kreatorlab-motion-3d-v2-4-6** — Kreatorlab Motion 3D: cinematic 3D/stylized videos. In a Claude chat (phone or web) the film is made in the chat and delivered as a Studio file the bu
+- **kreatorlab-motion-graphics** — >-
+- **kreatorlab-motion-graphics-telegram** — >-
+- **kreatorlab-motion-graphics-v2-3-0** — >-
+- **kreatorlab-motion-graphics-v2-3-2** — >-
+- **kreatorlab-video-editor** — >-
+- **kreatorlab-video-editor-telegram** — >-
+- **kreatorlab-video-editor-v2-2-0** — >-
+- **kreatorlab-video-editor-v2-4-0** — >-
+- **lyric-code-video** — Make vertical (9:16) TikTok/Reels/Shorts videos where song lyrics are typed live as code in a dark VS Code-style editor, filmed by a tilted 3D camera 
+- **map-explainer** — Make a vertical (9:16) animated map explainer for Reels, Shorts, TikTok or X, every frame drawn by code. A satellite world map fills the frame, the ca
+- **motion-format** — Bikin video motion graphic lewat chat dengan alur kerja Motion Format — Reels/TikTok/Shorts 9:16, YouTube 16:9, atau feed 1:1 — dari brief sampai MP4 
+- **motion-format-template** — Asset pack 12 template motion HTML + SFX untuk skill motion-format (paket tanpa SKILL.md asli; wrapper ditambahkan saat instalasi). Baca PAKET-TEMPLAT
+- **motion-graphics-by-nalarka** — Pembuat video explainer motion graphics yang durasinya menyesuaikan voiceover, maksimal 60 detik (MP4, H.264 + AAC, 30 fps), dari sebuah topik. Claude
+- **paket-skill-kitabedah** — Bundle pendamping paket skill kitabedah: panduan PDF (edisi awam + runbook AI) dan extras (script bantu tempo/motion/compare). Skill utamanya terpasan
+- **paket-skill-kitabedah-full** — Paket skill kitabedah lengkap 339 file dari Telegram (skills anatomy/anatomy-film/formula-film dll di dalamnya); paket-skill-kitabedah lama hanya wrap
+- **paket-skill-kitabedah-full/skills/anatomy** — Build crafted, highly detailed, interactive isometric SVG figures that explain a technical idea as a real physical object (a test rig, a dial gauge, a
+- **paket-skill-kitabedah-full/skills/anatomy-film** — Turn an anatomy-style isometric cutaway figure into a vertical short-form explainer video (TikTok, Instagram Reels, YouTube Shorts; 1080x1920, ~30-40 
+- **paket-skill-kitabedah-full/skills/formula-film** — Make a 35-45 second vertical video (TikTok, Instagram Reels, YouTube Shorts; 1080x1920) that rips the printed label off real products and shows what i
+- **panen-gaya** — Kumpulan 45 instruksi gaya visual (hasil panen MCP) untuk video/gambar, tiap gaya berisi INSTRUKSI.md dan meta.json (paket tanpa SKILL.md asli; wrappe
+- **segment-zero-guide** — Panduan Segment Zero (SZ-GUIDE/SZ-SKILL): README, GUIDE, MISSING untuk skill sz-* yang sudah terpasang. Pakai saat butuh panduan resmi Segment Zero di
+- **share-kit** — Share-kit DukunViral lengkap dari Telegram: aturan, tutorial, installer exe dan script ps1/cmd disalin apa adanya, tidak dijalankan.
+- **share-kit-hp** — Share-kit HP DukunViral lengkap dari Telegram: aturan, tutorial, dan APK DukunViral-HP-0.3.5-mod.apk (disalin apa adanya, tidak dijalankan/dipasang).
+- **stick-shorts** — Make one 13.5-15 second 9:16 stickman Short where two faceless white tube stickmen face the same situation and make opposite choices, on a split scree
+- **sulap-motion** — Skill pembuat video motion graphic lewat percakapan — iklan dan promo produk, opener, intro atau outro kanal, bumper, kinetic typography, demo aplikas
+- **sulap-motion-v1-7-7-chatgpt** — Sulap Motion v1.7.7 varian chatgpt dari sulapan.zip Telegram. Terpisah dari sulap-motion terpasang.
+- **sulap-motion-v1-7-7-chatgpt/skills/sulap-motion** — Skill pembuat video motion graphic lewat percakapan — iklan dan promo produk, opener, intro atau outro kanal, bumper, kinetic typography, demo aplikas
+- **sulap-motion-v1-7-7-claude** — Skill pembuat video motion graphic lewat percakapan — iklan dan promo produk, opener, intro atau outro kanal, bumper, kinetic typography, demo aplikas
+- **sulap-motion-v1-7-7-gemini** — Skill pembuat video motion graphic lewat percakapan — iklan dan promo produk, opener, intro atau outro kanal, bumper, kinetic typography, demo aplikas
+- **sz-guide-69eur** — Segment Zero style: Skill + Guide + Studio — €69,00. Isi sama dengan tier €29 (plugin v1.2.0 di segment-zero-style/ + 2 demo mp4) PLUS GUIDE.md (pandu
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-niche** — Step 0 of the Segment Zero style pack - choose a niche and build the channel's identity. Use when the user wants to find or validate a niche for facel
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-publish** — Finish and publish a Segment Zero style Short - final render and automatic checks, Gate C, the post layer (watermark, end card), the thumbnail, title,
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-setup** — Installer and environment check for the Segment Zero style skill pack. Use when the user sets up a new channel workspace, installs the production engi
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-sound** — Sound for a Segment Zero style Short - music cut to the story, ambience under every place, character sounds and a hit on every visible event, mixed to
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-start** — Entry point of the Segment Zero style skill pack. Use it whenever the user wants to make faceless, story-driven YouTube Shorts (or Reels/TikTok) in th
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-story** — Step 1 of the Segment Zero style pack - from a topic to an approved script and a timed voice-over. Use when the user picks or tests a Short topic, des
+- **sz-guide-69eur/segment-zero-style/plugin/skills/sz-visual** — The picture of a Segment Zero style Short, made with the shipped production engine - the cast on the character rig, the world from the example sets an
+- **sz-niche** — Step 0 of the Segment Zero style pack - choose a niche and build the channel's identity. Use when the user wants to find or validate a niche for facel
+- **sz-publish** — Finish and publish a Segment Zero style Short - final render and automatic checks, Gate C, the post layer (watermark, end card), the thumbnail, title,
+- **sz-setup** — Installer and environment check for the Segment Zero style skill pack. Use when the user sets up a new channel workspace, installs the production engi
+- **sz-skill-29eur** — Segment Zero style: The Skill — €29,90. Paket plugin segment-zero-style v1.2.0 (7 skill sz-* + production engine + asset library, di folder segment-ze
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-niche** — Step 0 of the Segment Zero style pack - choose a niche and build the channel's identity. Use when the user wants to find or validate a niche for facel
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-publish** — Finish and publish a Segment Zero style Short - final render and automatic checks, Gate C, the post layer (watermark, end card), the thumbnail, title,
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-setup** — Installer and environment check for the Segment Zero style skill pack. Use when the user sets up a new channel workspace, installs the production engi
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-sound** — Sound for a Segment Zero style Short - music cut to the story, ambience under every place, character sounds and a hit on every visible event, mixed to
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-start** — Entry point of the Segment Zero style skill pack. Use it whenever the user wants to make faceless, story-driven YouTube Shorts (or Reels/TikTok) in th
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-story** — Step 1 of the Segment Zero style pack - from a topic to an approved script and a timed voice-over. Use when the user picks or tests a Short topic, des
+- **sz-skill-29eur/segment-zero-style/plugin/skills/sz-visual** — The picture of a Segment Zero style Short, made with the shipped production engine - the cast on the character rig, the world from the example sets an
+- **sz-sound** — Sound for a Segment Zero style Short - music cut to the story, ambience under every place, character sounds and a hit on every visible event, mixed to
+- **sz-start** — Entry point of the Segment Zero style skill pack. Use it whenever the user wants to make faceless, story-driven YouTube Shorts (or Reels/TikTok) in th
+- **sz-story** — Step 1 of the Segment Zero style pack - from a topic to an approved script and a timed voice-over. Use when the user picks or tests a Short topic, des
+- **sz-visual** — The picture of a Segment Zero style Short, made with the shipped production engine - the cast on the character rig, the world from the example sets an
+- **tiktok-live-game** — Bikin game live TikTok interaktif dari nol sampai live — penonton komentar jadi karakter, hakim AI atau voice over, gift mengubah dunia, acara, jenjan
+- **toon-3d-reels** — Turn a finished script into vertical animated reels in a rich 3D style, with textured 3D rooms and outdoor places under real light and shadow, 2D toon
+- **toon-shorts-pack** — Build vertical (9:16) cartoon videos in code from a script + voiceover - 2D stick-figure characters in a stylised 3D toon world, Remotion + Three.js, 
+- **tutor-game-live-tiktok-by-doritra** — Tutor full final game live TikTok by Doritra: skill tiktok-live-game, docs, sfx, contoh visual/kode, dan sub-skill frontend/ui-ux/animation. Paket len
+- **tutor-game-live-tiktok-by-doritra/skills/animate** — Build an animation from scratch, making the decisions in the order that determines whether it feels right — should it animate at all, what purpose, wh
+- **tutor-game-live-tiktok-by-doritra/skills/animation-performance** — Keep web animations inside the frame budget — animate composite-only properties, keep motion off the main thread when the page is busy, and find the c
+- **tutor-game-live-tiktok-by-doritra/skills/animation-vocabulary** — Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term ("the bouncy thing when a popover opens
+- **tutor-game-live-tiktok-by-doritra/skills/apple-design** — Apple's approach to interface design and fluid, physical motion, translated for the web. Use when building or reviewing gesture-driven UI, spring anim
+- **tutor-game-live-tiktok-by-doritra/skills/choreograph** — Coordinate several elements that animate together — decide what moves, in what order, how much they overlap, and what stays still — so a group reads a
+- **tutor-game-live-tiktok-by-doritra/skills/emil-design-eng** — Emil Kowalski's design-engineering philosophy for UI polish, component design, animation decisions, and the invisible details that make software feel 
+- **tutor-game-live-tiktok-by-doritra/skills/find-animation-opportunities** — Search a codebase or UI for places that don't animate but should, and reject everything that shouldn't. Read-only; it proposes motion with exact value
+- **tutor-game-live-tiktok-by-doritra/skills/frontend-design** — Create distinctive, production-grade frontend interfaces with high design quality. Use when building or redesigning web interfaces, landing pages, das
+- **tutor-game-live-tiktok-by-doritra/skills/frontend-ui-engineering** — Builds production-quality, accessible, responsive user-facing UIs. Use when building or modifying interfaces and pages, creating components, implement
+- **tutor-game-live-tiktok-by-doritra/skills/improve-animations** — Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for
+- **tutor-game-live-tiktok-by-doritra/skills/pick-ui-library** — Pick the library for a frontend task from a curated list — primitives, toasts, drawers, command menus, OTP, numbers, charts, virtualization, drag and 
+- **tutor-game-live-tiktok-by-doritra/skills/review-animations** — Reviews animation and motion code against a high craft bar derived from Emil Kowalski's design engineering philosophy. Default to flagging; approval i
+- **tutor-game-live-tiktok-by-doritra/skills/tiktok-live-game** — Bikin game live TikTok interaktif dari nol sampai live — penonton komentar jadi karakter, hakim AI atau voice over, gift mengubah dunia, acara, jenjan
+- **tutor-game-live-tiktok-by-doritra/skills/ui-ux-pro-max** — UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including
+- **tutor-game-live-tiktok-by-doritra/skills/verify_before_verdict** — 
+- **tutor-game-live-tiktok-by-doritra/tiktok-live-game** — Bikin game live TikTok interaktif dari nol sampai live — penonton komentar jadi karakter, hakim AI atau voice over, gift mengubah dunia, acara, jenjan
+- **typemotion** — Pemandu TypeMotion, paket 47 gaya video animasi vertikal (Remotion + React Three Fiber). Pakai saat pengguna menyebut TypeMotion, minta dibuatkan vide
+- **typemotion-3d-toon-kelas-video-1** — Video pelajaran 00-08 TypeMotion 3D Toon (9 mp4) + Daftar Pelajaran.txt. Bagian 1 dari 2; bagian 2 di typemotion-3d-toon-kelas-video-2.
+- **typemotion-3d-toon-kelas-video-2** — Video pelajaran 09-17 TypeMotion 3D Toon (9 mp4) + Daftar Pelajaran.txt. Bagian 2 dari 2; bagian 1 di typemotion-3d-toon-kelas-video-1.
+- **typemotion-baktruk** — TypeMotion gaya Lukisan Bak Truk. Video vertikal gaya lukisan bak truk Indonesia: cat enamel jenuh, garis hitam tebal, sapuan highlight, huruf tukang 
+- **typemotion-barrace** — TypeMotion gaya Balapan Grafik. Video vertikal gaya balapan grafik (animated bar chart race): bar mendatar berpacu dan saling salip, peringkat bertuka
+- **typemotion-batik** — TypeMotion gaya Batik Gerak. Video vertikal gaya batik bergerak (batik style animation) di Remotion - gambarnya dibuat seperti batik tulis, dengan gar
+- **typemotion-blueprint** — TypeMotion gaya Cetak Biru. Video vertikal gaya Cetak Biru di Remotion — lembar gambar teknik biru Prusia berserat dan berlipat, garis putih yang terg
+- **typemotion-catair** — TypeMotion gaya Cat Air Dongeng. Membuat video vertikal bergaya cat air buku cerita di Remotion - bidang warna basah dengan tepi menggelap, mekar dan 
+- **typemotion-chat** — TypeMotion gaya Drama Chat. Video "text story" / drama chat di Remotion: layar HP dengan aplikasi chat buatan sendiri, pesan mengetik masuk, titik men
+- **typemotion-cukil** — TypeMotion gaya Cukil Kayu. Video vertikal gaya Cukil Kayu di Remotion. Setiap frame tampak seperti cetakan blok kayu atau linoleum, dengan 2-3 tinta 
+- **typemotion-denah** — TypeMotion gaya Denah ke Ruang 3D. Membuat video vertikal "Denah ke Ruang 3D": denah 2D tergambar sendiri (dinding, pintu berbusur, jendela, nama ruan
+- **typemotion-desktop** — TypeMotion gaya Desktop Jadul. Video vertikal gaya "Desktop Jadul": cerita yang terjadi di layar komputer tua tahun 90-an/2000-an, dengan sistem opera
+- **typemotion-dokumen** — TypeMotion gaya Explainer Dokumen. Video vertikal gaya explainer dokumen investigasi (investigative document explainer): meja kayu di bawah lampu kerj
+- **typemotion-fakta** — TypeMotion gaya Kartun Cerita Aneh 3D. Video vertikal "Kartun Cerita Aneh 3D" di Remotion + React Three Fiber - cerita pendek berbasis FAKTA NYATA yan
+- **typemotion-flanel** — TypeMotion gaya Flanel Jahit. Video gaya kerajinan kain flanel 3D (Remotion + React Three Fiber) - benda menggembung berserat dengan jahitan jelujur d
+- **typemotion-game3d** — TypeMotion gaya Karakter 3D Game. Video skit komedi vertikal dengan tokoh manusia 3D semi-realistis bergaya game konsol lama (rangka sendi, tekstur di
+- **typemotion-infografis** — TypeMotion gaya Infografis Gerak. Video infografis bergerak (motion infographic / data story) di Remotion: angka odometer yang menggulung, grafik bata
+- **typemotion-kapur** — TypeMotion gaya Kapur Papan Tulis. Video vertikal gaya kapur papan tulis (chalkboard style video) di Remotion - garis kapur yang menggambar dirinya se
+- **typemotion-kartun** — TypeMotion gaya Kartun Datar 2D. Video vertikal kartun datar 2D modern: tokoh bertulang dengan pustaka pose, lip-sync bentuk mulut per kata, kedip dan
+- **typemotion-kayu** — TypeMotion gaya Mainan Kayu. Video 3D gaya mainan kayu yang seluruhnya dibuat dengan kode (Remotion + React Three Fiber) - balok dan roda berserat kay
+- **typemotion-kertaspotong** — TypeMotion gaya Kertas Potong Berlapis. Video vertikal gaya kertas potong berlapis (layered paper-cut): dunia dari lembar-lembar kertas yang ditumpuk 
+- **typemotion-kinetik** — TypeMotion gaya Teks Kinetik. Video teks kinetik (kinetic typography) di Remotion tanpa tokoh: kata-kata menghantam masuk, remuk, pecah lalu berkumpul
+- **typemotion-kolase** — TypeMotion gaya Kolase Zine. Video vertikal gaya kolase zine: halaman fotokopi di atas meja, potongan kertas sobek bertepi serat, selotip dan washi, s
+- **typemotion-komik** — TypeMotion gaya Komik Halftone. Video vertikal gaya komik halftone: halaman komik cetak yang hidup, panel bertinta tebal yang muncul dan dimasuki kame
+- **typemotion-korporat** — TypeMotion gaya Profil Perusahaan. Video profil perusahaan dan lowongan kerja bergaya korporat modern di Remotion: grid 6 kolom yang bergeser dan beru
+- **typemotion-kosmik** — TypeMotion gaya Explainer Datar Kosmik. Video vertikal gaya Explainer Datar Kosmik di Remotion - explainer sains vektor datar yang cerah: latar angkas
+- **typemotion-kuis** — TypeMotion gaya Kuis Interaktif. Video kuis interaktif gaya acara TV di Remotion: panggung dengan dinding LED melengkung dan lampu sorot, host maskot 
+- **typemotion-logo** — TypeMotion gaya Logo Reveal. Kit intro dan outro logo premium untuk logo apa pun, dibuat dengan kode (Remotion + React Three Fiber) - garis logo terga
+- **typemotion-lowpoly** — TypeMotion gaya Diorama Low-Poly. Membuat video vertikal bergaya Diorama Low-Poly, dunia 3D bersisi datar di atas pulau tanah melayang, kamera hampir 
+- **typemotion-matematika** — TypeMotion gaya Matematika Gelap. Video vertikal gaya animasi matematika gelap yang elegan (dark math explainer): latar hampir hitam, persamaan yang m
+- **typemotion-mockup** — TypeMotion gaya Demo Aplikasi. Video demo aplikasi dengan HP 3D mengambang yang layarnya menjalankan UI buatan sendiri (React di atas badan HP three.j
+- **typemotion-neon** — TypeMotion gaya Neon Retro. Video vertikal gaya Neon Retro 80-an di Remotion — kota malam dari garis tabung neon yang berpendar, lantai grid perspekti
+- **typemotion-origami** — TypeMotion gaya Origami. Video 3D gaya origami yang seluruhnya dibuat dengan kode (Remotion + React Three Fiber) - dunia dari lembar kertas terlipat d
+- **typemotion-papantulis** — TypeMotion gaya Papan Tulis Tangan. Video vertikal gaya papan tulis tangan (whiteboard animation): tangan realistis memegang spidol hitam menggambar g
+- **typemotion-pensil** — TypeMotion gaya Sketsa Pensil. Video animasi vertikal bergaya sketsa pensil grafit di kertas: arsiran dan arsiran silang yang dijepit ke bentuk, usapa
+- **typemotion-peta** — TypeMotion gaya Peta Rute. Video peta rute ilustrasi (illustrated route map video) di Remotion: peta kota 2.5D buatan sendiri dengan gedung yang menye
+- **typemotion-petakuno** — TypeMotion gaya Peta Kuno Perkamen. Video vertikal gaya peta kuno perkamen: lembar perkamen tua yang sobek dan bernoda, garis pantai tinta sepia denga
+- **typemotion-piksel** — TypeMotion gaya Piksel 16-bit. Video cerita vertikal bergaya pixel art 16-bit retro game, digambar ke buffer 180x320 berpalet terbatas lalu diperbesar
+- **typemotion-poster** — TypeMotion gaya Poster Sinematik. Video vertikal gaya Poster Sinematik di Remotion - tiap shot adalah poster film fakta yang hidup: judul serif raksas
+- **typemotion-potongan** — TypeMotion gaya Potongan Tanah 3D. Membuat video vertikal "Potongan Tanah 3D": dunia 3D semi-realistis yang diiris seperti kue sehingga lapisan tanah 
+- **typemotion-produk** — TypeMotion gaya Studio Produk 3D. Iklan produk gaya studio 3D premium yang seluruhnya dibuat dengan kode (Remotion + React Three Fiber) - botol kaca b
+- **typemotion-promo** — TypeMotion gaya Promo Kilat. Video promo flash sale gaya ritel tegas di Remotion: label harga kertas yang meledak masuk dan bergoyang, harga lama dico
+- **typemotion-retro50** — TypeMotion gaya Kartun Retro 50an. Video vertikal gaya kartun retro tahun 50an: kartun datar mid-century dengan cat gouache kering, tokoh tinggi kurus
+- **typemotion-sejarahlucu** — TypeMotion gaya Kartun Sejarah Sederhana. Video vertikal gaya kartun sejarah sederhana yang lucu (funny simple history cartoon): tokoh berkepala bulat
+- **typemotion-sesudah** — TypeMotion gaya Sebelum–Sesudah. Video sebelum-sesudah (before/after) untuk usaha jasa di Remotion, dengan ilustrasi semi-flat hangat yang digambar ko
+- **typemotion-testimoni** — TypeMotion gaya Testimoni Chat. Video testimoni chat (social proof) di Remotion: gelembung chat buatan sendiri yang mengetik lalu muncul, kartu ulasan
+- **typemotion-tutorial** — TypeMotion gaya Tutorial Layar. Video tutorial layar (screen tutorial / software walkthrough) di Remotion: laptop 2D dengan aplikasi fiktif yang digam
+- **typemotion-undangan** — TypeMotion gaya Undangan Elegan. Video undangan digital elegan di Remotion: amplop dengan segel lilin yang retak dan terbuka, kartu kertas katun berte
+- **typemotion-v1-4** — Paket lengkap TypeMotion v1.4: 49 skill di skills/ (typemotion, 47 varian typemotion-*, toon-3d-reels; juga terpasang terpisah), modul PDF 3D Toon, pa
+- **typemotion-v1-4/skills/toon-3d-reels** — Turn a finished script into vertical animated reels in a rich 3D style, with textured 3D rooms and outdoor places under real light and shadow, 2D toon
+- **typemotion-v1-4/skills/typemotion** — Pemandu TypeMotion, paket 47 gaya video animasi vertikal (Remotion + React Three Fiber). Pakai saat pengguna menyebut TypeMotion, minta dibuatkan vide
+- **typemotion-v1-4/skills/typemotion-baktruk** — TypeMotion gaya Lukisan Bak Truk. Video vertikal gaya lukisan bak truk Indonesia: cat enamel jenuh, garis hitam tebal, sapuan highlight, huruf tukang 
+- **typemotion-v1-4/skills/typemotion-barrace** — TypeMotion gaya Balapan Grafik. Video vertikal gaya balapan grafik (animated bar chart race): bar mendatar berpacu dan saling salip, peringkat bertuka
+- **typemotion-v1-4/skills/typemotion-batik** — TypeMotion gaya Batik Gerak. Video vertikal gaya batik bergerak (batik style animation) di Remotion - gambarnya dibuat seperti batik tulis, dengan gar
+- **typemotion-v1-4/skills/typemotion-blueprint** — TypeMotion gaya Cetak Biru. Video vertikal gaya Cetak Biru di Remotion — lembar gambar teknik biru Prusia berserat dan berlipat, garis putih yang terg
+- **typemotion-v1-4/skills/typemotion-catair** — TypeMotion gaya Cat Air Dongeng. Membuat video vertikal bergaya cat air buku cerita di Remotion - bidang warna basah dengan tepi menggelap, mekar dan 
+- **typemotion-v1-4/skills/typemotion-chat** — TypeMotion gaya Drama Chat. Video "text story" / drama chat di Remotion: layar HP dengan aplikasi chat buatan sendiri, pesan mengetik masuk, titik men
+- **typemotion-v1-4/skills/typemotion-cukil** — TypeMotion gaya Cukil Kayu. Video vertikal gaya Cukil Kayu di Remotion. Setiap frame tampak seperti cetakan blok kayu atau linoleum, dengan 2-3 tinta 
+- **typemotion-v1-4/skills/typemotion-denah** — TypeMotion gaya Denah ke Ruang 3D. Membuat video vertikal "Denah ke Ruang 3D": denah 2D tergambar sendiri (dinding, pintu berbusur, jendela, nama ruan
+- **typemotion-v1-4/skills/typemotion-desktop** — TypeMotion gaya Desktop Jadul. Video vertikal gaya "Desktop Jadul": cerita yang terjadi di layar komputer tua tahun 90-an/2000-an, dengan sistem opera
+- **typemotion-v1-4/skills/typemotion-dokumen** — TypeMotion gaya Explainer Dokumen. Video vertikal gaya explainer dokumen investigasi (investigative document explainer): meja kayu di bawah lampu kerj
+- **typemotion-v1-4/skills/typemotion-fakta** — TypeMotion gaya Kartun Cerita Aneh 3D. Video vertikal "Kartun Cerita Aneh 3D" di Remotion + React Three Fiber - cerita pendek berbasis FAKTA NYATA yan
+- **typemotion-v1-4/skills/typemotion-flanel** — TypeMotion gaya Flanel Jahit. Video gaya kerajinan kain flanel 3D (Remotion + React Three Fiber) - benda menggembung berserat dengan jahitan jelujur d
+- **typemotion-v1-4/skills/typemotion-game3d** — TypeMotion gaya Karakter 3D Game. Video skit komedi vertikal dengan tokoh manusia 3D semi-realistis bergaya game konsol lama (rangka sendi, tekstur di
+- **typemotion-v1-4/skills/typemotion-infografis** — TypeMotion gaya Infografis Gerak. Video infografis bergerak (motion infographic / data story) di Remotion: angka odometer yang menggulung, grafik bata
+- **typemotion-v1-4/skills/typemotion-kapur** — TypeMotion gaya Kapur Papan Tulis. Video vertikal gaya kapur papan tulis (chalkboard style video) di Remotion - garis kapur yang menggambar dirinya se
+- **typemotion-v1-4/skills/typemotion-kartun** — TypeMotion gaya Kartun Datar 2D. Video vertikal kartun datar 2D modern: tokoh bertulang dengan pustaka pose, lip-sync bentuk mulut per kata, kedip dan
+- **typemotion-v1-4/skills/typemotion-kayu** — TypeMotion gaya Mainan Kayu. Video 3D gaya mainan kayu yang seluruhnya dibuat dengan kode (Remotion + React Three Fiber) - balok dan roda berserat kay
+- **typemotion-v1-4/skills/typemotion-kertaspotong** — TypeMotion gaya Kertas Potong Berlapis. Video vertikal gaya kertas potong berlapis (layered paper-cut): dunia dari lembar-lembar kertas yang ditumpuk 
+- **typemotion-v1-4/skills/typemotion-kinetik** — TypeMotion gaya Teks Kinetik. Video teks kinetik (kinetic typography) di Remotion tanpa tokoh: kata-kata menghantam masuk, remuk, pecah lalu berkumpul
+- **typemotion-v1-4/skills/typemotion-kolase** — TypeMotion gaya Kolase Zine. Video vertikal gaya kolase zine: halaman fotokopi di atas meja, potongan kertas sobek bertepi serat, selotip dan washi, s
+- **typemotion-v1-4/skills/typemotion-komik** — TypeMotion gaya Komik Halftone. Video vertikal gaya komik halftone: halaman komik cetak yang hidup, panel bertinta tebal yang muncul dan dimasuki kame
+- **typemotion-v1-4/skills/typemotion-korporat** — TypeMotion gaya Profil Perusahaan. Video profil perusahaan dan lowongan kerja bergaya korporat modern di Remotion: grid 6 kolom yang bergeser dan beru
+- **typemotion-v1-4/skills/typemotion-kosmik** — TypeMotion gaya Explainer Datar Kosmik. Video vertikal gaya Explainer Datar Kosmik di Remotion - explainer sains vektor datar yang cerah: latar angkas
+- **typemotion-v1-4/skills/typemotion-kuis** — TypeMotion gaya Kuis Interaktif. Video kuis interaktif gaya acara TV di Remotion: panggung dengan dinding LED melengkung dan lampu sorot, host maskot 
+- **typemotion-v1-4/skills/typemotion-logo** — TypeMotion gaya Logo Reveal. Kit intro dan outro logo premium untuk logo apa pun, dibuat dengan kode (Remotion + React Three Fiber) - garis logo terga
+- **typemotion-v1-4/skills/typemotion-lowpoly** — TypeMotion gaya Diorama Low-Poly. Membuat video vertikal bergaya Diorama Low-Poly, dunia 3D bersisi datar di atas pulau tanah melayang, kamera hampir 
+- **typemotion-v1-4/skills/typemotion-matematika** — TypeMotion gaya Matematika Gelap. Video vertikal gaya animasi matematika gelap yang elegan (dark math explainer): latar hampir hitam, persamaan yang m
+- **typemotion-v1-4/skills/typemotion-mockup** — TypeMotion gaya Demo Aplikasi. Video demo aplikasi dengan HP 3D mengambang yang layarnya menjalankan UI buatan sendiri (React di atas badan HP three.j
+- **typemotion-v1-4/skills/typemotion-neon** — TypeMotion gaya Neon Retro. Video vertikal gaya Neon Retro 80-an di Remotion — kota malam dari garis tabung neon yang berpendar, lantai grid perspekti
+- **typemotion-v1-4/skills/typemotion-origami** — TypeMotion gaya Origami. Video 3D gaya origami yang seluruhnya dibuat dengan kode (Remotion + React Three Fiber) - dunia dari lembar kertas terlipat d
+- **typemotion-v1-4/skills/typemotion-papantulis** — TypeMotion gaya Papan Tulis Tangan. Video vertikal gaya papan tulis tangan (whiteboard animation): tangan realistis memegang spidol hitam menggambar g
+- **typemotion-v1-4/skills/typemotion-pensil** — TypeMotion gaya Sketsa Pensil. Video animasi vertikal bergaya sketsa pensil grafit di kertas: arsiran dan arsiran silang yang dijepit ke bentuk, usapa
+- **typemotion-v1-4/skills/typemotion-peta** — TypeMotion gaya Peta Rute. Video peta rute ilustrasi (illustrated route map video) di Remotion: peta kota 2.5D buatan sendiri dengan gedung yang menye
+- **typemotion-v1-4/skills/typemotion-petakuno** — TypeMotion gaya Peta Kuno Perkamen. Video vertikal gaya peta kuno perkamen: lembar perkamen tua yang sobek dan bernoda, garis pantai tinta sepia denga
+- **typemotion-v1-4/skills/typemotion-piksel** — TypeMotion gaya Piksel 16-bit. Video cerita vertikal bergaya pixel art 16-bit retro game, digambar ke buffer 180x320 berpalet terbatas lalu diperbesar
+- **typemotion-v1-4/skills/typemotion-poster** — TypeMotion gaya Poster Sinematik. Video vertikal gaya Poster Sinematik di Remotion - tiap shot adalah poster film fakta yang hidup: judul serif raksas
+- **typemotion-v1-4/skills/typemotion-potongan** — TypeMotion gaya Potongan Tanah 3D. Membuat video vertikal "Potongan Tanah 3D": dunia 3D semi-realistis yang diiris seperti kue sehingga lapisan tanah 
+- **typemotion-v1-4/skills/typemotion-produk** — TypeMotion gaya Studio Produk 3D. Iklan produk gaya studio 3D premium yang seluruhnya dibuat dengan kode (Remotion + React Three Fiber) - botol kaca b
+- **typemotion-v1-4/skills/typemotion-promo** — TypeMotion gaya Promo Kilat. Video promo flash sale gaya ritel tegas di Remotion: label harga kertas yang meledak masuk dan bergoyang, harga lama dico
+- **typemotion-v1-4/skills/typemotion-retro50** — TypeMotion gaya Kartun Retro 50an. Video vertikal gaya kartun retro tahun 50an: kartun datar mid-century dengan cat gouache kering, tokoh tinggi kurus
+- **typemotion-v1-4/skills/typemotion-sejarahlucu** — TypeMotion gaya Kartun Sejarah Sederhana. Video vertikal gaya kartun sejarah sederhana yang lucu (funny simple history cartoon): tokoh berkepala bulat
+- **typemotion-v1-4/skills/typemotion-sesudah** — TypeMotion gaya Sebelum–Sesudah. Video sebelum-sesudah (before/after) untuk usaha jasa di Remotion, dengan ilustrasi semi-flat hangat yang digambar ko
+- **typemotion-v1-4/skills/typemotion-testimoni** — TypeMotion gaya Testimoni Chat. Video testimoni chat (social proof) di Remotion: gelembung chat buatan sendiri yang mengetik lalu muncul, kartu ulasan
+- **typemotion-v1-4/skills/typemotion-tutorial** — TypeMotion gaya Tutorial Layar. Video tutorial layar (screen tutorial / software walkthrough) di Remotion: laptop 2D dengan aplikasi fiktif yang digam
+- **typemotion-v1-4/skills/typemotion-undangan** — TypeMotion gaya Undangan Elegan. Video undangan digital elegan di Remotion: amplop dengan segel lilin yang retak dan terbuka, kartu kertas katun berte
+- **typemotion-v1-4/skills/typemotion-voxel** — TypeMotion gaya Dunia Kotak 3D. Video vertikal gaya Dunia Kotak 3D (voxel world): seluruh dunia dibangun dari kubus 3D bersudut membulat dengan cahaya
+- **typemotion-v1-4/skills/typemotion-wayang** — TypeMotion gaya Wayang Kelir. Video vertikal gaya wayang kulit (wayang shadow puppet style animation) di Remotion - tokoh dan tempat adalah boneka kul
+- **typemotion-voxel** — TypeMotion gaya Dunia Kotak 3D. Video vertikal gaya Dunia Kotak 3D (voxel world): seluruh dunia dibangun dari kubus 3D bersudut membulat dengan cahaya
+- **typemotion-wayang** — TypeMotion gaya Wayang Kelir. Video vertikal gaya wayang kulit (wayang shadow puppet style animation) di Remotion - tokoh dan tempat adalah boneka kul
+- **voynann-naskah** — >-

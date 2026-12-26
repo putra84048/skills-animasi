@@ -1,0 +1,1656 @@
+{
+ "_how": "Worked example for the Crackpot look. Bring your own voice: record the sentences with a short breath between them as voice.wav (or run node tools/voice.mjs for a robot test voice), then node tools/tighten.mjs to cut the pauses out, then node tools/make.mjs.",
+ "title": "The Giant Ball",
+ "slug": "giant-ball",
+ "look": "crackpot",
+ "voice": "voice.wav",
+ "music": "none",
+ "tail": 0,
+ "facts": {
+  "true": "Taipei 101 has a 660-tonne tuned mass damper (a steel ball) hung near the top that swings opposite to the building's sway; in Typhoon Soudelor (2015) it moved about 1 metre.",
+  "invented": "The engineer, boss, rival, the rival tower and its sky restaurant are invented for the story."
+ },
+ "sentences": [
+  "A young engineer hung a 660-ton steel ball at the top of the world's tallest building.",
+  "You see, this city gets typhoons, and his boss wants those top floors for a fancy restaurant.",
+  "So when a ball the size of a house fills five whole floors, his boss nearly swallows his cigar.",
+  "You put an ugly bowling ball where my restaurant goes!",
+  "He just lets it dangle.",
+  "Meanwhile, his rival builds a tower right across the street, with a sky restaurant on top instead.",
+  "On opening night, his rival raises a glass from his packed restaurant, Enjoy your ugly ball.",
+  "We will enjoy the view.",
+  "One windy afternoon, the ball drifts a few inches on its own while the tower stays still.",
+  "Then the biggest typhoon in years hits, with 200-mile-an-hour winds.",
+  "Both towers lean with every gust of wind.",
+  "At the rival tower across the street, the chandeliers start swinging like jump ropes.",
+  "But in his tower, the ball starts swinging, always opposite to the lean.",
+  "You see, this ball really hangs in Taipei 101, and in a 2015 typhoon it swung a full meter.",
+  "Ever stood up in a rocking canoe?",
+  "It tips left, you lean right, and it settles back down.",
+  "That ball is 660 tons leaning the other way, shoving the tower back every time the wind shoves it.",
+  "His boss's coffee barely ripples, while across the street, the whole sky restaurant slides into one corner, his rival sliding with it, glass still raised."
+ ],
+ "cast": {
+  "engineer": {
+   "look": "engineer",
+   "size": 64
+  },
+  "boss": {
+   "look": "boss",
+   "size": 70
+  },
+  "rival": {
+   "look": "rival",
+   "size": 64
+  },
+  "d1": {
+   "look": "diner1",
+   "size": 58
+  },
+  "d2": {
+   "look": "diner2",
+   "size": 58
+  },
+  "d3": {
+   "look": "diner3",
+   "size": 58
+  },
+  "d4": {
+   "look": "diner4",
+   "size": 58
+  },
+  "d5": {
+   "look": "diner3",
+   "size": 46
+  },
+  "d6": {
+   "look": "diner1",
+   "size": 46
+  },
+  "d7": {
+   "look": "diner4",
+   "size": 46
+  },
+  "d8": {
+   "look": "diner2",
+   "size": 46
+  }
+ },
+ "shots": [
+  {
+   "id": "s01",
+   "say": [
+    0
+   ],
+   "scene": {
+    "set": "atrium"
+   },
+   "camera": {
+    "start": {
+     "on": "engineer.head",
+     "zoom": 2.3,
+     "dy": 40
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": 0,
+      "dur": 1.0,
+      "zoom": 2.0,
+      "dy": 60
+     },
+     {
+      "type": "push",
+      "at": "hung",
+      "dur": 1.5,
+      "x": 1080,
+      "y": 760,
+      "zoom": 0.8,
+      "sfx": "whoosh"
+     },
+     {
+      "type": "push",
+      "at": "top",
+      "dur": 1.6,
+      "x": 1080,
+      "y": 700,
+      "zoom": 0.92
+     }
+    ],
+    "shiftY": 247
+   },
+   "actors": [
+    {
+     "id": "engineer",
+     "x": 1080,
+     "face": "beam",
+     "acts": [
+      {
+       "at": "hung",
+       "gaze": "up",
+       "pose": "proud"
+      },
+      {
+       "at": "tallest",
+       "face": "proud"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "steel",
+     "name": "clang"
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "say": [
+    1
+   ],
+   "scene": {
+    "set": "street"
+   },
+   "camera": {
+    "start": {
+     "x": 700,
+     "y": 1000,
+     "zoom": 1.4
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "typhoons",
+      "dur": 0.6,
+      "x": 700,
+      "y": 960,
+      "zoom": 1.7
+     }
+    ]
+   },
+   "sfx": [
+    {
+     "at": "typhoons",
+     "name": "rumble"
+    }
+   ],
+   "cutAt": "his"
+  },
+  {
+   "id": "s02b",
+   "say": [],
+   "cont": true,
+   "join": "white",
+   "scene": {
+    "set": "atrium",
+    "deskX": 2350
+   },
+   "camera": {
+    "start": {
+     "x": 1570,
+     "y": 1060,
+     "zoom": 1.25
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "restaurant",
+      "dur": 0.7,
+      "x": 1620,
+      "y": 1040,
+      "zoom": 1.55
+     }
+    ]
+   },
+   "actors": [
+    {
+     "id": "boss",
+     "x": 1360,
+     "dir": 1,
+     "face": "smug",
+     "acts": [
+      {
+       "at": 0,
+       "pose": "point",
+       "face": 1
+      },
+      {
+       "at": "fancy",
+       "face": "beam"
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "plan",
+     "kind": "board",
+     "x": 1760,
+     "y": 1500,
+     "lines": [
+      "SKY",
+      "RESTAURANT"
+     ],
+     "sketch": "dome"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "restaurant",
+     "name": "ding"
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "say": [
+    2
+   ],
+   "scene": {
+    "set": "atrium"
+   },
+   "camera": {
+    "start": {
+     "x": 1080,
+     "y": 820,
+     "zoom": 0.72
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "boss",
+      "dur": 0.6,
+      "on": "boss.head",
+      "zoom": 2.5,
+      "dy": 60,
+      "sfx": "whoosh"
+     },
+     {
+      "type": "shake",
+      "at": "swallows",
+      "dur": 0.4,
+      "amount": 10
+     }
+    ],
+    "shiftY": 180
+   },
+   "actors": [
+    {
+     "id": "engineer",
+     "x": 900,
+     "face": "calm",
+     "acts": [
+      {
+       "at": 0,
+       "gaze": "up"
+      }
+     ]
+    },
+    {
+     "id": "boss",
+     "x": 1500,
+     "face": "smug",
+     "pose": "crossed",
+     "acts": [
+      {
+       "at": "swallows",
+       "face": "aghast",
+       "pose": "shock",
+       "dur": 0.2
+      },
+      {
+       "at": "cigar",
+       "gaze": "up"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "house",
+     "name": "thud"
+    },
+    {
+     "at": "swallows",
+     "name": "gulp"
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "say": [
+    3,
+    4
+   ],
+   "scene": {
+    "set": "atrium"
+   },
+   "camera": {
+    "start": {
+     "x": 1270,
+     "y": 1210,
+     "zoom": 1.55
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "ugly",
+      "dur": 0.5,
+      "x": 1330,
+      "y": 1180,
+      "zoom": 1.75
+     },
+     {
+      "type": "push",
+      "at": "He",
+      "dur": 0.6,
+      "on": "engineer.head",
+      "zoom": 2.4,
+      "dy": 80,
+      "sfx": "whoosh"
+     },
+     {
+      "type": "push",
+      "at": "dangle",
+      "dur": 0.7,
+      "x": 1060,
+      "y": 900,
+      "zoom": 1.5
+     }
+    ],
+    "shiftY": 136
+   },
+   "actors": [
+    {
+     "id": "engineer",
+     "x": 1120,
+     "face": "neutral",
+     "acts": [
+      {
+       "at": "ugly",
+       "face": "worried",
+       "turn": 0.4
+      },
+      {
+       "at": "He",
+       "face": "calm",
+       "pose": "shrug",
+       "turn": 0
+      },
+      {
+       "at": "dangle",
+       "gaze": "up",
+       "face": "smug"
+      }
+     ]
+    },
+    {
+     "id": "boss",
+     "x": 1560,
+     "dir": -1,
+     "face": "yell",
+     "acts": [
+      {
+       "at": 0,
+       "face": -1,
+       "turn": -0.5,
+       "pose": "angry",
+       "say": [
+        "start",
+        "goes+0.25",
+        "shout"
+       ]
+      },
+      {
+       "at": "ugly",
+       "pose": "point"
+      },
+      {
+       "at": "He",
+       "face": "glare"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "ugly",
+     "name": "clang"
+    },
+    {
+     "at": "dangle",
+     "name": "creak"
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "say": [
+    5
+   ],
+   "scene": {
+    "set": "skyline"
+   },
+   "camera": {
+    "start": {
+     "x": 560,
+     "y": -150,
+     "zoom": 1
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "rival",
+      "dur": 0.6,
+      "x": 1640,
+      "y": 150,
+      "zoom": 0.85,
+      "sfx": "whoosh"
+     },
+     {
+      "type": "push",
+      "at": "sky",
+      "dur": 1.3,
+      "x": 1640,
+      "y": -60,
+      "zoom": 2.2
+     }
+    ]
+   },
+   "sfx": [
+    {
+     "at": "builds",
+     "name": "clank"
+    },
+    {
+     "at": "builds+0.3",
+     "name": "clank"
+    }
+   ],
+   "join": "zoom"
+  },
+  {
+   "id": "s06",
+   "say": [
+    6,
+    7
+   ],
+   "scene": {
+    "set": "restaurant",
+    "mode": "night"
+   },
+   "join": "white",
+   "camera": {
+    "start": {
+     "x": 1080,
+     "y": 1050,
+     "zoom": 0.9
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "raises",
+      "dur": 0.8,
+      "on": "rival.head",
+      "zoom": 2.2,
+      "dy": 120
+     },
+     {
+      "type": "push",
+      "at": "We",
+      "dur": 0.6,
+      "on": "rival.head",
+      "zoom": 2.6,
+      "dy": 70
+     }
+    ]
+   },
+   "props": [
+    {
+     "id": "b1",
+     "kind": "table",
+     "x": 660,
+     "y": 1450,
+     "size": 0.75
+    },
+    {
+     "id": "b2",
+     "kind": "table",
+     "x": 1510,
+     "y": 1450,
+     "size": 0.75
+    },
+    {
+     "id": "t1",
+     "kind": "table",
+     "x": 600,
+     "y": 1580
+    },
+    {
+     "id": "t2",
+     "kind": "table",
+     "x": 1560,
+     "y": 1580
+    },
+    {
+     "id": "t3",
+     "kind": "table",
+     "x": 840,
+     "y": 1660,
+     "front": true,
+     "size": 1.1
+    },
+    {
+     "id": "t4",
+     "kind": "table",
+     "x": 1320,
+     "y": 1660,
+     "front": true,
+     "size": 1.1
+    }
+   ],
+   "actors": [
+    {
+     "id": "d5",
+     "x": 430,
+     "y": 1440,
+     "face": "happy"
+    },
+    {
+     "id": "d6",
+     "x": 880,
+     "y": 1440,
+     "face": "giggle",
+     "acts": [
+      {
+       "at": 0,
+       "face": -1
+      }
+     ]
+    },
+    {
+     "id": "d7",
+     "x": 1290,
+     "y": 1440,
+     "face": "beam"
+    },
+    {
+     "id": "d8",
+     "x": 1730,
+     "y": 1440,
+     "face": "happy",
+     "acts": [
+      {
+       "at": 0,
+       "face": -1
+      }
+     ]
+    },
+    {
+     "id": "d1",
+     "x": 590,
+     "face": "beam"
+    },
+    {
+     "id": "d2",
+     "x": 760,
+     "face": "happy",
+     "acts": [
+      {
+       "at": 0,
+       "face": -1
+      }
+     ]
+    },
+    {
+     "id": "d3",
+     "x": 1400,
+     "face": "giggle"
+    },
+    {
+     "id": "d4",
+     "x": 1570,
+     "face": "happy",
+     "acts": [
+      {
+       "at": 0,
+       "face": -1
+      }
+     ]
+    },
+    {
+     "id": "rival",
+     "x": 1080,
+     "face": "smug",
+     "hold": {
+      "kind": "glass"
+     },
+     "acts": [
+      {
+       "at": "raises",
+       "pose": "toast"
+      },
+      {
+       "at": "Enjoy",
+       "face": "evil",
+       "say": [
+        "Enjoy",
+        "view+0.3"
+       ]
+      },
+      {
+       "at": "view",
+       "face": "wink"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "packed",
+     "name": "cheer"
+    },
+    {
+     "at": "raises",
+     "name": "clink"
+    }
+   ]
+  },
+  {
+   "id": "s07",
+   "say": [
+    8
+   ],
+   "scene": {
+    "set": "atrium",
+    "swing": [
+     [
+      "start",
+      0
+     ],
+     [
+      "drifts",
+      0
+     ],
+     [
+      "inches",
+      5
+     ],
+     [
+      "own",
+      -3
+     ],
+     [
+      "still",
+      2
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "x": 1080,
+     "y": 800,
+     "zoom": 1.4
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "while",
+      "dur": 0.7,
+      "on": "engineer.head",
+      "zoom": 2.2,
+      "dy": -40
+     }
+    ],
+    "shiftY": 222
+   },
+   "actors": [
+    {
+     "id": "engineer",
+     "x": 1080,
+     "face": "neutral",
+     "acts": [
+      {
+       "at": 0,
+       "gaze": "up"
+      },
+      {
+       "at": "drifts",
+       "face": "oh"
+      },
+      {
+       "at": "still",
+       "face": "smug",
+       "gaze": "camera"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "drifts",
+     "name": "creak"
+    },
+    {
+     "at": "windy",
+     "name": "wind"
+    }
+   ]
+  },
+  {
+   "id": "s08",
+   "say": [
+    9
+   ],
+   "scene": {
+    "set": "street",
+    "mode": "storm",
+    "rain": 1,
+    "signText": "TYPHOON",
+    "signSub": "200 MPH",
+    "flash": [
+     "hits"
+    ]
+   },
+   "camera": {
+    "start": {
+     "x": 700,
+     "y": 1150,
+     "zoom": 1.2
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "biggest",
+      "dur": 1.2,
+      "x": 700,
+      "y": 980,
+      "zoom": 1.62
+     },
+     {
+      "type": "shake",
+      "at": "hits",
+      "dur": 0.5,
+      "amount": 16
+     }
+    ]
+   },
+   "sfx": [
+    {
+     "at": "hits",
+     "name": "thunder"
+    },
+    {
+     "at": "start",
+     "name": "rain"
+    }
+   ],
+   "join": "zoom"
+  },
+  {
+   "id": "s09",
+   "say": [
+    10
+   ],
+   "scene": {
+    "set": "skyline",
+    "mode": "storm",
+    "rain": 1,
+    "flash": [
+     "gust"
+    ],
+    "lean": [
+     [
+      "start",
+      0
+     ],
+     [
+      "lean",
+      3
+     ],
+     [
+      "every",
+      -1
+     ],
+     [
+      "gust",
+      3.5
+     ],
+     [
+      "wind",
+      -1.5
+     ],
+     [
+      "end",
+      2
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "x": 1100,
+     "y": 600,
+     "zoom": 0.55
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "lean",
+      "dur": 1.6,
+      "x": 1100,
+      "y": 450,
+      "zoom": 0.68
+     }
+    ]
+   },
+   "sfx": [
+    {
+     "at": "lean",
+     "name": "creak"
+    },
+    {
+     "at": "gust",
+     "name": "wind"
+    },
+    {
+     "at": "gust",
+     "name": "thunder"
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "say": [
+    11
+   ],
+   "scene": {
+    "set": "restaurant",
+    "mode": "storm",
+    "rain": 0.6,
+    "swing": [
+     [
+      "start",
+      4
+     ],
+     [
+      "swinging",
+      30
+     ],
+     [
+      "swinging+0.45",
+      -34
+     ],
+     [
+      "ropes",
+      36
+     ],
+     [
+      "ropes+0.45",
+      -38
+     ],
+     [
+      "end",
+      30
+     ]
+    ],
+    "tilt": [
+     [
+      "start",
+      0
+     ],
+     [
+      "swinging",
+      3
+     ],
+     [
+      "ropes",
+      -3
+     ],
+     [
+      "end",
+      2
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "on": "rival.head",
+     "zoom": 1.7,
+     "dy": 220
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "chandeliers",
+      "dur": 0.6,
+      "x": 1080,
+      "y": 900,
+      "zoom": 1.15,
+      "sfx": "whoosh"
+     },
+     {
+      "type": "shake",
+      "at": "ropes",
+      "dur": 0.6,
+      "amount": 12
+     }
+    ]
+   },
+   "props": [
+    {
+     "id": "t1",
+     "kind": "table",
+     "x": 560,
+     "y": 1580
+    },
+    {
+     "id": "t2",
+     "kind": "table",
+     "x": 1600,
+     "y": 1580
+    }
+   ],
+   "actors": [
+    {
+     "id": "rival",
+     "x": 1080,
+     "face": "worried",
+     "hold": {
+      "kind": "glass"
+     },
+     "acts": [
+      {
+       "at": 0,
+       "pose": "toast"
+      },
+      {
+       "at": "chandeliers",
+       "gaze": "up",
+       "face": "panic"
+      }
+     ]
+    },
+    {
+     "id": "d1",
+     "x": 480,
+     "face": "scared",
+     "acts": [
+      {
+       "at": "swinging",
+       "pose": "shock"
+      }
+     ]
+    },
+    {
+     "id": "d4",
+     "x": 1680,
+     "face": "panic",
+     "acts": [
+      {
+       "at": 0,
+       "face": -1
+      },
+      {
+       "at": "swinging",
+       "pose": "arms-up"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "swinging",
+     "name": "bell"
+    },
+    {
+     "at": "ropes",
+     "name": "rattle"
+    },
+    {
+     "at": "ropes+0.45",
+     "name": "bell"
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "say": [
+    12
+   ],
+   "scene": {
+    "set": "atrium",
+    "mode": "storm",
+    "lean": [
+     [
+      "start",
+      0
+     ],
+     [
+      "swinging",
+      1.6
+     ],
+     [
+      "always",
+      -1.6
+     ],
+     [
+      "opposite",
+      1.6
+     ],
+     [
+      "lean",
+      -1.4
+     ],
+     [
+      "end",
+      0
+     ]
+    ],
+    "swing": [
+     [
+      "start",
+      0
+     ],
+     [
+      "swinging",
+      -12
+     ],
+     [
+      "always",
+      12
+     ],
+     [
+      "opposite",
+      -12
+     ],
+     [
+      "lean",
+      10
+     ],
+     [
+      "end",
+      0
+     ]
+    ],
+    "tilt": [
+     [
+      "start",
+      0
+     ],
+     [
+      "swinging",
+      2.5
+     ],
+     [
+      "always",
+      -2.5
+     ],
+     [
+      "opposite",
+      2.5
+     ],
+     [
+      "lean",
+      -2
+     ],
+     [
+      "end",
+      0
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "on": "engineer.head",
+     "zoom": 2.2,
+     "dy": 40
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "ball",
+      "dur": 0.9,
+      "x": 1080,
+      "y": 880,
+      "zoom": 1.05,
+      "sfx": "whoosh"
+     }
+    ],
+    "shiftY": 135
+   },
+   "actors": [
+    {
+     "id": "engineer",
+     "x": 1080,
+     "face": "calm",
+     "acts": [
+      {
+       "at": "ball",
+       "gaze": "up",
+       "face": "beam",
+       "pose": "proud"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "swinging",
+     "name": "rumble"
+    },
+    {
+     "at": "opposite",
+     "name": "rumble"
+    }
+   ],
+   "join": "zoom"
+  },
+  {
+   "id": "s12",
+   "say": [
+    13
+   ],
+   "scene": {
+    "set": "atrium",
+    "mode": "storm",
+    "ballR": 600,
+    "swing": [
+     [
+      "start",
+      0
+     ],
+     [
+      "swung",
+      0
+     ],
+     [
+      "full",
+      8
+     ],
+     [
+      "meter",
+      -4
+     ],
+     [
+      "end",
+      0
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "x": 1080,
+     "y": 600,
+     "zoom": 1.25
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "Taipei",
+      "dur": 1.6,
+      "x": 1080,
+      "y": 640,
+      "zoom": 1.5
+     },
+     {
+      "type": "push",
+      "at": "swung",
+      "dur": 0.6,
+      "x": 1080,
+      "y": 700,
+      "zoom": 1.1
+     }
+    ]
+   },
+   "props": [
+    {
+     "id": "taipei",
+     "kind": "text",
+     "text": "TAIPEI 101",
+     "x": 1080,
+     "y": 150,
+     "appear": "Taipei",
+     "fontSize": 96,
+     "moves": [
+      {
+       "at": "2015",
+       "hide": true
+      }
+     ]
+    },
+    {
+     "id": "y2015",
+     "kind": "text",
+     "text": "2015",
+     "x": 1080,
+     "y": 150,
+     "appear": "2015",
+     "fontSize": 110,
+     "moves": [
+      {
+       "at": "meter",
+       "hide": true
+      }
+     ]
+    },
+    {
+     "id": "m1",
+     "kind": "text",
+     "text": "1 METRE",
+     "x": 1080,
+     "y": 150,
+     "appear": "meter",
+     "fontSize": 110
+    }
+   ],
+   "sfx": [
+    {
+     "at": "Taipei",
+     "name": "ding"
+    },
+    {
+     "at": "swung",
+     "name": "whoosh"
+    }
+   ]
+  },
+  {
+   "id": "s13",
+   "say": [
+    14,
+    15
+   ],
+   "scene": {
+    "set": "lake"
+   },
+   "join": "white",
+   "camera": {
+    "start": {
+     "on": "engineer.head",
+     "zoom": 1.3,
+     "dy": 150
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "tips",
+      "dur": 1.6,
+      "on": "engineer.head",
+      "zoom": 1.6,
+      "dy": 110
+     }
+    ]
+   },
+   "props": [
+    {
+     "id": "canoe",
+     "kind": "canoe",
+     "x": 1080,
+     "y": 1430,
+     "front": true,
+     "tip": [
+      [
+       "start",
+       0
+      ],
+      [
+       "rocking",
+       5
+      ],
+      [
+       "tips",
+       -14
+      ],
+      [
+       "lean",
+       -14
+      ],
+      [
+       "right",
+       4
+      ],
+      [
+       "settles",
+       1
+      ],
+      [
+       "down",
+       0
+      ]
+     ],
+     "size": 0.8
+    }
+   ],
+   "actors": [
+    {
+     "id": "engineer",
+     "x": 1080,
+     "y": 1450,
+     "ride": "canoe",
+     "face": "neutral",
+     "acts": [
+      {
+       "at": "tips",
+       "face": "aghast",
+       "pose": "shock"
+      },
+      {
+       "at": "lean",
+       "pose": "brace",
+       "face": "determined",
+       "dir": 1
+      },
+      {
+       "at": "settles",
+       "pose": "stand",
+       "face": "beam"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "tips",
+     "name": "splash"
+    },
+    {
+     "at": "settles",
+     "name": "splash"
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "say": [
+    16
+   ],
+   "scene": {
+    "set": "skyline",
+    "mode": "storm",
+    "rain": 1,
+    "lean": [
+     [
+      "start",
+      0
+     ],
+     [
+      "leaning",
+      1.2
+     ],
+     [
+      "back",
+      -0.8
+     ],
+     [
+      "wind",
+      1.2
+     ],
+     [
+      "end",
+      0
+     ]
+    ],
+    "rivalLean": [
+     [
+      "start",
+      2
+     ],
+     [
+      "leaning",
+      4
+     ],
+     [
+      "back",
+      -2
+     ],
+     [
+      "wind",
+      4.5
+     ],
+     [
+      "end",
+      3
+     ]
+    ],
+    "cutaway": true,
+    "ballSwing": [
+     [
+      "start",
+      0
+     ],
+     [
+      "leaning",
+      -9
+     ],
+     [
+      "back",
+      6
+     ],
+     [
+      "wind",
+      -9
+     ],
+     [
+      "end",
+      0
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "x": 560,
+     "y": 320,
+     "zoom": 1.35
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "shoving",
+      "dur": 1.4,
+      "x": 1100,
+      "y": 420,
+      "zoom": 0.7
+     }
+    ]
+   },
+   "sfx": [
+    {
+     "at": "shoving",
+     "name": "rumble"
+    },
+    {
+     "at": "wind",
+     "name": "wind"
+    }
+   ],
+   "join": "zoom"
+  },
+  {
+   "id": "s15",
+   "say": [
+    17
+   ],
+   "cutAt": "while",
+   "scene": {
+    "set": "atrium",
+    "mode": "storm",
+    "desk": true
+   },
+   "camera": {
+    "start": {
+     "on": "boss.head",
+     "zoom": 2.2,
+     "dy": 140
+    },
+    "moves": []
+   },
+   "props": [
+    {
+     "id": "cup",
+     "kind": "table",
+     "x": 1680,
+     "y": 1560,
+     "glass": false,
+     "cup": true,
+     "front": true,
+     "ripple": [
+      [
+       "start",
+       0
+      ],
+      [
+       "ripples",
+       0.4
+      ],
+      [
+       "end",
+       0
+      ]
+     ]
+    }
+   ],
+   "actors": [
+    {
+     "id": "boss",
+     "x": 1560,
+     "face": "smug",
+     "acts": [
+      {
+       "at": 0,
+       "pose": "sit-rest"
+      },
+      {
+       "at": "ripples",
+       "face": "beam"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "ripples",
+     "name": "tap"
+    }
+   ]
+  },
+  {
+   "id": "s16",
+   "say": [],
+   "cont": true,
+   "scene": {
+    "set": "restaurant",
+    "mode": "storm",
+    "rain": 0.6,
+    "tilt": [
+     [
+      "start",
+      2
+     ],
+     [
+      "slides",
+      9
+     ],
+     [
+      "corner",
+      15
+     ],
+     [
+      "end",
+      16
+     ]
+    ],
+    "swing": [
+     [
+      "start",
+      30
+     ],
+     [
+      "end",
+      40
+     ]
+    ]
+   },
+   "camera": {
+    "start": {
+     "x": 1080,
+     "y": 1100,
+     "zoom": 1
+    },
+    "moves": [
+     {
+      "type": "push",
+      "at": "rival",
+      "dur": 1,
+      "on": "rival.head",
+      "zoom": 1.7,
+      "dy": 150,
+      "sfx": "whoosh"
+     }
+    ]
+   },
+   "props": [
+    {
+     "id": "t1",
+     "kind": "table",
+     "x": 600,
+     "y": 1580,
+     "moves": [
+      {
+       "at": "slides",
+       "to": [
+        1450,
+        1580
+       ],
+       "dur": 2.4
+      }
+     ]
+    }
+   ],
+   "actors": [
+    {
+     "id": "rival",
+     "x": 950,
+     "face": "panic",
+     "hold": {
+      "kind": "glass"
+     },
+     "acts": [
+      {
+       "at": 0,
+       "pose": "toast"
+      },
+      {
+       "at": "slides",
+       "to": 1800,
+       "dur": 2.6,
+       "walk": false
+      },
+      {
+       "at": "corner",
+       "face": "scream"
+      },
+      {
+       "at": "raised",
+       "face": "fret"
+      }
+     ]
+    }
+   ],
+   "sfx": [
+    {
+     "at": "slides",
+     "name": "rattle"
+    },
+    {
+     "at": "corner",
+     "name": "crash"
+    },
+    {
+     "at": "raised",
+     "name": "clink"
+    }
+   ]
+  }
+ ]
+}

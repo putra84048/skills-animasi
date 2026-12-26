@@ -1,0 +1,6 @@
+out/
+faces/
+shots/
+renders/
+.suite/
+__pycache__/

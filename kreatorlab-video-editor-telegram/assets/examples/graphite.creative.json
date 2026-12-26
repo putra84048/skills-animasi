@@ -1,0 +1,232 @@
+{
+  "_note": "Worked plan for the GRAPHITE style on a 38 s talking head: 'Kau pikir setiap hari punya waktu 24 jam? Coba kita hitung ... waktu bebasmu tinggal 4 jam lagi ...'. The DeckPage dive is a \"through\" dive: the page ends on the landing and the planner adds the landing push. Word indices, words and compositions are this script's own - never copy them into another video.",
+  "style": "graphite",
+  "colour": "original",
+  "concept": {
+    "idea": "count the day like a product metric: 24 goes in, 4 comes out",
+    "signature": "24 counts down to 4 and the camera dives through the 4 into the next shot"
+  },
+  "emphasize": [
+    6,
+    7,
+    39,
+    40,
+    57,
+    58,
+    76,
+    77
+  ],
+  "overlays": [
+    {
+      "type": "DeckPage",
+      "start": "w:8-0.25",
+      "end": "w:31-0.02",
+      "signature": true,
+      "rows": [
+        {
+          "kind": "text",
+          "text": "coba kita *hitung*",
+          "at": "w:8"
+        },
+        {
+          "kind": "count",
+          "from": 0,
+          "to": 24,
+          "at": "w:13",
+          "unit": "jam",
+          "unitAt": "w:14",
+          "size": 340
+        },
+        {
+          "kind": "bar",
+          "total": 24,
+          "items": [
+            {
+              "value": 8,
+              "text": "tidur",
+              "sub": "8 jam",
+              "at": "w:15",
+              "tone": "seg"
+            },
+            {
+              "value": 8,
+              "text": "kerja",
+              "sub": "8 jam lagi",
+              "at": "w:19",
+              "tone": "paper"
+            },
+            {
+              "value": 8,
+              "text": "sisa",
+              "sub": "8 jam",
+              "at": "w:25",
+              "tone": "key"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ChipPop",
+      "start": "w:31-0.1",
+      "end": "w:34+0.35",
+      "items": [
+        {
+          "icon": "shower-head",
+          "text": "mandi",
+          "at": "w:31",
+          "dx": -0.55,
+          "dy": 2.6
+        },
+        {
+          "icon": "utensils",
+          "text": "makan",
+          "at": "w:32",
+          "dx": 0.6,
+          "dy": 3.05
+        },
+        {
+          "icon": "bus",
+          "text": "perjalanan",
+          "at": "w:33",
+          "dx": -0.2,
+          "dy": 3.5
+        }
+      ],
+      "hide_captions": "window"
+    },
+    {
+      "type": "DeckPage",
+      "start": "w:42-0.25",
+      "end": "w:48e+0.82",
+      "rows": [
+        {
+          "kind": "text",
+          "text": "waktu bebasmu tinggal",
+          "at": "w:43"
+        },
+        {
+          "kind": "count",
+          "from": 24,
+          "to": 4,
+          "at": "w:46-0.35",
+          "dur": 0.8,
+          "unit": "jam lagi",
+          "unitAt": "w:47",
+          "size": 500
+        }
+      ],
+      "dive": {
+        "row": 1,
+        "at": "w:48e-0.05",
+        "dur": 0.85,
+        "reveal": "through"
+      },
+      "y": 900
+    },
+    {
+      "type": "ChipPop",
+      "start": "w:60-0.15",
+      "end": "w:65e+0.45",
+      "items": [
+        {
+          "icon": "bed",
+          "text": "istirahat",
+          "at": "w:60",
+          "dx": -0.55,
+          "dy": 2.5
+        },
+        {
+          "icon": "gamepad-2",
+          "text": "hiburan",
+          "at": "w:61",
+          "dx": 0.6,
+          "dy": 2.95
+        },
+        {
+          "icon": "book-open",
+          "text": "belajar",
+          "at": "w:62",
+          "dx": -0.5,
+          "dy": 3.4
+        },
+        {
+          "icon": "rocket",
+          "text": "impianmu",
+          "at": "w:65",
+          "dx": 0.45,
+          "dy": 3.85,
+          "tone": "key"
+        }
+      ],
+      "hide_captions": "window"
+    },
+    {
+      "type": "TextZoom",
+      "start": "w:86-0.3",
+      "end": "w:88e+0.89",
+      "text": "tertunda",
+      "at": "w:88",
+      "lead": {
+        "text": "tapi terus",
+        "at": "w:86"
+      },
+      "color": "key",
+      "diveAt": "w:88e+0.05",
+      "reveal": "through",
+      "diveDur": 0.82
+    },
+    {
+      "type": "DeckPage",
+      "start": "w:97-0.3",
+      "end": "t:999",
+      "exit": "cut",
+      "rows": [
+        {
+          "kind": "text",
+          "text": "tapi bagaimana kamu menggunakan",
+          "at": "w:97",
+          "size": 58,
+          "color": "muted"
+        },
+        {
+          "kind": "text",
+          "text": "waktu yang benar-benar",
+          "at": "w:101",
+          "size": 76
+        },
+        {
+          "kind": "text",
+          "text": "kamu punya.",
+          "at": "w:104",
+          "size": 190,
+          "font": "display",
+          "color": "key"
+        }
+      ],
+      "y": 960
+    }
+  ],
+  "captions": {
+    "breaks": [
+      "w:6",
+      "w:8",
+      "w:34",
+      "w:37",
+      "w:39",
+      "w:49",
+      "w:54",
+      "w:57",
+      "w:66",
+      "w:68",
+      "w:71",
+      "w:76",
+      "w:78",
+      "w:81",
+      "w:84",
+      "w:89",
+      "w:91",
+      "w:93"
+    ]
+  }
+}

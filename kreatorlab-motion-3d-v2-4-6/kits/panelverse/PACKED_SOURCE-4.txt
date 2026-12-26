@@ -1,0 +1,1278 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 4314 public/fonts/OFL-pv-bangers.txt
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==== 4314 public/fonts/OFL-pv-comic-neue.txt
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==== 4314 public/fonts/OFL-pv-luckiest-guy.txt
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==== 150 root.json
+{
+  "marker": "PanelverseFilms",
+  "import": "import { PanelverseFilms } from \"./kits/panelverse/Films.tsx\";",
+  "element": "<PanelverseFilms />"
+}
+
+==== 4728 src/kits/panelverse/director/types.ts
+// The PANELVERSE story schema (pure types). One file per video: src/pv-stories/<id>/story.ts.
+import type { Key } from "../engine/keyframes.ts";
+import type { V3 } from "../engine/types.ts";
+import type { CamKey } from "../engine/camera.ts";
+import type { PoseKey, ExprKey } from "../engine/three/rig.ts";
+import type { Look } from "../engine/three/looks.ts";
+import type { SetSpec } from "../engine/three/setTypes.ts";
+import type { PageCam, PanelKey, Pt } from "../engine/panels/geometry.ts";
+
+type Params = Record<string, unknown>;
+/** A prop that lives in a shot (bubble, phone, thought cloud, any library item…), keyframed. */
+export type PropSpec = { kind: string; keys: Key<Params>[]; from?: number; to?: number };
+export type ActorSpec = {
+  cast: string; // key into story.cast
+  pose: PoseKey[];
+  expr: ExprKey[];
+  anchor?: string; // parent to a set anchor (cliff halves…)
+  torso?: PropSpec[];
+  head?: PropSpec[];
+  heldR?: PropSpec;
+  heldL?: PropSpec;
+  holdRotR?: V3;
+  holdRotL?: V3;
+  shadow?: boolean;
+};
+export type ShakeSpec = { at: number; dur: number; amp: number; seed?: number };
+export type ShotDef = {
+  start: number; // global frame of shot-local frame 0
+  freezeAt?: number; // shot-local frame where time stops
+  set: SetSpec;
+  setKeys?: Key<Partial<SetSpec>>[]; // animate set fields (wall colour, cliff gap…) in shot frames
+  bg: string;
+  light?: V3;
+  ink?: number;
+  camera: CamKey[]; // shot-local frames
+  shakes?: ShakeSpec[];
+  actors: ActorSpec[];
+  props?: PropSpec[];
+};
+
+export type SegmentType = "cut" | "slam" | "slide" | "iris" | "expand" | "collapse" | "fall" | "slash" | "shatter" | "drift" | "zoom" | "flip";
+export type SfxCue = { at: number; src: string; volume: number; duck?: number; until?: number };
+export type PanelCue = {
+  shot: string;
+  from: number;
+  to: number;
+  geom: PanelKey[];
+  contentCenter?: Pt;
+  shadow?: boolean;
+  shatter?: { at: number; dur: number; impact: Pt; cuts: number[] };
+  /** transition vocabulary used by this panel (for variety lint + automatic sound) */
+  moves?: { type: SegmentType; at: number }[];
+};
+
+/** Optional hand-placed values for the wide (16:9) page, when the automatic placement of a cue is not good enough. */
+export type WideFix = { wide?: { x?: number; y?: number; size?: number; rot?: number; r?: number; cx?: number; cy?: number; inner?: number } };
+export type FxCue = WideFix & FxKind;
+type FxKind =
+  | { kind: "impact"; at: number; to: number; text: string; x: number; y: number; size: number; rot?: number; fill?: string; font?: "impact" | "title" }
+  | { kind: "caption"; at: number; to: number; text: string; x: number; y: number; size?: number; fill?: string }
+  | { kind: "burst"; at: number; dur: number; x: number; y: number; r: number; fill?: string; inner?: string; seed?: number }
+  | { kind: "speed"; from: number; to: number; cx?: number; cy?: number; inner?: number; opacity?: number; color?: string }
+  | { kind: "flood"; at: number; dur: number; to: number; origins: Pt[] }
+  | { kind: "flash"; at: number; dur?: number; color?: string }
+  | { kind: "sfxText"; at: number; to: number; text: string; x: number; y: number; size: number; rot?: number; fill?: string }
+  | { kind: "impactFrame"; at: number; dur?: number }
+  | { kind: "stamp"; at: number; to: number; text: string; x: number; y: number; size?: number; rot?: number; color?: string }
+  | { kind: "shock"; from: number; to: number; x: number; y: number; r?: number }
+  | { kind: "halftoneWipe"; at: number; dur: number; to: number; color?: string; reverse?: boolean };
+
+export type Ducking = { spans: [number, number][]; level: number; attack: number; release: number };
+export type Beat = { at: number; words: string; idea: string; device: string };
+
+export type StoryDef = {
+  id: string;
+  title?: string;
+  fps: 60;
+  durationInFrames: number;
+  vo: { file: string; offset: number }; // public/<file>, seconds of silence before the VO
+  cast: Record<string, Look>;
+  shots: Record<string, ShotDef>;
+  panels: PanelCue[];
+  fx: FxCue[];
+  sfx?: SfxCue[];
+  autoSfx?: boolean; // default true: transitions + FX get their sounds automatically
+  /** lint notes from the word clock (a word spoken more than once, used without its occurrence number) */
+  wordNotes?: string[];
+  duck?: Ducking;
+  page: { bg: string; cam: Key<Partial<PageCam>>[]; shakes: { at: number; dur: number; amp: number }[] };
+  /** names of the story's own elements registered in elements.tsx */
+  elements?: string[];
+  /** the beat sheet the film was directed from (checked by the lint, kept for revisions) */
+  beats?: Beat[];
+  /** set by `wideStory()`: panels, FX and page camera are laid out on the 1920×1080 page (`--wide`) */
+  wide?: boolean;
+};
+
+==== 850 src/kits/panelverse/engine/FontGate.tsx
+import React, { useEffect, useState } from "react";
+import { useDelayRender } from "remotion";
+import { ensureFonts } from "../theme/fonts.ts";
+
+/** Holds the render until the bundled comic fonts are ready, then mounts children (3D lettering needs them). */
+export const FontGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { delayRender, continueRender, cancelRender } = useDelayRender();
+  const [handle] = useState(() => delayRender("PANELVERSE comic fonts"));
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    ensureFonts()
+      .then(() => document.fonts.ready)
+      .then(() => setReady(true))
+      .catch((e) => cancelRender(e));
+  }, [cancelRender]);
+  useEffect(() => {
+    if (ready) continueRender(handle);
+  }, [ready, handle, continueRender]);
+  return ready ? <>{children}</> : null;
+};
+
+==== 1660 src/kits/panelverse/engine/fx/PaperTexture.tsx
+import React from "react";
+import { AbsoluteFill } from "remotion";
+
+/**
+ * Vintage newsprint feel over the whole frame: fine fibre grain (multiply) + faint warm tooth.
+ * Static seed → no "boiling" noise; the print sits still like real paper while the art moves.
+ */
+/** `hd`: a coarser, lighter tooth (0.85 → 0.5 cycles/px, opacity ×0.7) — the per-pixel grain is exactly what a
+ *  phone re-encode smears into mush (and it eats the bitrate the dots and ink need). */
+export const PaperTexture: React.FC<{ strength?: number; id?: string; hd?: boolean }> = ({ strength = 1, id = "paper", hd = false }) => (
+  <AbsoluteFill style={{ pointerEvents: "none", mixBlendMode: "multiply", opacity: 0.55 * strength * (hd ? 0.7 : 1) }}>
+    <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <filter id={`${id}-grain`} x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency={hd ? "0.5" : "0.85"} numOctaves="2" seed="7" result="n" />
+        <feColorMatrix
+          in="n"
+          type="matrix"
+          values="0 0 0 0 0.93  0 0 0 0 0.86  0 0 0 0 0.72  0 0 0 -1.6 1.25"
+        />
+      </filter>
+      <filter id={`${id}-fibre`} x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.06" numOctaves="3" seed="3" result="n" />
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.9  0 0 0 0 0.82  0 0 0 0 0.66  0 0 0 -2.2 1.35" />
+      </filter>
+      <rect width="100%" height="100%" filter={`url(#${id}-grain)`} />
+      <rect width="100%" height="100%" filter={`url(#${id}-fibre)`} opacity={0.5} />
+    </svg>
+  </AbsoluteFill>
+);
+
+==== 4469 src/kits/panelverse/engine/keyframes.ts
+// Deterministic keyframe engine. Every animated value in PANELVERSE is a pure function of a frame
+// number, so any frame renders identically in any tab, in any order.
+
+export type EaseName =
+  | "linear"
+  | "in"
+  | "out"
+  | "inOut"
+  | "outBack"
+  | "outBackBig"
+  | "inBack"
+  | "outElastic"
+  | "hold"
+  | "expoOut"
+  | "expoIn";
+
+const c1 = 1.70158;
+export const EASES: Record<EaseName, (t: number) => number> = {
+  linear: (t) => t,
+  in: (t) => t * t * t,
+  out: (t) => 1 - Math.pow(1 - t, 3),
+  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  outBack: (t) => 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2),
+  outBackBig: (t) => {
+    const c = 3.2;
+    return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+  },
+  inBack: (t) => (c1 + 1) * t * t * t - c1 * t * t,
+  outElastic: (t) =>
+    t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1,
+  hold: () => 0,
+  expoOut: (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
+  expoIn: (t) => (t <= 0 ? 0 : Math.pow(2, 10 * t - 10)),
+};
+
+export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** 0→1 progress of f through [a, b] with easing. */
+export const prog = (f: number, a: number, b: number, ease: EaseName = "linear") =>
+  EASES[ease](clamp((f - a) / Math.max(1e-6, b - a)));
+
+type Val = number | string | boolean | readonly unknown[] | { [k: string]: unknown } | undefined;
+
+const mix = (a: Val, b: Val, t: number): Val => {
+  if (typeof a === "number" && typeof b === "number") return lerp(a, b, t);
+  if (Array.isArray(a) && Array.isArray(b)) return a.map((x, i) => mix(x as Val, b[i] as Val, t));
+  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a)) {
+    const out: Record<string, unknown> = {};
+    const ka = a as Record<string, unknown>;
+    const kb = b as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(ka), ...Object.keys(kb)])) {
+      out[k] = k in ka && k in kb ? mix(ka[k] as Val, kb[k] as Val, t) : (kb[k] ?? ka[k]);
+    }
+    return out;
+  }
+  // discrete values switch at the halfway point of the transition
+  return t < 0.5 ? a : b;
+};
+
+const merge = (base: Val, over: Val): Val => {
+  if (over === undefined) return base;
+  if (base && over && typeof base === "object" && typeof over === "object" && !Array.isArray(base) && !Array.isArray(over)) {
+    const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+    for (const [k, v] of Object.entries(over as Record<string, unknown>)) out[k] = merge(out[k] as Val, v as Val);
+    return out;
+  }
+  return over;
+};
+
+/** A keyframe: value `v` is reached at frame `f`, travelling from the previous key with `ease`. */
+export type Key<T> = { f: number; v: T; ease?: EaseName };
+
+/**
+ * Sample a sparse keyframe track. Object keys are cumulative: each key only needs the fields that
+ * change, the rest carry over from earlier keys.
+ */
+export function sample<T>(keys: readonly Key<T>[], f: number): T {
+  if (keys.length === 0) throw new Error("empty track");
+  // resolve cumulative values
+  const full: { f: number; v: Val; ease: EaseName }[] = [];
+  let acc: Val = undefined;
+  for (const k of keys) {
+    acc = merge(acc, k.v as Val);
+    full.push({ f: k.f, v: acc, ease: k.ease ?? "inOut" });
+  }
+  if (f <= full[0].f) return full[0].v as T;
+  for (let i = 1; i < full.length; i++) {
+    if (f <= full[i].f) {
+      const a = full[i - 1];
+      const b = full[i];
+      const t = EASES[b.ease](clamp((f - a.f) / Math.max(1e-6, b.f - a.f)));
+      return mix(a.v, b.v, t) as T;
+    }
+  }
+  return full[full.length - 1].v as T;
+}
+
+/** Deterministic hash noise in [-1, 1]. */
+export const hash = (n: number) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return (s - Math.floor(s)) * 2 - 1;
+};
+/** Smooth 1D value noise in [-1, 1]. */
+export const noise1 = (x: number, seed = 0) => {
+  const i = Math.floor(x);
+  const fr = x - i;
+  const u = fr * fr * (3 - 2 * fr);
+  return lerp(hash(i + seed * 101.3), hash(i + 1 + seed * 101.3), u);
+};
+
+/** Decaying camera/impact shake: amplitude envelope starting at frame `at`. */
+export const shake = (f: number, at: number, dur: number, amp: number, seed = 1, freq = 0.9) => {
+  if (f < at || f > at + dur) return 0;
+  const e = 1 - (f - at) / dur;
+  return noise1((f - at) * freq, seed) * amp * e * e;
+};
+
+==== 4458 src/kits/panelverse/engine/panels/LivingPanel.tsx
+import React, { useContext } from "react";
+import { AbsoluteFill } from "remotion";
+import { INK, PAPER } from "../../theme/palette.ts";
+import { CanvasCtx } from "../three/Toon.tsx";
+import { centerOf, type PageCam, type PanelGeom, type Pt } from "./geometry.ts";
+
+const poly = (q: readonly Pt[]) => q.map((p) => `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`).join(",");
+const pathOf = (q: readonly Pt[]) => `M${q.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L")}Z`;
+
+/**
+ * LivingPanel: a comic panel window. Its content (normally a full-frame ComicStage canvas) is centred
+ * on `contentCenter` and clipped to the panel quad — or to a circle (`geom.iris` > 0) — so panels can
+ * split, expand, collapse, tilt, iris and shatter while the 3D scene inside keeps rendering live.
+ */
+export const LivingPanel: React.FC<{
+  geom: PanelGeom;
+  contentCenter?: Pt;
+  bg?: string;
+  dropShadow?: boolean;
+  children: React.ReactNode;
+}> = ({ geom, contentCenter, bg = PAPER, dropShadow = true, children }) => {
+  const { w, h } = useContext(CanvasCtx);
+  const c = centerOf(geom.pts);
+  const cc = contentCenter ?? c;
+  const tf = `translate(${geom.move[0]}px, ${geom.move[1]}px) translate(${c[0]}px, ${c[1]}px) rotate(${geom.rot}deg) scale(${geom.scale}) translate(${-c[0]}px, ${-c[1]}px)`;
+  const iris = geom.iris > 0.5;
+  const clip = iris ? `circle(${geom.iris.toFixed(1)}px at ${c[0].toFixed(1)}px ${c[1].toFixed(1)}px)` : `polygon(${poly(geom.pts)})`;
+  return (
+    <AbsoluteFill style={{ transform: tf, transformOrigin: "0 0" }}>
+      {dropShadow ? (
+        <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+          {iris ? <circle cx={c[0] + 12} cy={c[1] + 14} r={geom.iris} fill={INK} /> : <path d={pathOf(geom.pts)} fill={INK} transform="translate(12 14)" />}
+        </svg>
+      ) : null}
+      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h, clipPath: clip, background: bg }}>
+        <div style={{ position: "absolute", left: cc[0] - w / 2, top: cc[1] - h / 2, width: w, height: h }}>{children}</div>
+      </div>
+      {geom.border > 0 ? (
+        <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+          {iris ? (
+            <circle cx={c[0]} cy={c[1]} r={geom.iris} fill="none" stroke={INK} strokeWidth={geom.border} />
+          ) : (
+            <path d={pathOf(geom.pts)} fill="none" stroke={INK} strokeWidth={geom.border} strokeLinejoin="miter" />
+          )}
+        </svg>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
+export const PageCamera: React.FC<{ cam: PageCam; children: React.ReactNode }> = ({ cam, children }) => {
+  const { w, h } = useContext(CanvasCtx);
+  return (
+    <AbsoluteFill style={{ perspective: 2400, perspectiveOrigin: `${w / 2}px ${h / 2}px` }}>
+      <AbsoluteFill
+        style={{
+          transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale}) rotate(${cam.rot}deg) rotateX(${cam.tiltX}deg) rotateY(${cam.tiltY}deg)`,
+          transformOrigin: `${w / 2}px ${h / 2}px`,
+          transformStyle: "preserve-3d",
+        }}
+      >
+        {children}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/** A shard of a panel: clipped copy of the panel content, flying away. */
+export const PanelShard: React.FC<{ pts: Pt[]; contentCenter: Pt; move: Pt; rot: number; children: React.ReactNode }> = ({
+  pts,
+  contentCenter,
+  move,
+  rot,
+  children,
+}) => {
+  const { w, h } = useContext(CanvasCtx);
+  const c = centerOf(pts);
+  const tf = `translate(${move[0]}px, ${move[1]}px) translate(${c[0]}px, ${c[1]}px) rotate(${rot}deg) translate(${-c[0]}px, ${-c[1]}px)`;
+  return (
+    <AbsoluteFill style={{ transform: tf, transformOrigin: "0 0" }}>
+      <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+        <path d={pathOf(pts)} fill={INK} transform="translate(10 12)" />
+      </svg>
+      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h, clipPath: `polygon(${poly(pts)})` }}>
+        <div style={{ position: "absolute", left: contentCenter[0] - w / 2, top: contentCenter[1] - h / 2, width: w, height: h }}>{children}</div>
+      </div>
+      <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+        <path d={pathOf(pts)} fill="none" stroke={INK} strokeWidth={7} strokeLinejoin="round" />
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+==== 1345 src/kits/panelverse/engine/three/canvasTexture.ts
+import { useMemo } from "react";
+import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three";
+
+/**
+ * A 2D-canvas texture redrawn synchronously whenever `key` changes. Fonts are guaranteed loaded by
+ * <FontGate> before any 3D stage mounts, so text drawn here is always the real comic lettering.
+ */
+export const useCanvasTexture = (w: number, h: number, key: string, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) => {
+  const { canvas, tex } = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const t = new CanvasTexture(c);
+    t.colorSpace = SRGBColorSpace;
+    t.minFilter = LinearFilter;
+    t.magFilter = LinearFilter;
+    t.anisotropy = 4;
+    return { canvas: c, tex: t };
+  }, [w, h]);
+  useMemo(() => {
+    const ctx = canvas.getContext("2d")!;
+    ctx.clearRect(0, 0, w, h);
+    draw(ctx, w, h);
+    tex.needsUpdate = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvas, key]);
+  return tex;
+};
+
+export const roundRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+};
+
+==== 3618 src/kits/panelverse/engine/three/ComicStage.tsx
+import React, { useContext, useLayoutEffect, useMemo } from "react";
+import { ThreeCanvas } from "@remotion/three";
+import { QaProbe } from "../../../../core/qa/scene-qa.tsx";
+import { useThree } from "@react-three/fiber";
+import { PerspectiveCamera, Vector2, Vector3 } from "three";
+import { HD_CELL, HD_INK, HdCtx, RenderScaleCtx, StageCtx, type V3 } from "./Toon.tsx";
+import { DEFAULT_CELL, DEFAULT_LIGHT } from "./materials.ts";
+import type { CamState } from "../camera.ts";
+export { sampleCam, CAM0, type CamKey, type CamState } from "../camera.ts";
+
+// ── ComicCamera ──
+
+/**
+ * Dolly-zoom helper: camera distance that keeps a subject of `size` world units filling the same
+ * fraction of frame height while the fov changes (Hitchcock "vertigo" move).
+ */
+export const dollyDistance = (size: number, fov: number, frac = 0.5) => size / frac / (2 * Math.tan((fov * Math.PI) / 360));
+
+const CameraRig: React.FC<{ cam: CamState; shake?: V3; near?: number; far?: number }> = ({ cam, shake = [0, 0, 0], near = 0.05, far = 200 }) => {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  useLayoutEffect(() => {
+    camera.position.set(cam.pos[0] + shake[0], cam.pos[1] + shake[1], cam.pos[2] + shake[2]);
+    const fwd = new Vector3(...cam.target).sub(camera.position).normalize();
+    const right = new Vector3().crossVectors(fwd, new Vector3(0, 1, 0)).normalize();
+    const up = new Vector3().crossVectors(right, fwd).normalize();
+    camera.up.copy(up.multiplyScalar(Math.cos(cam.roll)).addScaledVector(right, Math.sin(cam.roll)));
+    camera.lookAt(cam.target[0] + shake[0], cam.target[1] + shake[1], cam.target[2] + shake[2]);
+    camera.fov = cam.fov;
+    camera.near = near;
+    camera.far = far;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  });
+  return null;
+};
+
+// ── ComicStage: one WebGL canvas with comic stage context ─────────────────────────────────────
+export type ComicStageProps = {
+  width: number;
+  height: number;
+  frame: number;
+  cam: CamState;
+  shake?: V3;
+  light?: V3;
+  bg?: string;
+  cell?: number;
+  ink?: number;
+  /** clip planes (built sets: 0.1 / 700 — a whole street and its horizon) */
+  near?: number;
+  far?: number;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+};
+
+export const ComicStage: React.FC<ComicStageProps> = ({
+  width,
+  height,
+  frame,
+  cam,
+  shake,
+  light = DEFAULT_LIGHT,
+  bg = "#F6E8C8",
+  cell = DEFAULT_CELL,
+  ink = 1,
+  near,
+  far,
+  style,
+  children,
+}) => {
+  // previews draw the same 1080-space layout at a lower device-pixel ratio: ink widths stay in layout
+  // pixels (uRes = layout size) and the halftone cell scales with the device pixels, so the look is identical
+  const scale = useContext(RenderScaleCtx);
+  const hd = useContext(HdCtx);
+  const res = useMemo(() => new Vector2(width, height), [width, height]);
+  const ctx = useMemo(() => ({ light, res, cell: cell * scale * (hd ? HD_CELL : 1), frame, ink: ink * (hd ? HD_INK : 1) }), [light, res, cell, scale, frame, ink, hd]);
+  return (
+    <ThreeCanvas
+      width={width}
+      height={height}
+      dpr={scale}
+      flat
+      gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
+      style={{ position: "absolute", left: 0, top: 0, ...style }}
+    >
+      <color attach="background" args={[bg]} />
+      <StageCtx.Provider value={ctx}>
+        <CameraRig cam={cam} shake={shake} near={near} far={far} />
+        {children}
+      </StageCtx.Provider>
+      <QaProbe />
+    </ThreeCanvas>
+  );
+};
+
+==== 3792 src/kits/panelverse/engine/three/looks.ts
+// People as data (pure TS): stories describe each person as a Look; ComicCharacter renders it.
+import type { SwatchKey } from "../../theme/palette.ts";
+
+export type HairStyle = "quiff" | "short" | "buzz" | "bob" | "long" | "ponytail" | "bun" | "curly" | "hijab" | "cap" | "bald";
+export type TopStyle = "tee" | "longsleeve" | "shirt" | "jacket" | "hoodie" | "tunic" | "dress";
+export type BottomStyle = "pants" | "shorts" | "skirt";
+export type Build = "kid" | "teen" | "adult" | "elder" | "big";
+
+export type Look = {
+  id: string;
+  skin: SwatchKey;
+  hair: HairStyle;
+  hairSw: SwatchKey; // hair colour, or hijab / cap colour
+  top: TopStyle;
+  topSw: SwatchKey;
+  innerSw: SwatchKey; // collar / shirt under a jacket / tie
+  bottom: BottomStyle;
+  bottomSw: SwatchKey;
+  shoes: SwatchKey;
+  build: Build;
+  glasses: false | SwatchKey;
+  mustache: boolean;
+  beard: boolean;
+  tie: boolean;
+  lashes: boolean;
+  blush: number; // resting blush 0..1
+  browW: number;
+};
+
+export const LOOK_DEFAULTS: Omit<Look, "id"> = {
+  skin: "skinA",
+  hair: "short",
+  hairSw: "hair",
+  top: "tee",
+  topSw: "yellow",
+  innerSw: "white",
+  bottom: "pants",
+  bottomSw: "blue",
+  shoes: "red",
+  build: "adult",
+  glasses: false,
+  mustache: false,
+  beard: false,
+  tie: false,
+  lashes: false,
+  blush: 0,
+  browW: 1,
+};
+export const look = (o: Partial<Look> & { id: string }): Look => ({ ...LOOK_DEFAULTS, ...o });
+
+/** Ready-made people. Stories may use them as they are or as a base (`look({...LOOKS.ibu, topSw: "pink"})`). */
+export const LOOKS = {
+  raka: look({ id: "raka", skin: "skinA", hair: "quiff", top: "tee", topSw: "yellow", bottomSw: "blue", shoes: "red", browW: 1.1 }),
+  dinda: look({ id: "dinda", skin: "skinB", hair: "hijab", hairSw: "teal", top: "tunic", topSw: "red", bottomSw: "navy", shoes: "white", lashes: true, browW: 0.85 }),
+  sari: look({ id: "sari", skin: "skinC", hair: "bob", hairSw: "hair", top: "longsleeve", topSw: "teal", bottom: "skirt", bottomSw: "yellow", shoes: "ink", lashes: true, browW: 0.85 }),
+  bima: look({ id: "bima", skin: "skinD", hair: "curly", top: "hoodie", topSw: "red", bottomSw: "dark", shoes: "white", browW: 1.15 }),
+  ayah: look({ id: "ayah", skin: "skinA", hair: "short", top: "shirt", topSw: "sky", innerSw: "white", bottomSw: "dark", shoes: "brown", mustache: true, build: "big", browW: 1.2 }),
+  ibu: look({ id: "ibu", skin: "skinB", hair: "hijab", hairSw: "pink", top: "dress", topSw: "purple", bottom: "skirt", bottomSw: "purple", shoes: "brown", lashes: true, browW: 0.85 }),
+  bos: look({ id: "bos", skin: "skinC", hair: "short", hairSw: "hairGrey", top: "jacket", topSw: "navy", innerSw: "white", tie: true, bottomSw: "navy", shoes: "ink", glasses: "ink", build: "big", browW: 1.2 }),
+  adik: look({ id: "adik", skin: "skinB", hair: "ponytail", top: "tee", topSw: "pink", bottom: "shorts", bottomSw: "blue", shoes: "yellow", build: "kid", lashes: true, blush: 0.4, browW: 0.8 }),
+  nenek: look({ id: "nenek", skin: "skinB", hair: "bun", hairSw: "hairGrey", top: "tunic", topSw: "green", bottom: "skirt", bottomSw: "brown", shoes: "brown", glasses: "brown", build: "elder", lashes: true, browW: 0.8 }),
+  ojol: look({ id: "ojol", skin: "skinD", hair: "cap", hairSw: "green", top: "jacket", topSw: "green", innerSw: "ink", bottomSw: "dark", shoes: "ink", browW: 1.1 }),
+  kasir: look({ id: "kasir", skin: "skinC", hair: "ponytail", hairSw: "hairBrown", top: "shirt", topSw: "red", innerSw: "white", bottomSw: "dark", shoes: "ink", lashes: true, browW: 0.85 }),
+  teman: look({ id: "teman", skin: "skinA", hair: "buzz", hairSw: "hairBrown", top: "jacket", topSw: "orange", innerSw: "white", bottomSw: "blue", shoes: "white", glasses: "ink", browW: 1.05 }),
+} satisfies Record<string, Look>;
+export type LookName = keyof typeof LOOKS;
+
+
+==== 5166 src/kits/panelverse/engine/three/setPresets.ts
+// Ready-made sets. A story uses one as a base and remixes it — change colours, move, add or remove
+// items, swap the wall — so two videos never share the same room. Back wall is at z = -2.4.
+import type { SetSpec } from "./setTypes.ts";
+
+const WALL = -2.36;
+export const SET_PRESETS: Record<string, SetSpec> = {
+  bedroomNight: {
+    kind: "interior", floor: "wood", wall: "blue", wallDots: 0.2, wainscot: null, sideWall: "none",
+    items: [
+      { type: "bed", pos: [0.15, 0, -1.0] },
+      { type: "window", pos: [-1.35, 2.45, WALL], on: true },
+      { type: "poster", pos: [-3.0, 2.3, WALL], rot: [0, 0, 0.04] },
+      { type: "clock", pos: [1.35, 2.75, WALL + 0.03] },
+      { type: "lamp", pos: [2.45, 0.72, -1.6] },
+      { type: "shelf", pos: [3.3, 0, -1.9] },
+    ],
+  },
+  warung: {
+    kind: "interior", floor: "paper", floorDots: 0.1, wall: "yellow", wallDots: 0.12, wainscot: "teal", sideWall: "none",
+    items: [
+      { type: "window", pos: [-1.0, 2.5, WALL] },
+      { type: "frame", pos: [0.82, 2.62, WALL], rot: [0, 0, -0.04] },
+      { type: "bulb", pos: [0.1, 3.9, -0.3], on: true },
+      { type: "table", pos: [0, 0, 0.55], sw: "teal", on: true },
+      { type: "bottle", pos: [-0.6, 0.9, 0.2], sw: "red" },
+      { type: "bottle", pos: [-0.74, 0.9, 0.42], sw: "ink" },
+      { type: "glass", pos: [0.62, 0.9, 0.22] },
+    ],
+  },
+  cafe: {
+    kind: "interior", floor: "woodLight", wall: "teal", wallDots: 0.14, wainscot: "wood", sideWall: "none",
+    items: [
+      { type: "counter", pos: [1.8, 0, -1.6], sw: "wood", sw2: "white" },
+      { type: "sign", pos: [-1.8, 0, -2.0], text: "KOPI", sw: "yellow" },
+      { type: "bulb", pos: [-0.6, 4.0, -0.6], sw: "yellow" },
+      { type: "bulb", pos: [1.2, 4.0, -1.0], sw: "red" },
+      { type: "table", pos: [0, 0, 0.5], sw: "white", sw2: "dark" },
+      { type: "mug", pos: [-0.35, 0.9, 0.55], on: true },
+      { type: "plant", pos: [-2.8, 0, -1.8] },
+    ],
+  },
+  office: {
+    kind: "interior", floor: "grey", floorDots: 0.08, wall: "white", wallDots: 0.1, wainscot: null, sideWall: "none",
+    items: [
+      { type: "desk", pos: [0, 0, 0.45] },
+      { type: "laptop", pos: [-0.15, 0.9, 0.4] },
+      { type: "mug", pos: [0.45, 0.9, 0.55], sw: "blue" },
+      { type: "window", pos: [-1.6, 2.4, WALL] },
+      { type: "clock", pos: [1.4, 2.9, WALL + 0.03] },
+      { type: "shelf", pos: [2.4, 0, -1.9], sw: "grey" },
+      { type: "plant", pos: [-2.6, 0, -1.7], sw: "blue" },
+    ],
+  },
+  classroom: {
+    kind: "interior", floor: "woodLight", wall: "green", wallDots: 0.12, wainscot: "wood", sideWall: "none",
+    items: [
+      { type: "frame", pos: [0, 2.5, WALL], text: "PR!", scale: 2.2 },
+      { type: "clock", pos: [2.2, 3.1, WALL + 0.03] },
+      { type: "desk", pos: [0, 0, 0.5], sw: "woodLight", sw2: "metal" },
+      { type: "book", pos: [-0.3, 0.9, 0.5], n: 3 },
+      { type: "chair", pos: [0, 0, -0.2] },
+    ],
+  },
+  kitchen: {
+    kind: "interior", floor: "white", floorDots: 0.12, wall: "orange", wallDots: 0.1, wainscot: "white", sideWall: "none",
+    items: [
+      { type: "fridge", pos: [-2.0, 0, -1.9] },
+      { type: "counter", pos: [1.2, 0, -1.9], sw: "white", sw2: "woodLight" },
+      { type: "window", pos: [1.2, 2.4, WALL] },
+      { type: "table", pos: [0, 0, 0.5], sw: "red", on: true },
+    ],
+  },
+  livingroom: {
+    kind: "interior", floor: "woodLight", wall: "pink", wallDots: 0.12, wainscot: null, sideWall: "none",
+    items: [
+      { type: "sofa", pos: [0, 0, -1.2], sw: "teal" },
+      { type: "rug", pos: [0, 0, 0.3], sw: "yellow" },
+      { type: "tv", pos: [2.6, 0, -1.6], rot: -0.5, on: true },
+      { type: "frame", pos: [0, 2.6, WALL] },
+      { type: "plant", pos: [-1.8, 0, -1.8] },
+      { type: "bulb", pos: [0, 4.0, -0.5], sw: "yellow" },
+    ],
+  },
+  street: {
+    kind: "exterior", time: "day", ground: "grey", road: true,
+    items: [
+      { type: "building", pos: [-3.4, 0, -4.5], sw: "orange", n: 3 },
+      { type: "building", pos: [0, 0, -4.8], sw: "teal", n: 2, text: "TOKO" },
+      { type: "building", pos: [3.4, 0, -4.5], sw: "red", n: 4 },
+      { type: "streetlamp", pos: [-1.8, 0, -1.9] },
+      { type: "tree", pos: [2.2, 0, -2.4] },
+    ],
+  },
+  park: {
+    kind: "exterior", time: "day", ground: "green", road: false,
+    items: [
+      { type: "tree", pos: [-2.4, 0, -3.0] },
+      { type: "tree", pos: [2.8, 0, -4.0], sw: "teal" },
+      { type: "bench", pos: [0, 0, -1.2] },
+      { type: "bush", pos: [-1.2, 0, -2.2] },
+      { type: "streetlamp", pos: [1.6, 0, -2.2], on: false },
+      { type: "cloud", pos: [-2.0, 6.5, -10], scale: 2.5 },
+      { type: "sun", pos: [3.5, 7.5, -12], scale: 2.4 },
+    ],
+  },
+  shop: {
+    kind: "interior", floor: "white", floorDots: 0.1, wall: "sky", wallDots: 0.12, wainscot: "blue", sideWall: "none",
+    items: [
+      { type: "counter", pos: [0, 0, 0.2], sw: "red", sw2: "white" },
+      { type: "shelf", pos: [-2.2, 0, -1.9], sw: "white" },
+      { type: "shelf", pos: [2.2, 0, -1.9], sw: "white" },
+      { type: "sign", pos: [0, 0.4, -2.2], text: "DISKON", sw: "yellow", scale: 1.2 },
+    ],
+  },
+};
+export type SetPresetName = keyof typeof SET_PRESETS;
+
+==== 1737 src/kits/panelverse/engine/three/setTypes.ts
+// Set (environment) specs — pure data so stories can build and remix them from Node and the browser.
+import type { Key } from "../keyframes.ts";
+import type { V3 } from "../types.ts";
+import type { SwatchKey } from "../../theme/palette.ts";
+import type { SetSpec as BuildSpec } from "../../../../setb/types.ts";
+
+export type ItemSpec = {
+  type: string; // a library item (see references/panelverse/directing.md › Elements) or a story's own element
+  pos: V3;
+  rot?: number | V3; // number = yaw (radians)
+  scale?: number | V3;
+  sw?: SwatchKey;
+  sw2?: SwatchKey;
+  text?: string;
+  sub?: string;
+  on?: boolean;
+  n?: number;
+  t?: number;
+  /** animate any of the fields above over shot-local frames */
+  keys?: Key<Partial<Omit<ItemSpec, "keys" | "type">>>[];
+};
+
+export type StageLook = "burst" | "spotlight" | "void" | "split" | "tunnel" | "paper" | "dots" | "cliff";
+export type SetSpec = {
+  /** "built" = a set made for this script by the set builder (`builtSet({ layout, … }).set`, see KIT.md › Set builder) */
+  kind: "interior" | "exterior" | "stage" | "built";
+  /** built: the set builder outline (layout, around, seed, buildings, room, nature, dress, size, ground, time) */
+  build?: BuildSpec;
+  // interior
+  floor?: SwatchKey;
+  floorDots?: number;
+  wall?: SwatchKey;
+  wallDots?: number;
+  wainscot?: SwatchKey | null;
+  sideWall?: "left" | "right" | "both" | "none";
+  // exterior
+  time?: "day" | "sunset" | "night";
+  ground?: SwatchKey;
+  road?: boolean;
+  // stage
+  look?: StageLook;
+  a?: SwatchKey;
+  b?: SwatchKey;
+  spin?: number; // burst rotation speed
+  gap?: number; // cliff: split width
+  tilt?: number; // cliff: halves tilt
+  drop?: number; // cliff: halves sink
+  items?: ItemSpec[];
+};
+
+==== 3954 src/kits/panelverse/engine/three/Toon.tsx
+import React, { createContext, useContext, useMemo } from "react";
+import { BufferGeometry, Vector2, type Euler, type Quaternion } from "three";
+import { createComicMaterial, createInkMaterial, DEFAULT_CELL, DEFAULT_LIGHT, type ComicMatOpts } from "./materials.ts";
+import { hullOf } from "./geometries.ts";
+import type { Swatch, SwatchKey } from "../../theme/palette.ts";
+
+import type { V3 } from "../types.ts";
+import { PORTRAIT, type Canvas } from "../panels/geometry.ts";
+export type { V3 };
+
+/** Render scale of the whole film (1 = final 1080×1920, 0.5 = preview 540×960). */
+export const RenderScaleCtx = createContext(1);
+/** Layout canvas of the whole film: the 1080×1920 page, or the 1920×1080 page of a `--wide` film. */
+export const CanvasCtx = createContext<Canvas>(PORTRAIT);
+/**
+ * HD layer (default; StoryPlayer `look: "klasik"` = v1.12): bolder print that survives phone recompression —
+ * halftone cell ×1.2 (9 → 10.8 layout px: dots big enough to stay dots after a TikTok/Reels re-encode instead of
+ * melting into a flat tint), ink ×1.3 (thicker contour reads at phone size), slow panel-camera drift (frozen panels stay frozen), coarser paper tooth.
+ * The final is drawn at 1.5× (RenderScaleCtx 1.5) and lanczos-downscaled: dots and ink get 1.5× the pixels.
+ */
+export const HdCtx = createContext(false);
+export const HD_CELL = 1.2;
+export const HD_INK = 1.3;
+
+/** Per-canvas stage info shared by every comic mesh: key light, ink resolution, halftone cell, shot clock. */
+export type StageInfo = {
+  light: V3;
+  res: Vector2;
+  cell: number;
+  /** shot-local frame (already frozen / remapped by the shot) */
+  frame: number;
+  /** global ink width multiplier (e.g. wider for close-ups) */
+  ink: number;
+};
+export const StageCtx = createContext<StageInfo>({
+  light: DEFAULT_LIGHT,
+  res: new Vector2(1080, 1920),
+  cell: DEFAULT_CELL,
+  frame: 0,
+  ink: 1,
+});
+export const useStage = () => useContext(StageCtx);
+export const useShotFrame = () => useContext(StageCtx).frame;
+
+export type ToonProps = {
+  geo: BufferGeometry;
+  sw?: SwatchKey | Swatch;
+  mat?: Omit<ComicMatOpts, "sw" | "light" | "cell">;
+  /** ink width in px; 0 disables the contour */
+  outline?: number;
+  inkColor?: string;
+  position?: V3;
+  rotation?: V3 | Euler;
+  quaternion?: Quaternion;
+  scale?: V3 | number;
+  visible?: boolean;
+  opacity?: number;
+  renderOrder?: number;
+  children?: React.ReactNode;
+};
+
+/** A cel-shaded, halftone-printed mesh with its own inverted-hull ink contour. */
+export const Toon: React.FC<ToonProps> = ({
+  geo,
+  sw = "paper",
+  mat,
+  outline = 4,
+  inkColor,
+  position,
+  rotation,
+  quaternion,
+  scale,
+  visible = true,
+  opacity = 1,
+  renderOrder,
+  children,
+}) => {
+  const st = useStage();
+  const key = JSON.stringify([sw, mat, st.light, st.cell, opacity < 1]);
+  const material = useMemo(
+    () => createComicMaterial({ ...mat, sw, light: st.light, cell: st.cell, opacity: opacity < 1 ? opacity : 1 }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  );
+  material.uniforms.uOpacity.value = opacity;
+  const ink = useMemo(
+    () => (outline > 0 ? createInkMaterial(outline * st.ink, st.res, inkColor, opacity < 1 ? opacity : 1) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [outline, st.ink, st.res, inkColor, opacity < 1],
+  );
+  if (ink) ink.uniforms.uOpacity.value = opacity;
+  const hull = useMemo(() => (outline > 0 ? hullOf(geo) : null), [geo, outline]);
+  const s: V3 | undefined = typeof scale === "number" ? [scale, scale, scale] : scale;
+  return (
+    <group
+      position={position}
+      rotation={rotation as V3 | undefined}
+      quaternion={quaternion}
+      scale={s}
+      visible={visible && opacity > 0.001}
+    >
+      <mesh geometry={geo} material={material} renderOrder={renderOrder} />
+      {ink && hull ? <mesh geometry={hull} material={ink} renderOrder={renderOrder} /> : null}
+      {children}
+    </group>
+  );
+};
+
+==== 3814 src/kits/panelverse/Films.tsx
+import React from "react";
+import { Composition } from "remotion";
+import { StoryPlayer } from "./director/StoryPlayer.tsx";
+import { Catalog, CatalogWide, CATALOG_PAGES, CATALOG_WIDE_PAGES } from "./catalog/Catalog.tsx";
+import { wideStory } from "./director/kit.ts";
+import type { StoryDef } from "./director/types.ts";
+import { PV_STORIES } from "../../pv-stories/registry.ts";
+
+const byId = (id: string) => {
+  const s = PV_STORIES.find((x) => x.id === id);
+  if (!s) throw new Error(`PANELVERSE story "${id}" is not registered (run scripts/pv-make.mjs)`);
+  return s;
+};
+// the same story on the 16:9 page (`pv-make.mjs --wide`): re-laid once per story, see wideStory()
+const wides = new Map<string, StoryDef>();
+const film = (id: string, wide?: boolean) => (wide ? wides.get(id) ?? wides.set(id, wideStory(byId(id))).get(id)! : byId(id));
+type FilmProps = { id: string; wide?: boolean; look?: "hd" | "klasik" };
+const Preview: React.FC<FilmProps> = ({ id, wide, look }) => <StoryPlayer story={film(id, wide)} step={2} scale={0.5} audio={`audio/${id}-mix.wav`} look={look} />;
+const Final: React.FC<FilmProps> = ({ id, wide, look }) => <StoryPlayer story={film(id, wide)} look={look} />;
+/** kualitas maksimal (pv-make --final --hd): the page drawn at 1.5× (render-final.mjs finds `<comp>HD`, lanczos-downscales, x264 slow crf 14); the default final is `<id>-final` at 1× */
+const FinalHD: React.FC<FilmProps> = ({ id, wide, look }) => <StoryPlayer story={film(id, wide)} scale={1.5} look={look} />;
+/** silent preview for stills (no audio file needed) */
+const Stills: React.FC<FilmProps> = ({ id, wide, look }) => <StoryPlayer story={film(id, wide)} step={2} scale={0.5} look={look} />;
+
+/**
+ * Every PANELVERSE story as `<id>-preview` (540×960 @ 30), `<id>-final` (1080×1920 @ 60), `<id>-stills`, and the
+ * same three on the wide page as `…Wide` (960×540 @ 30, 1920×1080 @ 60); plus the element catalog.
+ */
+export const PanelverseFilms: React.FC = () => (
+  <>
+    {PV_STORIES.map((s) => (
+      <React.Fragment key={s.id}>
+        <Composition id={`${s.id}-preview`} component={Preview} defaultProps={{ id: s.id }} durationInFrames={Math.ceil(s.durationInFrames / 2)} fps={30} width={540} height={960} />
+        <Composition id={`${s.id}-stills`} component={Stills} defaultProps={{ id: s.id }} durationInFrames={Math.ceil(s.durationInFrames / 2)} fps={30} width={540} height={960} />
+        <Composition id={`${s.id}-final`} component={Final} defaultProps={{ id: s.id }} durationInFrames={s.durationInFrames} fps={60} width={1080} height={1920} />
+        <Composition id={`${s.id}-finalHD`} component={FinalHD} defaultProps={{ id: s.id }} durationInFrames={s.durationInFrames} fps={60} width={1620} height={2880} />
+        <Composition id={`${s.id}-previewWide`} component={Preview} defaultProps={{ id: s.id, wide: true }} durationInFrames={Math.ceil(s.durationInFrames / 2)} fps={30} width={960} height={540} />
+        <Composition id={`${s.id}-stillsWide`} component={Stills} defaultProps={{ id: s.id, wide: true }} durationInFrames={Math.ceil(s.durationInFrames / 2)} fps={30} width={960} height={540} />
+        <Composition id={`${s.id}-finalWide`} component={Final} defaultProps={{ id: s.id, wide: true }} durationInFrames={s.durationInFrames} fps={60} width={1920} height={1080} />
+        <Composition id={`${s.id}-finalWideHD`} component={FinalHD} defaultProps={{ id: s.id, wide: true }} durationInFrames={s.durationInFrames} fps={60} width={2880} height={1620} />
+      </React.Fragment>
+    ))}
+    <Composition id="PanelverseCatalog" component={Catalog} durationInFrames={CATALOG_PAGES} fps={1} width={1080} height={1920} />
+    <Composition id="PanelverseCatalogWide" component={CatalogWide} durationInFrames={CATALOG_WIDE_PAGES} fps={1} width={1920} height={1080} />
+  </>
+);
+
+==== 1092 src/kits/panelverse/theme/fonts.ts
+import { staticFile } from "remotion";
+
+// All fonts are OFL-1.1 (Bangers, Luckiest Guy, Comic Neue), bundled in public/fonts — no network at render time.
+export const FONT_IMPACT = "PV Bangers"; // classic comic display lettering
+export const FONT_TITLE = "PV Luckiest Guy"; // chunky payoff titles
+export const FONT_LETTER = "PV Comic Neue"; // speech / chat / caption lettering
+
+const FILES: [string, string, string][] = [
+  [FONT_IMPACT, "fonts/pv-Bangers.woff2", "400"],
+  [FONT_TITLE, "fonts/pv-LuckiestGuy.woff2", "400"],
+  [FONT_LETTER, "fonts/pv-ComicNeue-Bold.woff2", "700"],
+];
+
+let loaded: Promise<unknown> | null = null;
+/** Loads the comic fonts once per page (FontFace API, no extra packages). */
+export const ensureFonts = () => {
+  if (!loaded) {
+    loaded = Promise.all(
+      FILES.map(async ([family, file, weight]) => {
+        const face = new FontFace(family, `url(${staticFile(file)}) format("woff2")`, { weight });
+        await face.load();
+        (document.fonts as unknown as { add: (x: FontFace) => void }).add(face);
+      }),
+    );
+  }
+  return loaded;
+};
+
+==== 2807 src/kits/panelverse/theme/palette.ts
+// PANELVERSE retro pop palette. The core six are the style's identity; every other swatch is a
+// hand-picked shade/dot companion in the same printed family so cel bands never drift off-palette.
+export const INK = "#171717";
+export const PAPER = "#F6E8C8";
+export const YELLOW = "#F5CC27";
+export const RED = "#EF4035";
+export const BLUE = "#2674B9";
+export const TEAL = "#1B927C";
+
+/** A cel-shaded surface: lit flat colour, shadow band colour, halftone dot colour (deep shadow). */
+export type Swatch = { c: string; s: string; d: string };
+
+export const SW = {
+  // core
+  paper: { c: PAPER, s: "#DCC69A", d: "#B89A68" },
+  white: { c: "#F9EDD4", s: "#E3CFA8", d: "#C4A878" }, // print cream (never pure white: stays below the QA burnt-white threshold)
+  yellow: { c: YELLOW, s: "#DDA01C", d: "#B5701A" },
+  red: { c: RED, s: "#C02A2A", d: "#8A1C22" },
+  blue: { c: BLUE, s: "#1B568F", d: "#123A66" },
+  teal: { c: TEAL, s: "#126A5A", d: "#0B4A3F" },
+  ink: { c: INK, s: INK, d: INK },
+  // print companions (accents)
+  navy: { c: "#1E3F6E", s: "#142C50", d: "#0C1C36" },
+  night: { c: "#1B3A66", s: "#132A4C", d: "#0B1A32" },
+  orange: { c: "#F28C28", s: "#CF6A18", d: "#A04C10" },
+  pink: { c: "#F29BB8", s: "#D67096", d: "#A84B70" },
+  purple: { c: "#7A55A8", s: "#5A3C82", d: "#3E2860" },
+  green: { c: "#5BAA3C", s: "#3D822A", d: "#285C1C" },
+  sky: { c: "#7FC3EA", s: "#58A0CC", d: "#3B7AA6" },
+  grey: { c: "#A8A39A", s: "#86817A", d: "#625E58" },
+  dark: { c: "#3A3733", s: "#2A2825", d: "#1C1A18" },
+  // materials
+  wood: { c: "#B9743F", s: "#94552A", d: "#6E3C1C" },
+  woodLight: { c: "#D9A46A", s: "#B7824A", d: "#8E6030" },
+  brown: { c: "#8A5A3A", s: "#6A4028", d: "#4A2A18" },
+  metal: { c: "#C9CCD0", s: "#9EA3AA", d: "#70757D" },
+  glass: { c: "#BFE3F2", s: "#93C4DC", d: "#679FBD" },
+  // skin tones (Indonesian range, light → deep)
+  skinA: { c: "#C9895A", s: "#A2633D", d: "#7E4428" },
+  skinB: { c: "#DFA57C", s: "#B97A55", d: "#93553A" },
+  skinC: { c: "#EFC29B", s: "#CF9A72", d: "#A8724E" },
+  skinD: { c: "#9E6440", s: "#7C4A2C", d: "#5A321C" },
+  // hair
+  hair: { c: "#232220", s: "#141414", d: "#0A0A0A" },
+  hairBrown: { c: "#5A3A26", s: "#3E2618", d: "#28170E" },
+  hairGrey: { c: "#C9C6C0", s: "#A29E97", d: "#7A766F" },
+  // faces / food / things
+  mouth: { c: "#5C1A16", s: "#40100E", d: "#2A0908" },
+  tongue: { c: "#E8655A", s: "#C2453F", d: "#9A2E2C" },
+  bakso: { c: "#A5835E", s: "#7F6244", d: "#5C442E" },
+  broth: { c: "#E7B25A", s: "#C88E3A", d: "#A06C26" },
+  noodle: { c: "#F7DC7A", s: "#E0B84A", d: "#BC9030" },
+  rice: { c: "#FFF9EE", s: "#E9DEC8", d: "#C9B998" },
+  money: { c: "#8FC98A", s: "#6BA866", d: "#4C8248" },
+} satisfies Record<string, Swatch>;
+
+export type SwatchKey = keyof typeof SW;
+export const SWATCH_KEYS = Object.keys(SW) as SwatchKey[];

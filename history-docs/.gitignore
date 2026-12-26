@@ -1,0 +1,8 @@
+node_modules/
+.cache/
+local.json
+projects/*/
+!projects/README.md
+examples/*/pictures/
+examples/*/voice/*.wav
+examples/*/out/

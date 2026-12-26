@@ -1,0 +1,132 @@
+========================================================
+  TUTORIAL DUKUN.VIRAL  -  buat member grup
+========================================================
+
+APA INI
+-------
+Aplikasi Windows "Dukun.Viral": kamu ketik judul, aplikasi bikin video
+faceless jadi sendiri - naskah, narasi suara AI, gambar tiap adegan,
+musik, efek suara, subtitle, sampai thumbnail. Tinggal upload ke
+YouTube Shorts / TikTok / Reels / FB.
+
+Ini versi yang kunci lisensinya sudah dibuka, jadi nggak perlu bayar
+(versi aslinya Rp 247.000, sekali bayar, 1 lisensi = 1 komputer).
+
+
+YANG BUTUH
+----------
+- Windows 10 atau 11, 64-bit          (Mac & iPhone TIDAK bisa)
+- RAM 8 GB ke atas (4 GB masih jalan, lebih lambat)
+- Internet (buat nulis naskah & bikin suara)
+- Akun Google (gratis) buat API key - lihat LANGKAH 5
+- Ruang disk 3 GB buat aplikasi, +5 GB kalau mau gambar AI lokal
+
+
+LANGKAH 1 - EXTRACT
+-------------------
+Klik kanan file zip -> Extract All -> pilih folder, misalnya
+D:\DukunViral
+Jangan dijalankan langsung dari dalam zip, nanti gagal.
+
+
+LANGKAH 2 - INSTALL
+-------------------
+Klik dua kali:  DukunViral-Setup-0.3.7.exe
+Tunggu sampai selesai (281 MB, sekitar 1-3 menit).
+Kalau Windows/antivirus protes, pilih:
+   - "More info" -> "Run anyway"   (SmartScreen)
+   - "Izinkan" / "Tetap jalankan"  (SmadAV / Avast / Defender)
+Aplikasi ini nggak ditandatangani digital, jadi wajar diprotes.
+Di akhir instalasi jangan langsung dibuka - lanjut LANGKAH 3 dulu.
+
+
+LANGKAH 3 - BUKA KUNCINYA (sekali saja)
+---------------------------------------
+Di folder tadi (folder hasil extract), buka PowerShell:
+
+   Cara gampang: klik di address bar Windows Explorer, ketik  powershell
+   lalu tekan Enter.
+
+Lalu tempel perintah ini dan tekan Enter:
+
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\patch-dv.ps1
+
+Tunggu sampai muncul tulisan:
+
+   Done. Start Dukun.Viral - the license-code screen is skipped.
+
+Kalau muncul pesan "sudah dipatch sebelumnya", itu juga berarti aman.
+
+
+LANGKAH 4 - BUKA APLIKASI
+-------------------------
+Klik dua kali:  start-dv.cmd
+(atau shortcut "Dukun.Viral" di Start Menu)
+
+Jendela aplikasi kebuka, dan layar "masukkan kode lisensi" TIDAK muncul.
+Kalau masih muncul, ulangi LANGKAH 3.
+
+
+LANGKAH 5 - ISI GEMINI API KEY (gratis)
+---------------------------------------
+Ini bukan lisensi, semua pembeli asli juga isi ini.
+
+1. Buka:  https://aistudio.google.com/apikey
+2. Login pakai akun Google kamu
+3. Klik "Create API key" -> copy key-nya (mulai dengan AIza...)
+4. Tempel di kotak yang diminta aplikasi -> Simpan
+
+Satu API key per orang. Jangan pakai punya orang lain, nanti kuotanya
+habis dan dua-duanya kena limit.
+
+
+LANGKAH 6 - COBA VIDEO PERTAMA
+------------------------------
+1. Pilih jenis cerita (misal: Fakta Unik)
+2. Ketik judul, misal: "Kenapa Air Laut Asin?"
+3. Pilih durasi 1 menit dulu buat tes
+4. Pilih gaya gambar + suara narator
+5. Klik "Buat" -> tunggu 5-15 menit tergantung internet & laptop
+6. Videonya otomatis tersimpan di folder D:\DukunViral\Video
+   (atau Documents\DukunViral kalau nggak ada drive D)
+
+Kalau mau gambar AI lokal (tanpa batas harian): Pengaturan -> AI lokal
+-> pasang (unduh 3-5 GB sekali). Kalau laptopnya lemah, pakai akun
+Cloudflare gratis saja.
+
+
+KALAU MACET
+-----------
+| Masalah | Solusi |
+|---|---|
+| Jendela "Dukun.Viral gagal dibuka" + ERR_CONNECTION_TIMED_OUT | Tutup, buka lagi. Start pertama memang lambat. Kalau tetap: buka lewat start-dv.cmd |
+| Klik ikon, kursor berputar, jendela nggak muncul | Tekan Ctrl+Shift+Esc, matikan semua proses Dukun.Viral, buka lagi |
+| Masih muncul layar kode lisensi | Ulangi LANGKAH 3. Pastikan PowerShell-nya jalan di folder yang ada patch-dv.ps1-nya |
+| "patch-dv.ps1 cannot be loaded / execution policy" | Jalankan persis seperti di LANGKAH 3 (ada -ExecutionPolicy Bypass) |
+| PowerShell diblokir kantor/sekolah | Minta versi portable ke admin grup |
+| Antivirus hapus Dukun.Viral.exe | Matikan antivirus sementara, install ulang, lalu izinkan foldernya |
+| Suara Kreator (K-01) minta kunci | Memang terkunci, lihat bagian bawah |
+| Video gagal di tengah jalan | Biasanya kuota Gemini habis (pulih sekitar jam 14-15 WIB) atau internet putus |
+| "Kuota harian habis" | Tunggu besok, atau ganti API key Gemini, atau pakai AI lokal |
+
+
+YANG MASIH TERKUNCI (memang di server penjual)
+----------------------------------------------
+- Suara Kreator (K-01): model suaranya dienkripsi, kuncinya cuma
+  dikirim server ke kode lisensi PC yang aktif. Nggak bisa dibuka.
+- Versi HP Android (APK): paket terpisah, nggak termasuk di sini.
+
+Yang jalan penuh: naskah otomatis, semua suara narator Gemini &
+Microsoft (Indonesia/Inggris/Jawa/Sunda), animasi Boneka/Stickman/Pixel,
+13 gaya subtitle, musik & efek suara, watermark, thumbnail otomatis,
+render 9:16 dan 16:9, AI lokal, Cloudflare.
+
+
+TANYA-TANYA
+-----------
+Kalau error, kirim ke admin grup:
+1. Foto layar error-nya
+2. Isi file:  %APPDATA%\Dukun.Viral\catatan-gagal-mulai.txt
+   (tempel di address bar Explorer, Enter)
+
+Jangan cuma bilang "gak bisa" - admin nggak bisa nolong tanpa itu.

@@ -1,0 +1,2271 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 41 project/.gitignore
+node_modules
+out
+.gl-mode
+public/stories
+
+==== 14 project/src/ciri.json
+{ "seed": 0 }
+
+==== 113 project/src/index.ts
+import { registerRoot } from "remotion";
+import { RemotionRoot } from "./Root.tsx";
+
+registerRoot(RemotionRoot);
+
+==== 38698 project/src/kits/tipikal/Person.tsx
+// Person — the TIPIKAL chunky toon: oval head with a 2D face decal, low-poly hair or headwear (helmet, half helmet,
+// peci, kerudung, cap, headband), capsule body with clothing details (collar, tie, vest, apron, lanyard, reflective
+// band, hood, backpack, towel), trousers / shorts / skirt / long skirt, thick limbs, real hands (palm, four fingers
+// that curl per shape, thumb), sandals / shoes / bare feet. Cel-shaded colours with an ink outline (inverted hulls).
+// Everything is a pure function of (spec, pose, face).
+import React, { useEffect, useMemo } from "react";
+import { BackSide, CapsuleGeometry, CylinderGeometry, DoubleSide, Matrix4, MeshStandardMaterial, MeshToonMaterial, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { faceTexture, PATCH, type FaceState } from "./face.ts";
+import { DIM, fingersOf, solve, type Fingers, type HandShape, type Joints, type Pose } from "./rig.ts";
+import { add, cross, dot, len, mul, nrm, sub, type V3 } from "./math.ts";
+import { basis, inkHull, M, SOFT_RAMP, stick, toon } from "./mats.ts";
+import type { PersonSpec } from "./spec.ts";
+
+// HD: rounder tessellation (was 20×14 / 14 / 20 / 22 sides, capsules 6 + 20) — with cel shading a coarse mesh draws its
+// polygons into the light/shade line (jagged facets on shirts, arms, legs in close-ups)
+const U = {
+  sph: new SphereGeometry(1, 36, 26),
+  sphHi: new SphereGeometry(1, 48, 32),
+  cyl: (() => { const g = new CylinderGeometry(1, 1, 1, 28, 1, true); g.translate(0, 0.5, 0); return g; })(),
+  cylC: (() => { const g = new CylinderGeometry(1, 1, 1, 36, 1, false); g.translate(0, 0.5, 0); return g; })(),
+  decal: new SphereGeometry(1.006, 64, 48, Math.PI / 2 - PATCH.lon, 2 * PATCH.lon, Math.PI / 2 - PATCH.lat, 2 * PATCH.lat),
+  box: new RoundedBoxGeometry(1, 1, 1, 2, 0.18),
+  torus: new TorusGeometry(1, 0.075, 8, 28),
+};
+const frustCache = new Map<number, CylinderGeometry>();
+/** unit frustum (bottom radius 1 at y=0, top radius k at y=1), open ends */
+const frustum = (k: number) => {
+  const q = Math.round(k * 40) / 40;
+  let g = frustCache.get(q);
+  if (!g) { g = new CylinderGeometry(q, 1, 1, 36, 1, true); g.translate(0, 0.5, 0); frustCache.set(q, g); }
+  return g;
+};
+export const darker = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k);
+  return "#" + ((1 << 24) | (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, b)).toString(16).slice(1);
+};
+
+// ------------------------------------------------------------------ hair & headwear shells (unit head radii)
+/** helmet shapes: R shell radius (× head radii), TF front rim (polar angle from the top: just above the brows),
+ *  TB lower edge at the sides and back (over the ears), OPEN half-width of the face opening, visor polar range */
+const HELM = {
+  helmet: { R: 1.17, TF: 1.0, TB: 1.92, OPEN: 0.95, visor: [0.5, 0.88] as [number, number] },
+  "half-helmet": { R: 1.16, TF: 1.0, TB: 1.62, OPEN: 0.92, visor: undefined },
+};
+type HelmKind = keyof typeof HELM;
+type Shell = { g: SphereGeometry; hull?: SphereGeometry };
+const shellCache = new Map<string, Shell[]>();
+const FRONT = Math.PI / 2;
+const shells = (key: string): Shell[] => {
+  const hit = shellCache.get(key);
+  if (hit) return hit;
+  const S = (r: number, w: number, h: number, p0: number, pl: number, t0: number, tl: number) => new SphereGeometry(r, w, h, p0, pl, t0, tl);
+  const pair = (r: number, w: number, h: number, p0: number, pl: number, t0: number, tl: number, hullT = 0.035): Shell => ({ g: S(r, w, h, p0, pl, t0, tl), hull: S(r + hullT, w, h, p0, pl, t0, tl) });
+  let out: Shell[] = [];
+  const back = (open: number, t0: number, tl: number, r = 1.05, seg = 6) => pair(r, 14, seg, FRONT + open, Math.PI * 2 - 2 * open, t0, tl);
+  switch (key) {
+    case "hair:short": case "hair:kid": case "hair:spiky": out = [pair(1.05, 14, 6, 0, Math.PI * 2, 0, 1.0), back(1.45, 1.0, 0.85)]; break;
+    case "hair:neat": out = [pair(1.055, 14, 6, 0, Math.PI * 2, 0, 0.92), back(1.4, 0.92, 0.9)]; break;
+    case "hair:curly": out = [pair(1.08, 12, 6, 0, Math.PI * 2, 0, 1.05), back(1.35, 1.05, 0.95, 1.08)]; break;
+    case "hair:bob": out = [pair(1.07, 14, 6, 0, Math.PI * 2, 0, 0.98), back(1.05, 0.98, 1.1, 1.07, 8)]; break;
+    case "hair:long": out = [pair(1.07, 14, 6, 0, Math.PI * 2, 0, 0.95), back(0.9, 0.95, 1.75, 1.07, 10)]; break;
+    case "hair:bun": case "hair:ponytail": out = [pair(1.05, 14, 6, 0, Math.PI * 2, 0, 0.98), back(1.3, 0.98, 0.9)]; break;
+    case "hair:bald-ring": out = [back(1.25, 1.35, 0.7, 1.04)]; break;
+    // helmets: a hard shell bigger than the skull (never touches the head), rim just above the brows, sides and back
+    // down over the ears, a contrasting edge trim all round the opening; the hair is not drawn under it
+    case "helmet:helmet": case "helmet:half-helmet": {
+      const H = HELM[key.slice(7) as HelmKind];
+      out = [pair(H.R, 32, 10, 0, Math.PI * 2, 0, H.TF, 0.05), pair(H.R, 32, 10, FRONT + H.OPEN, Math.PI * 2 - 2 * H.OPEN, H.TF, H.TB - H.TF, 0.05)];
+      break;
+    }
+    case "liner:helmet": case "liner:half-helmet": {
+      const H = HELM[key.slice(6) as HelmKind];
+      out = [{ g: S(H.R - 0.03, 32, 10, 0, Math.PI * 2, 0, H.TF) }, { g: S(H.R - 0.03, 32, 10, FRONT + H.OPEN, Math.PI * 2 - 2 * H.OPEN, H.TF, H.TB - H.TF) }];
+      break;
+    }
+    case "trim:helmet": case "trim:half-helmet": {
+      const H = HELM[key.slice(5) as HelmKind], r = H.R + 0.025, w = 0.09;
+      out = [
+        { g: S(r, 20, 2, FRONT - H.OPEN - w, 2 * (H.OPEN + w), H.TF - w, w) },
+        { g: S(r, 2, 10, FRONT + H.OPEN, w, H.TF - w, H.TB - H.TF + w) },
+        { g: S(r, 2, 10, FRONT - H.OPEN - w, w, H.TF - w, H.TB - H.TF + w) },
+        { g: S(r, 32, 2, FRONT + H.OPEN, Math.PI * 2 - 2 * H.OPEN, H.TB - w, w) },
+      ];
+      break;
+    }
+    case "stripe:helmet": case "stripe:half-helmet": {
+      const H = HELM[key.slice(7) as HelmKind], r = H.R + 0.012;
+      out = [{ g: S(r, 3, 10, FRONT - 0.1, 0.2, 0, (H.visor ? H.visor[0] : H.TF - 0.09) - 0.01) }, { g: S(r, 3, 14, (3 * Math.PI) / 2 - 0.1, 0.2, 0, H.TB - 0.1) }];
+      break;
+    }
+    // flipped-up visor on the forehead (open-face helmet)
+    case "visor:helmet": { const H = HELM.helmet; out = [pair(H.R + 0.06, 24, 4, FRONT - 0.84, 1.68, H.visor![0], H.visor![1] - H.visor![0], 0.022)]; break; }
+    // kerudung: crown, sides + back down past the chin, a strip under the chin; the face oval stays open
+    case "hat:kerudung": out = [pair(1.07, 28, 8, 0, Math.PI * 2, 0, 0.78, 0.035), pair(1.07, 28, 14, FRONT + 0.98, Math.PI * 2 - 1.96, 0.78, 2.36, 0.035), pair(1.07, 16, 6, FRONT - 0.98, 1.96, 2.18, 0.96, 0.035)]; break;
+    case "hat:cap": out = [pair(1.07, 24, 8, 0, Math.PI * 2, 0, 1.08, 0.035)]; break;
+  }
+  shellCache.set(key, out);
+  return out;
+};
+const peakG = new CylinderGeometry(1, 1, 1, 24, 1, false, -Math.PI / 2, Math.PI);
+/** half helmet peak: a short brim sloping out and down from the front rim (unit head radii) */
+const PEAK = (() => {
+  const H = HELM["half-helmet"], ry = H.R * Math.cos(H.TF), rr = H.R * Math.sin(H.TF);
+  const g = new CylinderGeometry(rr * 0.985, rr + 0.24, 0.09, 18, 1, true, -(H.OPEN - 0.1), 2 * (H.OPEN - 0.1));
+  g.translate(0, ry - 0.03 - 0.045, 0);
+  return g;
+})();
+/** chin strap path (unit head radii): from one lower corner of the opening, under the chin, to the other */
+const strapPath = (k: HelmKind): V3[] => {
+  const H = HELM[k], sT = Math.sin(H.TB), cT = Math.cos(H.TB);
+  const corner = (sd: number): V3 => [sd * Math.sin(H.OPEN) * sT, cT, Math.cos(H.OPEN) * sT];
+  const chin = nrm([0, -0.9, 0.42]);
+  const pts: V3[] = [];
+  const N = 7;
+  for (const [a, b, r0, r1] of [[corner(1), chin, H.R - 0.02, 1.05], [chin, corner(-1), 1.05, H.R - 0.02]] as [V3, V3, number, number][]) {
+    const om = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+    for (let i = pts.length ? 1 : 0; i <= N; i++) {
+      const u = i / N, k1 = Math.sin((1 - u) * om) / Math.sin(om), k2 = Math.sin(u * om) / Math.sin(om);
+      pts.push(mul(nrm(add(mul(a, k1), b, k2)), r0 + (r1 - r0) * u));
+    }
+  }
+  return pts;
+};
+const STRAPS = { helmet: strapPath("helmet"), "half-helmet": strapPath("half-helmet") };
+const linerMat = new MeshStandardMaterial({ color: "#55575e", roughness: 0.9, side: BackSide });
+const twoSided = new Map<string, MeshToonMaterial>();
+const toon2 = (c: string) => { let m = twoSided.get(c); if (!m) { m = toon(c).clone(); m.side = DoubleSide; twoSided.set(c, m); } return m; };
+const lum = (hex: string) => { const n = parseInt(hex.slice(1), 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+/** edge trim: a darker shade of the shell, or light grey on a dark helmet (so a black helmet never reads as hair) */
+const trimOf = (c: string) => (lum(c) < 0.3 ? "#9a9da4" : darker(c, 0.68));
+
+// ------------------------------------------------------------------ hands
+const Hand: React.FC<{ j: Joints; side: 1 | -1; shape: HandShape; fing?: Fingers; palm?: V3; skin: string }> = ({ j, side, shape, fing, palm, skin }) => {
+  const s = j.s;
+  const el = side === 1 ? j.elbowL : j.elbowR, wr = side === 1 ? j.wristL : j.wristR;
+  const d = nrm(sub(wr, el));
+  const hint = palm ?? mul(j.right, -side);
+  let n = sub(hint, mul(d, dot(hint, d)));
+  if (len(n) < 1e-4) n = cross(d, [0, 0, 1]);
+  n = nrm(n);
+  const th = side === 1 ? nrm(cross(n, d)) : nrm(cross(d, n));
+  const H = fing ?? fingersOf(shape);
+  const mat = toon(skin, true);
+  const parts: React.ReactNode[] = [];
+  const palmC = add(wr, d, 0.045 * s);
+  parts.push(<M key="p" g={U.sph} m={basis(palmC, th, d, n, [0.046 * s, 0.052 * s, 0.024 * s])} material={mat} />);
+  parts.push(<M key="ph" g={U.sph} m={basis(palmC, th, d, n, [0.053 * s, 0.059 * s, 0.031 * s])} material={inkHull} shadow={false} />);
+  const fr = 0.0115 * s;
+  [0.031, 0.0105, -0.0105, -0.031].forEach((o, i) => {
+    const lenK = i === 3 ? 0.8 : i === 0 ? 0.92 : 1;
+    const [c1, c2] = H.f[i];
+    const base = add(add(wr, d, 0.083 * s), th, o * s * (1 + H.spread * 2));
+    const fd = nrm(add(d, th, (o / 0.031) * H.spread));
+    const d1 = nrm(add(mul(fd, Math.cos(c1)), n, Math.sin(c1)));
+    const d2 = nrm(add(mul(fd, Math.cos(c1 + c2)), n, Math.sin(c1 + c2)));
+    const k1 = add(base, d1, 0.036 * s * lenK);
+    const tip = add(k1, d2, 0.03 * s * lenK);
+    parts.push(<M key={"f" + i} g={U.cyl} m={stick(base, k1, fr)} material={mat} />);
+    parts.push(<M key={"g" + i} g={U.cyl} m={stick(k1, tip, fr * 0.95)} material={mat} />);
+    parts.push(<M key={"j" + i} g={U.sph} m={basis(k1, [1, 0, 0], [0, 1, 0], [0, 0, 1], [fr, fr, fr])} material={mat} />);
+    parts.push(<M key={"t" + i} g={U.sph} m={basis(tip, [1, 0, 0], [0, 1, 0], [0, 0, 1], [fr * 0.95, fr * 0.95, fr * 0.95])} material={mat} />);
+  });
+  const tb = add(add(wr, d, 0.03 * s), th, 0.036 * s);
+  const tdir = nrm(add(add(mul(d, H.thumb[0]), n, H.thumb[1]), th, H.thumb[2] + 1e-3));
+  const tt = add(tb, tdir, 0.05 * s);
+  parts.push(<M key="th" g={U.cyl} m={stick(tb, tt, 0.0135 * s)} material={mat} />);
+  parts.push(<M key="tt" g={U.sph} m={basis(tt, [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.0135 * s, 0.0135 * s, 0.0135 * s])} material={mat} />);
+  return <group>{parts}</group>;
+};
+
+// ------------------------------------------------------------------ feet
+const Foot: React.FC<{ j: Joints; side: 1 | -1; pose: Pose; spec: PersonSpec }> = ({ j, side, pose, spec }) => {
+  const s = j.s;
+  const an = side === 1 ? j.ankleL : j.ankleR;
+  const yaw = (pose.splay ?? 0.15) * side;
+  const pitch = pose.toe ?? 0;
+  // the foot points where the shin's knee points (sitting, riding) blended with the body facing
+  const kn = side === 1 ? j.kneeL : j.kneeR;
+  const kneeDir: V3 = [kn[0] - an[0], 0, kn[2] - an[2]];
+  const base: V3 = Math.hypot(kneeDir[0], kneeDir[2]) > 0.08 * s ? nrm(add(nrm(kneeDir), [Math.sin(yaw), 0, Math.cos(yaw)], 1.4)) : [Math.sin(yaw), 0, Math.cos(yaw)];
+  const f = nrm([base[0] + Math.sin(yaw) * 0.3, 0, base[2]]);
+  const rt = nrm(cross([0, 1, 0], f));
+  const fp: V3 = nrm(add(mul(f, Math.cos(pitch)), [0, -1, 0], Math.sin(pitch)));
+  const up = nrm(cross(fp, rt));
+  const kind = spec.feet.kind;
+  const skin = toon(spec.skin, true);
+  const out: React.ReactNode[] = [];
+  if (kind === "shoe") {
+    const c = add(add(an, fp, 0.05 * s), up, -0.02 * s);
+    out.push(<M key="s" g={U.sph} m={basis(c, rt, up, fp, [0.052 * s, 0.042 * s, 0.1 * s])} material={toon(spec.feet.color)} />);
+    out.push(<M key="sh" g={U.sph} m={basis(c, rt, up, fp, [0.06 * s, 0.05 * s, 0.108 * s])} material={inkHull} shadow={false} />);
+  } else {
+    const fc = add(add(an, fp, 0.05 * s), up, kind === "bare" ? -0.032 * s : -0.022 * s);
+    out.push(<M key="f" g={U.sph} m={basis(fc, rt, up, fp, [0.043 * s, 0.028 * s, 0.088 * s])} material={skin} />);
+    out.push(<M key="fh" g={U.sph} m={basis(fc, rt, up, fp, [0.05 * s, 0.035 * s, 0.095 * s])} material={inkHull} shadow={false} />);
+    if (kind === "sandal") {
+      const sc = add(add(an, fp, 0.048 * s), up, -0.052 * s);
+      out.push(<M key="so" g={U.sph} m={basis(sc, rt, up, fp, [0.054 * s, 0.01 * s, 0.112 * s])} material={toon(spec.feet.color)} />);
+      out.push(<M key="soh" g={U.sph} m={basis(sc, rt, up, fp, [0.06 * s, 0.015 * s, 0.118 * s])} material={inkHull} shadow={false} />);
+      const post = add(add(an, fp, 0.105 * s), up, -0.012 * s);
+      for (const sd of [1, -1]) {
+        const end = add(add(add(an, fp, 0.03 * s), rt, 0.045 * s * sd), up, -0.03 * s);
+        out.push(<M key={"st" + sd} g={U.cyl} m={stick(post, end, 0.009 * s)} material={toon(darker(spec.feet.color, 0.6))} />);
+      }
+    }
+  }
+  return <group>{out}</group>;
+};
+
+// ------------------------------------------------------------------ the figure
+export type PersonProps = { spec: PersonSpec; pose: Pose; face: FaceState; pos?: V3; rotY?: number; faceRes?: number; feet?: { L?: boolean; R?: boolean }; seated?: boolean; lap?: boolean };
+/** a part that is not shown right now: kept mounted (stable parts for the QA probe) but shrunk to a point at `p` */
+const hiddenAt = (p: V3) => new Matrix4().makeTranslation(p[0], p[1], p[2]).multiply(new Matrix4().makeScale(1e-4, 1e-4, 1e-4));
+
+/** seated: a backpack is taken off (it would sit inside the chair's back) */
+export const Person: React.FC<PersonProps> = ({ spec, pose, face, pos = [0, 0, 0], rotY = 0, faceRes = 1024, feet, seated = false, lap }) => {
+  const b = spec.build ?? {};
+  const j = solve(pose, b);
+  const s = j.s, W = j.W;
+  const th = 0.011 * Math.max(0.75, s);
+  const torsoR = DIM.torsoR * s;
+  const torsoLen = 0.25 * s;
+  const G = useMemo(() => {
+    const torso = new CapsuleGeometry(torsoR, torsoLen, 12, 40);
+    const torsoHull = new CapsuleGeometry(torsoR + th / W, torsoLen, 12, 40);
+    const vest = new CapsuleGeometry(torsoR + 0.007 * s, torsoLen * 0.82, 12, 40);
+    const hipR = DIM.hipBlockR * s;
+    const hipLen = 2 * DIM.hipW * s * W;
+    const hip = new CapsuleGeometry(hipR, hipLen, 12, 32);
+    const hipHull = new CapsuleGeometry(hipR + th, hipLen, 12, 32);
+    return { torso, torsoHull, vest, hip, hipHull };
+  }, [torsoR, torsoLen, th, s, W]);
+  useEffect(() => () => Object.values(G).forEach((g) => g.dispose()), [G]);
+
+  const decalMat = useMemo(() => new MeshToonMaterial({ gradientMap: SOFT_RAMP, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), []);
+  useEffect(() => () => decalMat.dispose(), [decalMat]);
+  decalMat.map = faceTexture(spec.face ?? {}, face, spec.skin, faceRes);
+  decalMat.needsUpdate = true;
+
+  const skin = toon(spec.skin, true);
+  const top = toon(spec.top.color);
+  const pants = toon(spec.bottom.color);
+  const hr = j.headR;
+  const headM = basis(j.head, j.headRight, j.headUp, j.headFwd, hr);
+  const headHullM = basis(j.head, j.headRight, j.headUp, j.headFwd, [hr[0] + th, hr[1] + th, hr[2] + th]);
+  const mid = add(j.pelvis, j.up, 0.255 * s);
+  const torsoM = basis(mid, j.right, j.up, j.fwd, [W, 1, DIM.torsoDeep]);
+  const hipM = basis(add(j.pelvis, j.up, -0.005 * s), j.up, mul(j.right, -1), j.fwd);
+  const hat = spec.hat && spec.hat.kind !== "none" ? spec.hat : null;
+  const helmet = hat && (hat.kind === "helmet" || hat.kind === "half-helmet") ? hat : null;
+  const covers = !!helmet || hat?.kind === "kerudung";
+  const limb = (a: V3, c: V3, r: number, mat: typeof skin, k: string, hull = true) => (
+    <group key={k}>
+      <M g={U.cyl} m={stick(a, c, r)} material={mat} />
+      {hull ? <M g={U.cyl} m={stick(a, c, r + th)} material={inkHull} shadow={false} /> : null}
+    </group>
+  );
+  const ball = (p: V3, r: number, mat: typeof skin, k: string, hull = true) => (
+    <group key={k}>
+      <M g={U.sph} m={basis(p, [1, 0, 0], [0, 1, 0], [0, 0, 1], [r, r, r])} material={mat} />
+      {hull ? <M g={U.sph} m={basis(p, [1, 0, 0], [0, 1, 0], [0, 0, 1], [r + th, r + th, r + th])} material={inkHull} shadow={false} /> : null}
+    </group>
+  );
+  const ar = DIM.armR * s, fr = DIM.foreR * s, lr = DIM.legR * s, sr = DIM.shinR * s;
+  const shortSleeve = spec.top.short ?? (spec.top.kind === "tee" || spec.top.kind === "blouse");
+  const shorts = spec.bottom.kind === "shorts";
+  const skirt = spec.bottom.kind === "skirt", longSkirt = spec.bottom.kind === "long-skirt";
+  const showL = feet?.L !== false, showR = feet?.R !== false;
+  const front = (up: number, out = 0.97) => add(add(j.pelvis, j.up, up * s), j.fwd, torsoR * DIM.torsoDeep * out);
+  const detail: React.ReactNode[] = [];
+  const T = spec.top;
+  // collar: a ring at the neck (shirt / jacket / koko / blouse)
+  if (T.collar || T.kind === "koko" || T.kind === "shirt") {
+    const c = toon(T.collar ?? (T.kind === "koko" ? darker(T.color, 0.82) : T.color));
+    const nb = add(j.neck, j.up, -0.075 * s);
+    detail.push(<M key="col" g={U.cylC} m={basis(nb, j.right, j.up, j.fwd, [0.085 * s * Math.min(W, 1.15), (T.kind === "koko" ? 0.05 : 0.04) * s, 0.08 * s])} material={c} />);
+    detail.push(<M key="colh" g={U.cylC} m={basis(add(nb, j.up, -0.004 * s), j.right, j.up, j.fwd, [0.085 * s * Math.min(W, 1.15) + th, 0.05 * s + th, 0.08 * s + th])} material={inkHull} shadow={false} />);
+    if (T.kind === "shirt" || T.collar) {
+      for (const sd of [1, -1]) {
+        const p = add(add(add(j.neck, j.up, -0.09 * s), j.fwd, 0.07 * s), j.right, 0.045 * s * sd);
+        detail.push(<M key={"cf" + sd} g={U.box} m={basis(p, nrm(add(j.right, j.up, 0.6 * sd)), nrm(add(j.up, j.right, -0.6 * sd)), j.fwd, [0.075 * s, 0.035 * s, 0.018 * s])} material={c} />);
+      }
+    }
+  }
+  if (T.kind === "shirt" || T.kind === "koko") {
+    for (const u of [0.38, 0.27, 0.16]) detail.push(<M key={"bt" + u} g={U.sph} m={basis(front(u, 0.985), [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.011 * s, 0.011 * s, 0.011 * s])} material={toon(T.accent ?? darker(T.color, 0.7))} shadow={false} />);
+  }
+  if (T.accent && T.kind !== "shirt" && T.kind !== "koko") detail.push(<M key="acc" g={U.cyl} m={stick(front(0.06), front(0.47, 0.9), 0.012 * s)} material={toon(T.accent)} />);
+  if (T.kind === "koko" && T.accent) detail.push(<M key="kp" g={U.box} m={basis(front(0.3, 0.97), j.right, j.up, j.fwd, [0.05 * s, 0.24 * s, 0.012 * s])} material={toon(T.accent)} shadow={false} />);
+  if (T.kind === "hoodie") {
+    const hb = add(add(j.neck, j.up, -0.04 * s), j.fwd, -0.09 * s);
+    detail.push(<M key="hood" g={U.sph} m={basis(hb, j.right, j.up, j.fwd, [0.14 * s * Math.min(W, 1.15), 0.085 * s, 0.09 * s])} material={toon(darker(T.color, 0.9))} />);
+    detail.push(<M key="hoodh" g={U.sph} m={basis(hb, j.right, j.up, j.fwd, [0.14 * s * Math.min(W, 1.15) + th, 0.085 * s + th, 0.09 * s + th])} material={inkHull} shadow={false} />);
+    for (const sd of [1, -1]) detail.push(<M key={"ds" + sd} g={U.cyl} m={stick(add(front(0.44, 0.92), j.right, 0.04 * s * sd), add(front(0.3, 0.99), j.right, 0.045 * s * sd), 0.006 * s)} material={toon("#f2efe6")} shadow={false} />);
+  }
+  if (T.vest) {
+    detail.push(<M key="vest" g={G.vest} m={basis(add(mid, j.up, -0.01 * s), j.right, j.up, j.fwd, [W, 1, DIM.torsoDeep])} material={toon(T.vest)} />);
+    detail.push(<M key="vestf" g={U.box} m={basis(front(0.27, 1.045), j.right, j.up, j.fwd, [0.075 * s, 0.33 * s, 0.01 * s])} material={top} shadow={false} />);
+  }
+  if (T.apron) {
+    detail.push(<M key="apr" g={U.box} m={basis(add(front(0.08, 1.03), j.up, 0), j.right, j.up, j.fwd, [0.27 * s * W, 0.5 * s, 0.014 * s])} material={toon(T.apron)} />);
+    detail.push(<M key="aprs" g={U.cyl} m={stick(front(0.33, 1.03), add(j.neck, j.fwd, 0.04 * s), 0.008 * s)} material={toon(T.apron)} shadow={false} />);
+  }
+  if (T.tie) {
+    detail.push(<M key="tie" g={U.box} m={basis(front(0.27, 1.02), j.right, j.up, j.fwd, [0.045 * s, 0.25 * s, 0.012 * s])} material={toon(T.tie)} />);
+    detail.push(<M key="tiek" g={U.sph} m={basis(front(0.41, 1.0), [1, 0, 0], [0, 1, 0], [0, 0, 1], [0.022 * s, 0.022 * s, 0.018 * s])} material={toon(T.tie)} shadow={false} />);
+  }
+  if (T.lanyard) {
+    const card = front(0.2, 1.06);
+    for (const sd of [1, -1]) detail.push(<M key={"ly" + sd} g={U.cyl} m={stick(add(add(j.neck, j.right, 0.06 * s * sd), j.fwd, 0.05 * s), add(card, j.up, 0.04 * s), 0.005 * s)} material={toon(T.lanyard)} shadow={false} />);
+    detail.push(<M key="card" g={U.box} m={basis(card, j.right, j.up, j.fwd, [0.06 * s, 0.085 * s, 0.008 * s])} material={toon("#f6f4ec")} />);
+    detail.push(<M key="cardb" g={U.box} m={basis(add(card, j.up, 0.022 * s), j.right, j.up, j.fwd, [0.062 * s, 0.022 * s, 0.01 * s])} material={toon(T.lanyard)} shadow={false} />);
+  }
+  if (T.band) {
+    detail.push(<M key="band" g={U.cylC} m={basis(add(j.pelvis, j.up, 0.28 * s), j.right, j.up, j.fwd, [torsoR * W + 0.004 * s, 0.03 * s, torsoR * DIM.torsoDeep + 0.004 * s])} material={toon(T.band)} shadow={false} />);
+  }
+  if (spec.bag) {
+    // always mounted (stable parts); a seated person has taken it off (it would sit inside the chair's back)
+    const bc = add(add(j.pelvis, j.up, 0.29 * s), j.fwd, -(torsoR * DIM.torsoDeep + 0.065 * s));
+    const vis = (m: Matrix4) => (seated ? hiddenAt(bc) : m);
+    detail.push(<M key="bag" g={U.box} m={vis(basis(bc, j.right, j.up, j.fwd, [0.27 * s * Math.min(W, 1.2), 0.33 * s, 0.13 * s]))} material={toon(spec.bag)} />);
+    detail.push(<M key="bagh" g={U.box} m={vis(basis(bc, j.right, j.up, j.fwd, [0.27 * s * Math.min(W, 1.2) + 2 * th, 0.33 * s + 2 * th, 0.13 * s + 2 * th]))} material={inkHull} shadow={false} />);
+    detail.push(<M key="bagp" g={U.box} m={vis(basis(add(add(bc, j.fwd, -0.07 * s), j.up, -0.06 * s), j.right, j.up, j.fwd, [0.18 * s, 0.12 * s, 0.04 * s]))} material={toon(darker(spec.bag, 0.82))} />);
+    for (const sd of [1, -1]) {
+      const a = add(add(j.chest, j.right, 0.1 * s * W * sd), j.up, 0.03 * s), c = add(add(j.pelvis, j.right, 0.12 * s * W * sd), j.fwd, torsoR * DIM.torsoDeep * 0.9);
+      detail.push(<M key={"bs" + sd} g={U.cyl} m={vis(stick(add(a, j.fwd, torsoR * 0.3), add(c, j.up, 0.12 * s), 0.016 * s))} material={toon(darker(spec.bag, 0.75))} shadow={false} />);
+    }
+  }
+  if (spec.towel) {
+    const sh = add(j.chest, j.right, -0.13 * s * W);
+    detail.push(<M key="tw" g={U.box} m={basis(add(sh, j.up, 0.03 * s), j.right, j.up, j.fwd, [0.11 * s, 0.035 * s, 0.34 * s])} material={toon(spec.towel)} />);
+    detail.push(<M key="twf" g={U.box} m={basis(add(add(sh, j.fwd, 0.15 * s), j.up, -0.1 * s), j.right, j.up, j.fwd, [0.1 * s, 0.22 * s, 0.03 * s])} material={toon(spec.towel)} />);
+  }
+
+  // skirts: hips → knees (and on to the ankles for a long skirt); wide enough for the knees / ankles inside
+  const skirtParts: React.ReactNode[] = [];
+  if (skirt || longSkirt) {
+    const sc = toon(spec.bottom.color);
+    const hipTop = add(j.pelvis, j.up, 0.06 * s);
+    const kneeMid = mul(add(j.kneeL, j.kneeR), 0.5);
+    const kneeHalf = len(sub(j.kneeL, j.kneeR)) / 2 + lr + 0.03 * s;
+    const rTop = (DIM.hipW + DIM.hipBlockR) * s * W * 0.93;
+    const seg = (a: V3, c: V3, ra: number, rb: number, k: string, hull = true) => {
+      const L = len(sub(a, c));
+      if (L < 1e-3) return;
+      skirtParts.push(<M key={k} g={frustum(Math.min(1.5, ra / rb))} m={stick(c, a, rb)} material={sc} />);
+      if (hull) skirtParts.push(<M key={k + "h"} g={frustum(Math.min(1.5, (ra + th) / (rb + th)))} m={stick(add(c, sub(c, a), 0.004 / L), a, rb + th)} material={inkHull} shadow={false} />);
+    };
+    if (skirt) seg(hipTop, add(kneeMid, sub(kneeMid, hipTop), 0.12), rTop, Math.max(rTop * 1.08, kneeHalf), "sk");
+    else {
+      const ankMid = mul(add(j.ankleL, j.ankleR), 0.5);
+      const ankHalf = len(sub(j.ankleL, j.ankleR)) / 2 + sr + 0.05 * s;
+      const u = nrm(sub(kneeMid, hipTop)), v = nrm(sub(ankMid, kneeMid));
+      const bottom = add(ankMid, [0, 0.02 * s, 0]);
+      // which drape: standing / walking = one skirt from the hips to the ankles; sitting / riding = a flat lap over
+      // both thighs (thin, so it never sinks into the seat) + the skirt wrapping each shin (never swallows a scooter's
+      // floorboard). Chosen by how the person is placed (the renderer passes `lap`), not by the leg angles, so a stride
+      // or a weight shift never flips it; all parts stay mounted and the unused set shrinks to a point.
+      // m: 0 = the standing skirt, 1 = lap + shin drapes; a cartoon fall morphs from one to the other while the body
+      // tips over (each set scales about its own anchor, so nothing jumps)
+      const fallK = Math.min(1, Math.max(0, ((pose.fall ?? 0) - 0.2) / 0.5));
+      const m = lap === undefined ? (dot(u, v) <= 0.9 ? 1 : 0) : lap ? 1 : fallK * fallK * (3 - 2 * fallK);
+      const about = (M0: Matrix4, p: V3, k: number) => (k >= 0.999 ? M0 : k <= 1e-3 ? hiddenAt(p) : new Matrix4().makeTranslation(p[0], p[1], p[2]).multiply(new Matrix4().makeScale(k, k, k)).multiply(new Matrix4().makeTranslation(-p[0], -p[1], -p[2])).multiply(M0));
+      const colR = Math.max(rTop * 1.12, kneeHalf * 1.05, ankHalf);
+      const Lc = Math.max(1e-3, len(sub(hipTop, bottom)));
+      skirtParts.push(<M key="sk" g={frustum(Math.min(1.5, rTop / colR))} m={about(stick(bottom, hipTop, colR), hipTop, 1 - m)} material={sc} />);
+      skirtParts.push(<M key="skh" g={frustum(Math.min(1.5, (rTop + th) / (colR + th)))} m={about(stick(add(bottom, sub(bottom, hipTop), 0.004 / Lc), hipTop, colR + th), hipTop, 1 - m)} material={inkHull} shadow={false} />);
+      const ax = nrm(sub(kneeMid, hipTop)), Lk = len(sub(kneeMid, hipTop));
+      const side = len(cross(ax, j.up)) > 1e-3 ? nrm(cross(ax, j.up)) : j.right, upv = nrm(cross(side, ax));
+      const wide = Math.max(rTop * 1.02, kneeHalf);
+      const thick = lr * 1.25;
+      const lapM = new Matrix4().makeBasis(new Vector3(...mul(side, wide)), new Vector3(...mul(ax, Lk * 0.8)), new Vector3(...mul(upv, thick)));
+      lapM.setPosition(...add(hipTop, ax, -0.04 * s));
+      const lapH = new Matrix4().makeBasis(new Vector3(...mul(side, wide + th)), new Vector3(...mul(ax, Lk * 0.8 + 2 * th)), new Vector3(...mul(upv, thick + th)));
+      lapH.setPosition(...add(hipTop, ax, -0.04 * s - th));
+      skirtParts.push(<M key="lap" g={U.cylC} m={about(lapM, hipTop, m)} material={sc} />);
+      skirtParts.push(<M key="laph" g={U.cylC} m={about(lapH, hipTop, m)} material={inkHull} shadow={false} />);
+      for (const [kn, an, k] of [[j.kneeL, j.ankleL, "L"], [j.kneeR, j.ankleR, "R"]] as [V3, V3, string][]) {
+        const bot = add(an, [0, 0.03 * s, 0]);
+        skirtParts.push(<M key={"sl" + k} g={frustum(0.85)} m={about(stick(bot, kn, sr * 1.55), kn, m)} material={sc} />);
+        skirtParts.push(<M key={"slh" + k} g={frustum(0.85)} m={about(stick(add(bot, [0, -0.004, 0]), kn, sr * 1.55 + th), kn, m)} material={inkHull} shadow={false} />);
+        skirtParts.push(<M key={"sk" + k} g={U.sph} m={about(basis(kn, [1, 0, 0], [0, 1, 0], [0, 0, 1], [sr * 1.4, sr * 1.4, sr * 1.4]), kn, m)} material={sc} />);
+      }
+    }
+  }
+
+  return (
+    <group position={pos} rotation={[0, rotY, 0]}>
+      {/* body */}
+      <M g={G.torso} m={torsoM} material={top} />
+      <M g={G.torsoHull} m={torsoM} material={inkHull} shadow={false} />
+      {detail}
+      <M g={G.hip} m={hipM} material={pants} />
+      <M g={G.hipHull} m={hipM} material={inkHull} shadow={false} />
+      {skirtParts}
+      {/* neck + head */}
+      <M g={U.cyl} m={stick(add(j.neck, j.up, -0.04 * s), add(j.head, j.headUp, -hr[1] * 0.6), 0.055 * s)} material={skin} />
+      <M g={U.sphHi} m={headM} material={skin} receive={false} />
+      <M g={U.decal} m={headM} material={decalMat} shadow={false} receive={false} />
+      <M g={U.sphHi} m={headHullM} material={inkHull} shadow={false} />
+      {!covers ? (
+        <group>
+          {([1, -1] as const).map((sd) => {
+            const ep = add(add(j.head, j.headRight, hr[0] * 0.97 * sd), j.headFwd, -hr[2] * 0.08);
+            return (
+              <group key={"e" + sd}>
+                <M g={U.sph} m={basis(ep, j.headRight, j.headUp, j.headFwd, [0.026 * s, 0.05 * s, 0.038 * s])} material={skin} receive={false} />
+                <M g={U.sph} m={basis(ep, j.headRight, j.headUp, j.headFwd, [0.026 * s + th, 0.05 * s + th, 0.038 * s + th])} material={inkHull} shadow={false} />
+              </group>
+            );
+          })}
+        </group>
+      ) : null}
+      {!covers && spec.hair && spec.hair.style !== "bald" && !(hat?.kind === "peci" && spec.hair.style !== "long" && spec.hair.style !== "bob")
+        ? shells("hair:" + spec.hair.style).map((sh, i) => (
+            <group key={"h" + i}>
+              <M g={sh.g} m={headM} material={toon(spec.hair!.color)} shadow={false} />
+              {sh.hull ? <M g={sh.hull} m={headM} material={inkHull} shadow={false} /> : null}
+            </group>
+          ))
+        : null}
+      {!covers && hat?.kind === "peci" && spec.hair && spec.hair.style !== "bald" && spec.hair.style !== "long" && spec.hair.style !== "bob"
+        ? shells("hair:bald-ring").map((sh, i) => <M key={"hp" + i} g={sh.g} m={headM} material={toon(spec.hair!.color)} />)
+        : null}
+      {!covers && !hat && spec.hair?.style === "spiky"
+        ? [-0.5, 0, 0.5].map((a, i) => {
+            const dir = nrm(add(add(j.headUp, j.headFwd, 0.35), j.headRight, a));
+            const p = add(j.head, dir, hr[1] * 1.0);
+            return <M key={"sp" + i} g={U.sph} m={basis(p, j.headRight, dir, j.headFwd, [0.035 * s, 0.07 * s, 0.035 * s])} material={toon(spec.hair!.color)} />;
+          })
+        : null}
+      {!covers && (spec.hair?.style === "bun" || spec.hair?.style === "ponytail") ? (() => {
+        const bp = add(add(j.head, j.headUp, hr[1] * (spec.hair!.style === "bun" ? 0.62 : 0.35)), j.headFwd, -hr[2] * 0.95);
+        const r = (spec.hair!.style === "bun" ? 0.075 : 0.06) * s;
+        const tail = add(add(bp, j.headUp, -0.2 * s), j.headFwd, -0.05 * s);
+        return (
+          <group>
+            {ball(bp, r, toon(spec.hair!.color), "bun")}
+            {spec.hair!.style === "ponytail" ? limb(bp, tail, 0.045 * s, toon(spec.hair!.color), "pt") : null}
+          </group>
+        );
+      })() : null}
+      {!covers && !hat && spec.hair?.style === "curly"
+        ? [[-0.55, 0.75], [0, 0.95], [0.55, 0.75], [-0.85, 0.3], [0.85, 0.3], [-0.3, 0.6], [0.3, 0.6]].map(([a, u], i) => {
+            const dir = nrm(add(add(mul(j.headUp, u), j.headRight, a), j.headFwd, -0.25));
+            return <M key={"cu" + i} g={U.sph} m={basis(add(j.head, dir, hr[1] * 0.98), j.headRight, j.headUp, j.headFwd, [0.065 * s, 0.065 * s, 0.065 * s])} material={toon(spec.hair!.color)} />;
+          })
+        : null}
+      {helmet ? (() => {
+        const hk = helmet.kind as HelmKind, hc = helmet.color ?? "#e0412f";
+        const hp = (u: V3): V3 => add(add(add(j.head, j.headRight, u[0] * hr[0]), j.headUp, u[1] * hr[1]), j.headFwd, u[2] * hr[2]);
+        const strap = STRAPS[hk].map(hp);
+        return (
+          <group>
+            {shells("helmet:" + hk).map((sh, i) => (
+              <group key={"hm" + i}>
+                <M g={sh.g} m={headM} material={toon(hc)} shadow={false} />
+                {sh.hull ? <M g={sh.hull} m={headM} material={inkHull} shadow={false} /> : null}
+              </group>
+            ))}
+            {shells("liner:" + hk).map((sh, i) => <M key={"ln" + i} g={sh.g} m={headM} material={linerMat} shadow={false} />)}
+            {shells("trim:" + hk).map((sh, i) => <M key={"tr" + i} g={sh.g} m={headM} material={toon(trimOf(hc))} shadow={false} />)}
+            {helmet.color2 ? shells("stripe:" + hk).map((sh, i) => <M key={"st" + i} g={sh.g} m={headM} material={toon(helmet.color2!)} shadow={false} />) : null}
+            {hk === "helmet"
+              ? shells("visor:helmet").map((sh, i) => (
+                  <group key={"vs" + i}>
+                    <M g={sh.g} m={headM} material={toon2("#c3dbe8")} shadow={false} />
+                    {sh.hull ? <M g={sh.hull} m={headM} material={inkHull} shadow={false} /> : null}
+                  </group>
+                ))
+              : <M g={PEAK} m={headM} material={toon2(lum(hc) < 0.3 ? "#3a3c42" : darker(hc, 0.78))} shadow={false} />}
+            {strap.slice(1).map((p, i) => <M key={"cs" + i} g={U.cyl} m={stick(strap[i], p, 0.0085 * s)} material={toon("#2b2c31")} shadow={false} />)}
+          </group>
+        );
+      })() : null}
+      {hat?.kind === "kerudung" ? (() => {
+        const kc = toon(hat.color ?? "#4f6fb8");
+        // the drape starts under the chin (the face stays open) and falls over the shoulders
+        const drapeTop = add(add(j.head, j.headUp, -hr[1] * 0.86), j.headFwd, -hr[2] * 0.12);
+        const drapeBot = add(add(j.neck, j.up, -0.13 * s), j.fwd, 0.005 * s);
+        const rb = 0.2 * s * Math.min(W, 1.25);
+        return (
+          <group>
+            {shells("hat:kerudung").map((sh, i) => (
+              <group key={"kd" + i}>
+                <M g={sh.g} m={headM} material={kc} shadow={false} />
+                {sh.hull ? <M g={sh.hull} m={headM} material={inkHull} shadow={false} /> : null}
+              </group>
+            ))}
+            <M g={frustum(Math.min(1.5, (hr[0] * 0.72) / rb))} m={stick(drapeBot, drapeTop, rb)} material={kc} />
+            <M g={frustum(Math.min(1.5, (hr[0] * 0.72 + th) / (rb + th)))} m={stick(add(drapeBot, j.up, -0.004), drapeTop, rb + th)} material={inkHull} shadow={false} />
+            {hat.color2 ? <M g={U.cylC} m={basis(add(j.head, j.headUp, hr[1] * 0.56), j.headRight, j.headUp, j.headFwd, [hr[0] * 0.9, 0.025 * s, hr[2] * 0.9])} material={toon(hat.color2)} shadow={false} /> : null}
+          </group>
+        );
+      })() : null}
+      {hat?.kind === "peci" ? (
+        <group>
+          <M g={U.cylC} m={basis(add(j.head, j.headUp, hr[1] * 0.5), j.headRight, j.headUp, j.headFwd, [hr[0] * 0.95, hr[1] * 0.5, hr[2] * 1.0])} material={toon(hat.color ?? "#1c1a1e")} shadow={false} />
+          <M g={U.cylC} m={basis(add(j.head, j.headUp, hr[1] * 0.5 - th), j.headRight, j.headUp, j.headFwd, [hr[0] * 0.95 + th, hr[1] * 0.5 + 2 * th, hr[2] * 1.0 + th])} material={inkHull} shadow={false} />
+          {hat.color2 ? <M g={U.cylC} m={basis(add(j.head, j.headUp, hr[1] * 0.52), j.headRight, j.headUp, j.headFwd, [hr[0] * 0.955, hr[1] * 0.08, hr[2] * 1.005])} material={toon(hat.color2)} shadow={false} /> : null}
+        </group>
+      ) : null}
+      {hat?.kind === "cap" ? (
+        <group>
+          {shells("hat:cap").map((sh, i) => (
+            <group key={"cp" + i}>
+              <M g={sh.g} m={headM} material={toon(hat.color ?? "#2d6fd0")} shadow={false} />
+              {sh.hull ? <M g={sh.hull} m={headM} material={inkHull} shadow={false} /> : null}
+            </group>
+          ))}
+          <M g={peakG} m={basis(add(add(j.head, j.headUp, hr[1] * 0.42), j.headFwd, hr[2] * 0.95), j.headRight, nrm(add(j.headUp, j.headFwd, 0.12)), nrm(add(j.headFwd, j.headUp, -0.12)), [hr[0] * 0.8, 0.014 * s, hr[2] * 0.62])} material={toon(hat.color2 ?? darker(hat.color ?? "#2d6fd0", 0.8))} shadow={false} />
+        </group>
+      ) : null}
+      {hat?.kind === "headband" ? (
+        <M g={U.torus} m={basis(add(j.head, j.headUp, hr[1] * 0.42), j.headRight, j.headFwd, mul(j.headUp, -1), [hr[0] * 1.0, hr[2] * 1.02, hr[1] * 0.9])} material={toon(hat.color ?? "#d8412f")} />
+      ) : null}
+      {/* arms */}
+      {([[j.shL, j.elbowL, j.wristL, 1], [j.shR, j.elbowR, j.wristR, -1]] as [V3, V3, V3, 1 | -1][]).map(([sh, el, wr, sd]) => {
+        const sleeveEnd = shortSleeve ? add(sh, sub(el, sh), 0.55) : el;
+        return (
+          <group key={"a" + sd}>
+            {ball(sh, ar * 1.08, top, "s")}
+            {limb(sh, sleeveEnd, shortSleeve ? ar * 1.12 : ar, top, "u")}
+            {shortSleeve ? limb(sleeveEnd, el, ar * 0.82, skin, "u2") : null}
+            {T.band ? <M g={U.cyl} m={stick(add(sh, sub(el, sh), 0.55), add(sh, sub(el, sh), 0.68), (shortSleeve ? ar * 1.12 : ar) + 0.004 * s)} material={toon(T.band)} shadow={false} /> : null}
+            {ball(el, shortSleeve ? ar * 0.82 : ar * 0.98, shortSleeve ? skin : top, "e")}
+            {limb(el, wr, shortSleeve ? fr * 0.82 : fr, shortSleeve ? skin : top, "f")}
+            {!shortSleeve ? ball(wr, fr * 1.05, top, "cuff", true) : null}
+            <Hand j={j} side={sd} shape={(sd === 1 ? pose.shapeL : pose.shapeR) ?? "open"} fing={sd === 1 ? pose.fingL : pose.fingR} palm={sd === 1 ? pose.palmL : pose.palmR} skin={spec.skin} />
+          </group>
+        );
+      })}
+      {/* legs (hidden under a long skirt; shins in skin under a knee skirt) */}
+      {([[j.hipL, j.kneeL, j.ankleL, 1], [j.hipR, j.kneeR, j.ankleR, -1]] as [V3, V3, V3, 1 | -1][]).map(([hp, kn, an, sd]) => (
+        <group key={"l" + sd}>
+          {!skirt && !longSkirt ? limb(hp, kn, lr, pants, "t") : null}
+          {!longSkirt ? ball(kn, lr * 0.99, shorts || skirt ? skin : pants, "k") : null}
+          {shorts ? limb(add(hp, sub(kn, hp), 0.75), kn, lr * 1.05, pants, "sh") : null}
+          {!longSkirt ? limb(kn, an, shorts || skirt ? sr * 0.85 : sr, shorts || skirt ? skin : pants, "c") : limb(add(an, sub(kn, an), 0.25), an, sr * 0.8, skin, "c")}
+          {(sd === 1 ? showL : showR) ? <Foot j={j} side={sd} pose={pose} spec={spec} /> : <Foot j={j} side={sd} pose={pose} spec={{ ...spec, feet: { kind: "bare", color: spec.skin } }} />}
+        </group>
+      ))}
+    </group>
+  );
+};
+
+/** Deterministic blink: closed ~0.1 s every few seconds (seeded per character). */
+export const blinkAt = (t: number, seed = 1) => {
+  const period = 2.9 + (seed % 5) * 0.41;
+  const ph = (t + seed * 1.37) % period;
+  return ph < 0.05 ? 0.5 : ph < 0.11 ? 1 : ph < 0.16 ? 0.5 : 0;
+};
+
+==== 39554 project/src/setb/build.ts
+// Set builder — layout (pure data): SetSpec → SetPlan (what to draw) + WorldMeta (places, colliders, floors, views)
+// for the director. Deterministic per seed. Metres; the camera side of a set is +z; yaw 0 = facing +z.
+
+import type { Box, BType, Spot, WorldMeta, BuildingSpec, Ground, Layout, PBuilding, PItem, SetPlan, SetSpec, V3 } from "./types.ts";
+import ciri from "../ciri.json" with { type: "json" };
+
+const R = Math.PI;
+export const prngOf = (seed: number) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+// ------------------------------------------------------------------ building presets
+type Preset = { w: [number, number]; d: [number, number]; floors: [number, number]; floorH: number; roof: PBuilding["roof"][]; wall: PBuilding["wall"][]; colors: string[]; accents: string[] };
+const PASTEL = ["#f1e3c6", "#cfe3d4", "#f4d3c4", "#d8e4ef", "#f6efd8", "#e7d6ef", "#f3dcb0", "#cde6e4"];
+const BRIGHT = ["#8fc9a4", "#f2c76b", "#7fb6d9", "#f29f7a", "#b6d77a", "#e7a7c4"];
+const SIGN = ["#d62a24", "#1f5fae", "#1f8a4c", "#f2a81d", "#7a2fa0", "#e2552a"];
+export const PRESETS: Record<BType, Preset> = {
+  "rumah": { w: [7, 9], d: [7, 9], floors: [1, 1], floorH: 3.3, roof: ["limas", "pelana"], wall: ["plester"], colors: PASTEL, accents: ["#7a4a2a", "#2f5a7a", "#3f6a3a"] },
+  "rumah-kayu": { w: [6, 7.5], d: [6, 7], floors: [1, 1], floorH: 3.1, roof: ["pelana", "seng"], wall: ["kayu", "bambu"], colors: ["#b98a5a", "#a87a4c", "#c89a66"], accents: ["#6a3f22"] },
+  "ruko": { w: [4.5, 5.5], d: [11, 13], floors: [2, 3], floorH: 3.5, roof: ["datar"], wall: ["plester"], colors: ["#e8e2d4", "#d9c7a7", "#c9d6df", "#efe0bd", "#e4cfc0", "#d6e0c8"], accents: SIGN },
+  "warung": { w: [4.5, 5.5], d: [4, 5], floors: [1, 1], floorH: 3.0, roof: ["seng"], wall: ["plester", "kayu"], colors: BRIGHT, accents: SIGN },
+  "toko": { w: [6, 7.5], d: [7, 9], floors: [1, 2], floorH: 3.4, roof: ["datar", "seng"], wall: ["plester"], colors: ["#f4f1ea", "#e9e1cf", ...BRIGHT.slice(0, 3)], accents: SIGN },
+  "kantor": { w: [14, 18], d: [10, 12], floors: [2, 3], floorH: 3.6, roof: ["datar", "limas"], wall: ["plester"], colors: ["#f4f1ea", "#ece6d8", "#e3e8ec"], accents: ["#1f4f8f", "#2f6a4a", "#7a2a2a"] },
+  "sekolah": { w: [22, 28], d: [8, 9], floors: [1, 2], floorH: 3.6, roof: ["limas", "pelana"], wall: ["plester"], colors: ["#f4f1ea", "#f6f0dc"], accents: ["#2f8a5a", "#2a6fb0", "#c8362a"] },
+  "masjid": { w: [12, 14], d: [12, 14], floors: [1, 1], floorH: 4.6, roof: ["kubah"], wall: ["plester"], colors: ["#f6f3ea", "#eef0e6"], accents: ["#2f8a5a", "#1f6a8a"] },
+  "gudang": { w: [14, 18], d: [12, 14], floors: [1, 1], floorH: 5.5, roof: ["pelana"], wall: ["plester", "bata"], colors: ["#c9c6bd", "#b7b2a6", "#d8cfbd"], accents: ["#c8362a", "#2f5a7a"] },
+  "pos": { w: [2.6, 3.0], d: [2.4, 2.8], floors: [1, 1], floorH: 2.6, roof: ["pelana"], wall: ["kayu"], colors: ["#b98a5a"], accents: ["#c8362a"] },
+  "bengkel": { w: [7, 8], d: [6, 7], floors: [1, 1], floorH: 3.4, roof: ["seng"], wall: ["plester"], colors: ["#d8d2c4", "#c9d6df"], accents: SIGN },
+  "klinik": { w: [10, 12], d: [8, 9], floors: [1, 2], floorH: 3.4, roof: ["limas", "datar"], wall: ["plester"], colors: ["#f6f6f2", "#eef3f0"], accents: ["#1f8a6a", "#2a6fb0"] },
+  "kantor-polisi": { w: [14, 16], d: [10, 11], floors: [2, 2], floorH: 3.6, roof: ["limas", "datar"], wall: ["plester"], colors: ["#f2efe6", "#ece8dd"], accents: ["#1a2f5a"] },
+  "stasiun": { w: [26, 30], d: [9, 10], floors: [1, 1], floorH: 5.0, roof: ["pelana"], wall: ["plester"], colors: ["#f2ead8", "#e9e1cc"], accents: ["#2f5a7a", "#7a2a2a"] },
+};
+export const BTYPES = Object.keys(PRESETS) as BType[];
+
+/** Furniture footprints (w × d), height and table top — TIPIKAL scale: desk / table tops 0.64–0.72 (toon arms reach
+ *  them seated), seats 0.38–0.40 (`seat`: people sit ON it; the collider stops just under the seat). */
+export const FURNITURE: Record<string, { w: number; d: number; h: number; top?: number; wall?: boolean; seat?: number }> = {
+      "meja": { w: 1.3, d: 0.75, h: 0.7, top: 0.7 }, "meja-kerja": { w: 1.3, d: 0.7, h: 0.7, top: 0.7 }, "meja-sekolah": { w: 0.8, d: 0.5, h: 0.66, top: 0.66 },
+      "kursi": { w: 0.48, d: 0.46, h: 0.36, seat: 0.4 }, "lemari": { w: 1.2, d: 0.55, h: 1.95, wall: true }, "rak": { w: 1.4, d: 0.4, h: 1.8, wall: true },
+      "kasur": { w: 1.6, d: 2.0, h: 0.45, top: 0.45 }, "sofa": { w: 2.0, d: 0.85, h: 0.34, seat: 0.38 }, "papan-tulis": { w: 3.0, d: 0.06, h: 1.2, wall: true },
+      "tv": { w: 1.3, d: 0.45, h: 1.2, wall: true }, "kulkas": { w: 0.7, d: 0.7, h: 1.7, wall: true }, "kompor": { w: 1.4, d: 0.6, h: 0.85, top: 0.85, wall: true },
+      "tanaman": { w: 0.5, d: 0.5, h: 1.2 }, "kipas": { w: 0.5, d: 0.5, h: 1.3 }, "meja-makan": { w: 1.7, d: 0.9, h: 0.7, top: 0.7 },
+};
+/** Tables people sit at: their chairs (TIPIKAL — seats behind the table, facing the camera side when there is room). */
+const CHAIRS: Record<string, number> = { "meja": 1, "meja-kerja": 1, "meja-makan": 2 };
+
+const fill = (around: string, layout: Layout): BType[] =>
+  layout === "gang" ? ["rumah", "rumah", "warung", "rumah", "rumah-kayu", "rumah"]
+    : around === "kota" ? ["ruko", "ruko", "toko", "ruko", "kantor", "ruko", "klinik", "ruko"]
+      : around === "pantai" ? ["rumah-kayu", "warung", "rumah-kayu", "gudang", "rumah"]
+        : around === "sawah" || around === "kebun" ? ["rumah", "warung", "rumah-kayu", "pos"]
+          : ["rumah", "warung", "rumah", "toko", "rumah-kayu", "rumah", "masjid"];
+
+const pick = <T,>(r: () => number, a: T[]) => a[Math.floor(r() * a.length) % a.length];
+const range = (r: () => number, [a, b]: [number, number]) => a + (b - a) * r();
+
+const place = (b: BuildingSpec, r: () => number, seed: number): Omit<PBuilding, "pos" | "yaw"> => {
+  const P = PRESETS[b.type] ?? PRESETS.rumah;
+  const floors = Math.max(1, Math.min(4, Math.round(b.floors ?? range(r, P.floors))));
+  return {
+    ...b, w: +range(r, P.w).toFixed(2), d: +range(r, P.d).toFixed(2), floors, floorH: P.floorH,
+    color: b.color ?? pick(r, P.colors), accent: b.accent ?? pick(r, P.accents), roof: pick(r, P.roof), wall: pick(r, P.wall), seed,
+  };
+};
+
+// ------------------------------------------------------------------ places around a building
+/** local box of a building (x across the facade, z out of it) → world AABB */
+const lbox = (b: PBuilding, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Box => {
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw), xs: number[] = [], zs: number[] = [];
+  for (const x of [x0, x1]) for (const z of [z0, z1]) { xs.push(b.pos[0] + x * c + z * s); zs.push(b.pos[2] - x * s + z * c); }
+  return { min: [Math.min(...xs), y0, Math.min(...zs)], max: [Math.max(...xs), y1, Math.max(...zs)] };
+};
+/** Building details people use (shared with the picture): terrace, warung counter + bench, pos ronda platform. */
+/** a motorbike parked by a shop / house (dressing with a collider): local [x, z] + yaw, or null — seeded per building */
+export const parkedMotor = (b: PBuilding): { x: number; z: number; yaw: number } | null => {
+  const porch = b.type === "rumah" && !b.tight, shop = ["ruko", "toko", "bengkel"].includes(b.type) && !b.tight;
+  if (!(porch || shop) || prngOf(b.seed * 977 + 5)() > 0.5) return null;
+  return { x: -(b.w / 2 - (porch ? 0.9 : 0.75)), z: b.d / 2 + 2.05, yaw: R / 2 + 0.35 };
+};
+export const TERRACE_TOP = 0.47, COUNTER_TOP = 0.97, BENCH_TOP = 0.4, RONDA_TOP = 0.42;
+const bSpots = (b: PBuilding, spots: Record<string, Spot>, colliders: Box[], floorY: number, floors: NonNullable<WorldMeta["floor"]>) => {
+  const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw); // facade normal (out)
+  const at = (dOut: number, side = 0, y = floorY): V3 => [b.pos[0] + fx * dOut + fz * side, y, b.pos[2] + fz * dOut - fx * side];
+  const front = b.d / 2, porch = b.type === "rumah" && !b.tight;
+  spots[b.id] = { pos: at(front + (porch ? 2.6 : b.type === "warung" ? 1.05 : 0.9)), face: b.yaw, about: b.type === "warung" ? `warung "${b.id}": at its counter (buying), facing it` : `${b.type} "${b.id}": at its door, facing out`, ...(b.type === "warung" ? { surface: { y: COUNTER_TOP, ahead: 0.43 } } : {}) };
+  if (b.type === "warung") spots[b.id].face = b.yaw + R;
+  spots[`${b.id}-depan`] = { pos: at(front + (porch ? 4.6 : 3.2)), face: b.yaw + R, about: `in front of ${b.type} "${b.id}", facing it` };
+  spots[`${b.id}-samping`] = { pos: at(front + (porch ? 2.4 : 1.6), b.w / 2 - 0.8), face: b.yaw, about: `by the corner of ${b.type} "${b.id}", facing out` };
+  // footprint (rotated box → axis-aligned bounds)
+  const c = Math.abs(Math.cos(b.yaw)), s = Math.abs(Math.sin(b.yaw));
+  const hx = (b.w / 2) * c + (b.d / 2) * s, hz = (b.w / 2) * s + (b.d / 2) * c;
+  const H = b.floors * b.floorH + (b.roof === "kubah" ? 6 : 2.5);
+  const P = 0.45; // plinth of a house
+  if (porch) {
+    // terrace: low slab (a plastic chair on it), two columns, the roof slab; people see past and sit under it
+    const x0 = b.w * 0.12 - b.w * 0.3, x1 = b.w * 0.12 + b.w * 0.3;
+    colliders.push(lbox(b, x0, x1, 0, TERRACE_TOP - 0.04, front, front + 1.8));
+    for (const sd of [-1, 1]) { const x = b.w * 0.12 + sd * b.w * 0.28; colliders.push(lbox(b, x - 0.13, x + 0.13, 0, P + 2.75, front + 1.52, front + 1.78)); }
+    colliders.push(lbox(b, x0 - 0.2, x1 + 0.2, P + 2.66, P + 2.84, front - 0.1, front + 2.1));
+    floors.push({ y: TERRACE_TOP, box: lbox(b, x0, x1, 0, 1, front, front + 1.8) });
+    spots[`${b.id}-teras`] = { pos: at(front + 0.75 + 0.1, b.w * 0.3, TERRACE_TOP), face: b.yaw, seat: 0.38, about: `plastic chair on the terrace of "${b.id}", facing out` };
+  }
+  if (b.type === "warung") {
+    colliders.push(lbox(b, -(b.w - 0.5) / 2, (b.w - 0.5) / 2, 0, COUNTER_TOP - 0.04, front, front + 0.62));
+    colliders.push(lbox(b, -b.w / 2 - 0.15, b.w / 2 + 0.15, b.floorH - 1.15, b.floorH - 0.45, front, front + 1.6)); // awning
+    if (!b.tight) {
+      const bx = -(b.w / 2 - 0.75);
+      colliders.push(lbox(b, bx - 0.62, bx + 0.62, 0, BENCH_TOP - 0.04, front + 1.26, front + 1.64));
+      spots[`${b.id}-bangku`] = { pos: at(front + 1.45 + 0.12, bx), face: b.yaw, seat: BENCH_TOP, about: `bench in front of warung "${b.id}", facing out` };
+    }
+  } else if (["ruko", "toko", "bengkel"].includes(b.type)) {
+    colliders.push(lbox(b, -b.w / 2 - 0.15, b.w / 2 + 0.15, b.floorH - 1.15, b.floorH - 0.45, front, front + 1.6)); // awning
+  }
+  const pm = parkedMotor(b);
+  if (pm) colliders.push(lbox(b, pm.x - 0.8, pm.x + 0.8, 0, 1.0, pm.z - 0.45, pm.z + 0.45));
+  if (b.type === "pos") {
+    // open hut: a low platform people sit on, four posts, the roof
+    const pd = b.d - 0.5, pw = b.w - 0.3;
+    colliders.push(lbox(b, -pw / 2, pw / 2, 0, RONDA_TOP - 0.04, -pd / 2, pd / 2));
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) colliders.push(lbox(b, x * (b.w / 2 - 0.1) - 0.07, x * (b.w / 2 - 0.1) + 0.07, 0, b.floorH, z * (b.d / 2 - 0.1) - 0.07, z * (b.d / 2 - 0.1) + 0.07));
+    colliders.push(lbox(b, -b.w / 2 - 0.6, b.w / 2 + 0.6, b.floorH - 0.05, b.floorH + 1.2, -b.d / 2 - 0.6, b.d / 2 + 0.6));
+    for (const [k, x] of [["duduk", -0.55], ["duduk-2", 0.55]] as [string, number][]) spots[`${b.id}-${k}`] = { pos: at(pd / 2 - 0.12, x), face: b.yaw, seat: RONDA_TOP, about: `sitting on the platform of pos "${b.id}" (${k === "duduk" ? "first" : "second"} seat), facing out` };
+    return;
+  }
+  colliders.push({ min: [b.pos[0] - hx, 0, b.pos[2] - hz], max: [b.pos[0] + hx, H, b.pos[2] + hz] });
+};
+
+// ------------------------------------------------------------------ layout
+/** dress kinds that are chairs: each one becomes a [seat] place "<near>-kursi", "<near>-kursi-2" … */
+export const DRESS_CHAIRS = ["kursi-plastik", "plastic_monobloc_chair_01", "wooden_stool_01"];
+
+export const buildSet = (spec: SetSpec): { plan: SetPlan; meta: WorldMeta } => {
+  const seed = spec.seed ?? (ciri.seed ? 1 + (ciri.seed % 9973) : 7); // no seed in the story → this creator's own (src/ciri.json), never one shared by every buyer
+  const r = prngOf(seed * 7919 + 17);
+  const layout = spec.layout;
+  const around = spec.around ?? (layout === "tepi-air" ? "pantai" : layout === "gang" ? "kampung" : "kampung");
+  const size = spec.size ?? "sedang";
+  const K = size === "kecil" ? 0.7 : size === "besar" ? 1.5 : 1;
+  const ground: Ground = spec.ground ?? (layout === "ruangan" ? "ubin" : layout === "lapangan" ? "paving" : layout === "gang" ? "beton" : layout === "tepi-air" ? "pasir" : layout === "halaman" ? "rumput" : "aspal");
+  const spots: Record<string, Spot> = {};
+  const colliders: Box[] = [];
+  const buildings: PBuilding[] = [];
+  const items: PItem[] = [];
+  const grass: SetPlan["grass"] = [];
+  const given = (spec.buildings ?? []).map((b, i) => ({ ...b, id: b.id || `bangunan-${i + 1}` }));
+  const hero = given.find((b) => b.hero) ?? given[0];
+  let area = { x0: -10, x1: 10, z0: -10, z1: 10 };
+  let road: SetPlan["road"]; let water: SetPlan["water"];
+  let floorY = 0.02;
+  let views: WorldMeta["views"];
+  let bounds: Box;
+  const floors: WorldMeta["floor"] = [];
+  let auto = 0;
+  let roomWin: number[] | undefined;
+  const autoB = (type: BType): BuildingSpec => ({ id: `latar-${++auto}`, type });
+
+  if (layout === "jalan" || layout === "gang") {
+    const gang = layout === "gang";
+    const RW = gang ? 1.7 : 3.5, L = (gang ? 32 : 70) * K, edge = gang ? 1.9 : 6.4;
+    road = { x0: -RW, x1: RW, z0: -L, z1: L };
+    area = { x0: -edge + 0.3, x1: edge - 0.3, z0: -L, z1: L };
+    floorY = gang ? 0.03 : 0.04;
+    floors.push({ y: floorY, box: { min: [-RW, 0, -L - 5], max: [RW, 1, L + 5] } });
+    // lots along both sides, alternating outward from z = 0 (the hero first, on its side)
+    const sides: Record<"kiri" | "kanan", number> = { kiri: 0, kanan: 0 };
+    const cur: Record<"kiri" | "kanan", [number, number]> = { kiri: [0, 0], kanan: [0, 0] }; // [+z edge, −z edge] used so far
+    const fillTypes = fill(around, layout);
+    const queue: BuildingSpec[] = hero ? [hero, ...given.filter((b) => b !== hero)] : [...given];
+    const want = gang ? 10 : around === "sawah" || around === "kebun" ? 6 : 12;
+    for (let i = 0; queue.length < want; i++) queue.push(autoB(fillTypes[(i + seed) % fillTypes.length]));
+    let flip = r() < 0.5;
+    for (const [i, b] of queue.entries()) {
+      const side: "kiri" | "kanan" = b.side === "kiri" || b.side === "kanan" ? b.side : b === hero ? "kanan" : (flip = !flip) ? "kiri" : "kanan";
+      const p = place(b, r, seed * 31 + i);
+      const sx = side === "kanan" ? 1 : -1;
+      // fill from the centre outward on each side: 0, +, −, +, …
+      const k = sides[side]++;
+      const gap = (gang ? 0.15 : 1 + r() * 2.5);
+      let z: number;
+      if (k === 0) { z = 0; cur[side] = [p.w / 2, -p.w / 2]; }
+      else if (k % 2) { z = cur[side][0] + gap + p.w / 2; cur[side][0] = z + p.w / 2; }
+      else { z = cur[side][1] - gap - p.w / 2; cur[side][1] = z - p.w / 2; }
+      if (Math.abs(z) > L - p.w / 2) continue;
+      const pb: PBuilding = { ...p, tight: gang, pos: [sx * (edge + p.d / 2 + (gang ? 0 : r() * 1.2)), 0, z], yaw: side === "kanan" ? -R / 2 : R / 2 };
+      // skip overlaps with buildings already on that side
+      if (buildings.some((o) => Math.sign(o.pos[0]) === sx && Math.abs(o.pos[2] - z) < (o.w + p.w) / 2 + 0.1)) continue;
+      buildings.push(pb);
+    }
+    if (!gang) {
+      if (around !== "kota") for (const sx of [-1, 1]) grass.push({ x0: sx < 0 ? -edge : RW + 0.1, x1: sx < 0 ? -RW - 0.1 : edge, z0: -L, z1: L });
+      // power poles on one side, a lamp post by the hero
+      const px = (r() < 0.5 ? -1 : 1) * (RW + 1.2);
+      for (let z = -L + 8; z < L; z += 32) { items.push({ kind: "tiang-listrik", pos: [px, 0, z], yaw: 0 }); colliders.push({ min: [px - 0.2, 0, z - 0.2], max: [px + 0.2, 8, z + 0.2] }); }
+    } else {
+      for (let z = -L + 4; z < L; z += 7) items.push({ kind: "kabel-gang", pos: [0, 0, z], yaw: r() * 0.4 - 0.2 });
+    }
+    spots["tengah-jalan"] = { pos: [gang ? 0 : 1.2, floorY, 1.5], face: R, about: gang ? "in the middle of the alley, facing up it (−z)" : "on the road near the hero building, facing up the road (−z)" };
+    spots["pinggir-kiri"] = { pos: [-(gang ? 1.1 : RW + 1.4), 0.02, 2.5], face: R / 2, about: "on the left edge, facing across" };
+    spots["pinggir-kanan"] = { pos: [(gang ? 1.1 : RW + 1.4), 0.02, -2.5], face: -R / 2, about: "on the right edge, facing across" };
+    spots["ujung"] = { pos: [0, floorY, -L * 0.45], face: 0, about: "far up the street, facing back toward the camera side" };
+    if (!gang) {
+      for (const [n, x, z, f, a] of [["jalan-jauh", 1.65, L * 0.95, R, "right lane far behind the camera side, heading −z"], ["jalan-dekat", 1.65, 14, R, "right lane just before the hero building"], ["jalan-lewat", 1.65, -L * 0.95, R, "right lane far up the road"], ["jalan-jauh-kiri", -1.65, -L * 0.95, 0, "left lane far up the road, heading +z"], ["jalan-lewat-kiri", -1.65, L * 0.95, 0, "left lane far behind the camera side"]] as [string, number, number, number, string][])
+        spots[n] = { pos: [x, floorY, z], face: f, about: a };
+    }
+    const hb = buildings.find((b) => b.id === hero?.id) ?? buildings[0];
+    const hx = hb ? hb.pos[0] : 8;
+    views = gang ? {
+      establish: { a: { pos: [0, 1.7, 12], target: [hx * 0.5, 2.0, -1], fov: 48 }, b: { pos: [0, 1.65, 9], target: [hx * 0.5, 1.9, -1], fov: 48 } },
+      aerial: { a: { pos: [0.2, 16, 20], target: [0, 0, -4], fov: 44 }, b: { pos: [0.1, 13, 13], target: [0, 0, -6], fov: 44 } },
+    } : {
+      establish: { a: { pos: [-hx * 0.35, 1.8, 17], target: [hx * 0.8, 2.2, -1], fov: 46 }, b: { pos: [-hx * 0.3, 1.7, 13], target: [hx * 0.8, 2.0, -1], fov: 46 } },
+      aerial: { a: { pos: [0.3, 30, L * 0.75], target: [0.3, 0, -L * 0.4], fov: 42 }, b: { pos: [0.2, 24, L * 0.5], target: [0.3, 0, -L * 0.6], fov: 42 } },
+    };
+    bounds = { min: [-60, 0, -L - 40], max: [60, 80, L + 40] };
+  } else if (layout === "lapangan" || layout === "halaman") {
+    const yard = layout === "halaman";
+    const W = (yard ? 9 : 17) * K, D = (yard ? 7 : 14) * K;
+    area = { x0: -W, x1: W, z0: -D, z1: D };
+    const queue: BuildingSpec[] = [...given];
+    if (!queue.length) queue.push(autoB(yard ? "rumah" : "kantor"));
+    const fillTypes = fill(around, layout);
+    if (!yard) for (let i = 0; queue.length < 6; i++) queue.push(autoB(fillTypes[(i + seed) % fillTypes.length]));
+    const slots: Record<string, number> = { belakang: 0, kiri: 0, kanan: 0 };
+    for (const [i, b] of queue.entries()) {
+      const p = place(b, r, seed * 31 + i);
+      let side = b.side ?? (b === hero ? "belakang" : ["kiri", "kanan", "belakang"][i % 3]);
+      if (side === "depan") side = "belakang";
+      if (yard && b !== hero) side = i % 2 ? "kiri" : "kanan";
+      const k = slots[side]++;
+      const off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1;
+      let pos: V3, yaw: number;
+      if (side === "belakang") { pos = [off * (p.w + 2), 0, -D - p.d / 2 - 1]; yaw = 0; }
+      else { const sx = side === "kanan" ? 1 : -1; pos = [sx * (W + p.d / 2 + 1 + (yard ? 3 : 0)), 0, off * (p.w + 2) - (yard ? 1 : 0)]; yaw = sx > 0 ? -R / 2 : R / 2; }
+      buildings.push({ ...p, pos, yaw });
+    }
+    if (ground === "rumput" || ground === "tanah") grass.push({ x0: -W, x1: W, z0: -D, z1: D });
+    else for (const sx of [-1, 1]) grass.push({ x0: sx * W - (sx > 0 ? 0 : 3), x1: sx * W + (sx > 0 ? 3 : 0), z0: -D, z1: D });
+    if (yard) {
+      for (let x = -W; x <= W; x += 2) if (Math.abs(x) > 1.6) items.push({ kind: "pagar", pos: [x, 0, D], yaw: 0 });
+      for (let z = -D; z <= D; z += 2) for (const sx of [-1, 1]) items.push({ kind: "pagar", pos: [sx * W, 0, z], yaw: R / 2 });
+      for (const sx of [-1, 1]) colliders.push({ min: [sx * W - 0.15, 0, -D], max: [sx * W + 0.15, 1.2, D] });
+      colliders.push({ min: [-W, 0, D - 0.15], max: [-1.6, 1.2, D + 0.15] }, { min: [1.6, 0, D - 0.15], max: [W, 1.2, D + 0.15] });
+      spots["halaman"] = { pos: [0, 0.02, 0.5], face: 0, about: "in the middle of the yard, facing the gate (+z)" };
+      spots["pagar"] = { pos: [0, 0.02, D - 0.8], face: R, about: "just inside the gate, facing the house" };
+      spots["jemuran"] = { pos: [W * 0.55, 0.02, -1.5], face: -R / 2, about: "by the clothesline at the side of the yard" };
+      items.push({ kind: "jemuran", pos: [W * 0.55 + 0.9, 0, -1.5], yaw: 0 });
+    } else {
+      spots["tengah"] = { pos: [0, 0.02, 0], face: R, about: "in the middle of the square, facing the main building (−z)" };
+      spots["tengah-depan"] = { pos: [0, 0.02, D * 0.55], face: R, about: "toward the camera side of the square, facing the main building" };
+      spots["pinggir-kiri"] = { pos: [-W * 0.7, 0.02, 0], face: R / 2, about: "on the left side of the square, facing the middle" };
+      spots["pinggir-kanan"] = { pos: [W * 0.7, 0.02, 0], face: -R / 2, about: "on the right side of the square, facing the middle" };
+      if (hero && ["sekolah", "kantor", "kantor-polisi"].includes(hero.type)) { items.push({ kind: "tiang-bendera", pos: [0, 0, -D + 3], yaw: 0 }); colliders.push({ min: [-0.6, 0, -D + 2.4], max: [0.6, 9, -D + 3.6] }); spots["tiang-bendera"] = { pos: [1.2, 0.02, -D + 4.2], face: R, about: "by the flagpole, facing the main building" }; }
+    }
+    views = {
+      establish: { a: { pos: [W * 0.35, 1.9, D + 9], target: [0, 2.5, -D], fov: 46 }, b: { pos: [W * 0.3, 1.8, D + 6], target: [0, 2.4, -D], fov: 46 } },
+      aerial: { a: { pos: [-W * 0.6, 22, D + 18], target: [0, 0, -D * 0.4], fov: 44 }, b: { pos: [W * 0.4, 19, D + 12], target: [0, 0, -D * 0.5], fov: 44 } },
+    };
+    bounds = { min: [-W - 40, 0, -D - 40], max: [W + 40, 80, D + 50] };
+  } else if (layout === "tepi-air") {
+    const L = 40 * K;
+    water = { x0: -500, x1: -4, z0: -500, z1: 500 };
+    area = { x0: -4, x1: 7, z0: -L, z1: L };
+    const queue: BuildingSpec[] = [...given];
+    const fillTypes = fill(around === "kota" ? "kota" : "pantai", layout);
+    for (let i = 0; queue.length < 6; i++) queue.push(autoB(fillTypes[(i + seed) % fillTypes.length]));
+    let k = 0;
+    for (const [i, b] of queue.entries()) {
+      const p = place(b, r, seed * 31 + i);
+      const step = b === hero ? 0 : (p.w + 2 + r() * 2) * Math.ceil(++k / 2) * (k % 2 ? 1 : -1);
+      if (buildings.some((o) => Math.abs(o.pos[2] - step) < (o.w + p.w) / 2 + 0.4)) continue;
+      buildings.push({ ...p, pos: [8 + p.d / 2, 0, step], yaw: -R / 2 });
+    }
+    // a wooden pier into the water at z = 0 and boats along the shore
+    items.push({ kind: "dermaga", pos: [-4, 0, -3], yaw: 0 });
+    floors.push({ y: 0.55, box: { min: [-22, 0, -4.1], max: [-3.5, 1, -1.9] } });
+    colliders.push({ min: [-22, -2, -4.3], max: [-3.5, 0.5, -4.1] }, { min: [-22, -2, -1.9], max: [-3.5, 0.5, -1.7] });
+    if (spec.boats?.length) {
+      spec.boats.slice(0, 8).forEach((b, i) => {
+        const x = b.x ?? -7 - r() * 4, z = b.z ?? [-14, 7, 16, -24][i % 4], yaw = R / 2 + (r() - 0.5) * 0.12;
+        items.push({ kind: "perahu", pos: [x, 0, z], yaw, color: b.color });
+        colliders.push({ min: [x - 2.4, 0, z - 1.75], max: [x + 2.4, 0.6, z + 1.75] });
+        if (b.id) {
+          const onPier = x < -5 && x > -21 && Math.abs(z + 3) < 6;
+          spots[b.id] = onPier ? { pos: [x, 0.55, -3], face: z < -3 ? R : 0, about: `on the pier beside boat "${b.id}", facing it` }
+            : { pos: [-2.2, 0.02, z], face: -R / 2, about: `on the shore facing boat "${b.id}"` };
+        }
+      });
+    } else for (const z of [-14, 7, 16, -24]) items.push({ kind: "perahu", pos: [-7 - r() * 4, 0, z], yaw: r() * 0.6 - 0.3 + R / 2 });
+    spots["dermaga"] = { pos: [-18, 0.55, -3], face: -R / 2, about: "at the end of the pier, facing the water (−x)" };
+    spots["dermaga-pangkal"] = { pos: [-5.5, 0.55, -3], face: R / 2, about: "where the pier meets the shore, facing land" };
+    spots["tepi"] = { pos: [-2.2, 0.02, 3], face: -R / 2, about: "on the shore at the water's edge, facing the water" };
+    spots["tepi-darat"] = { pos: [2.5, 0.02, -2], face: -R / 2, about: "on the shore path between the houses and the water, facing the water" };
+    views = {
+      establish: { a: { pos: [-1, 1.9, 16], target: [-8, 1.2, -4], fov: 46 }, b: { pos: [-1.2, 1.8, 12], target: [-8, 1.1, -4], fov: 46 } },
+      aerial: { a: { pos: [-30, 26, 30], target: [0, 0, -2], fov: 44 }, b: { pos: [-24, 20, 20], target: [2, 0, -4], fov: 44 } },
+    };
+    bounds = { min: [-60, 0, -L - 30], max: [40, 80, L + 30] };
+    floorY = 0.02;
+  } else {
+    // ruangan
+    const rm = spec.room ?? {};
+    const w = Math.max(4, Math.min(14, rm.w ?? 7)), d = Math.max(4, Math.min(14, rm.d ?? 6)), h = Math.max(2.6, Math.min(4.5, rm.h ?? 3));
+    area = { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 };
+    const T = 0.15;
+    colliders.push({ min: [-w / 2 - T, 0, -d / 2 - T], max: [w / 2 + T, h, -d / 2] }, { min: [-w / 2 - T, 0, -d / 2], max: [-w / 2, h, d / 2] }, { min: [w / 2, 0, -d / 2], max: [w / 2 + T, h, d / 2] });
+    spots["tengah"] = { pos: [0, 0.02, 0.3], face: 0, about: "in the middle of the room, facing the camera side (+z)" };
+    spots["pintu"] = { pos: [-w / 2 + 0.9, 0.02, d * 0.15], face: R / 2, about: "just inside the door (left wall), facing into the room" };
+    spots["jendela"] = { pos: [w * 0.2, 0.02, -d / 2 + 0.9], face: 0, about: "by the window on the back wall, facing into the room" };
+    // furniture (TIPIKAL: people SIT here — every chair, sofa, school desk and bed edge is a seat place; tables get
+    // their chairs behind them, facing the camera side; pieces never overlap and keep a 0.45 m walkway around them)
+    const FUR = FURNITURE;
+    const used: Record<string, number> = {};
+    const taken: Box[] = [];
+    const boxAt = (x0: number, z0: number, x1: number, z1: number, h: number): Box => ({ min: [Math.min(x0, x1), 0, Math.min(z0, z1)], max: [Math.max(x0, x1), h, Math.max(z0, z1)] });
+    const hits = (bx: Box, m: number) => taken.some((t) => bx.min[0] - m < t.max[0] && bx.max[0] + m > t.min[0] && bx.min[2] - m < t.max[2] && bx.max[2] + m > t.min[2]);
+    const keepClear: Box[] = [boxAt(-0.5, 0.0, 0.5, 0.9, 1), boxAt(-w / 2, d * 0.15 - 0.7, -w / 2 + 1.3, d * 0.15 + 0.7, 1)]; // "tengah", the door
+    const fits = (bx: Box) => bx.min[0] > -w / 2 + 0.05 && bx.max[0] < w / 2 - 0.05 && bx.min[2] > -d / 2 + 0.05 && bx.max[2] < d / 2 - 0.6 && !hits(bx, 0.45) && !keepClear.some((k) => bx.min[0] < k.max[0] && bx.max[0] > k.min[0] && bx.min[2] < k.max[2] && bx.max[2] > k.min[2]);
+    /** free floor for a block of size bw × bd (centre returned), searched from the back of the room forward */
+    const free = (bw: number, bd: number, pref: number): [number, number] | null => {
+      let best: [number, number] | null = null, bs = 1e9;
+      for (let z = -d / 2 + bd / 2 + 0.1; z <= d / 2 - 0.6 - bd / 2; z += 0.25) for (let x = -w / 2 + bw / 2 + 0.1; x <= w / 2 - bw / 2 - 0.1; x += 0.25) {
+        const bx = boxAt(x - bw / 2, z - bd / 2, x + bw / 2, z + bd / 2, 1);
+        if (!fits(bx)) continue;
+        const sc = (z + d / 2) * 1.0 + Math.abs(x - pref) * 0.6;
+        if (sc < bs) { bs = sc; best = [x, z]; }
+      }
+      return best;
+    };
+    const solid = (x0: number, z0: number, x1: number, z1: number, h: number) => { const bx = boxAt(x0, z0, x1, z1, h); colliders.push(bx); taken.push(bx); };
+    let backX = -w / 2 + 0.4, rightZ = -d / 2 + 0.6;
+    const wallPieces: [number, number][] = [];
+    const fl = rm.furniture ?? [{ kind: "meja" }, { kind: "kursi", n: 2 }, { kind: "rak" }];
+    // wall pieces first (they shape the free floor), then school desks, then the rest
+    const order = [...fl].sort((p, q) => (FUR[q.kind]?.wall || q.along === "dinding-belakang" || q.kind === "papan-tulis" ? 1 : 0) - (FUR[p.kind]?.wall || p.along === "dinding-belakang" || p.kind === "papan-tulis" ? 1 : 0) || (q.kind === "meja-sekolah" ? 1 : 0) - (p.kind === "meja-sekolah" ? 1 : 0));
+    let pref = w * 0.15 * (r() < 0.5 ? -1 : 1);
+    for (const f of order) {
+      const F = FUR[f.kind] ?? FUR.meja;
+      const n = Math.max(1, Math.min(f.kind === "meja-sekolah" ? 12 : 6, f.n ?? 1));
+      const name = f.id ?? f.kind;
+      const idOf = () => name + (n > 1 || used[name] ? `-${(used[name] = (used[name] ?? 0) + 1)}` : "");
+      const item = (id: string, pos: V3, yaw: number, j: number) => items.push({ id, kind: "furnitur:" + f.kind, pos, yaw, seed: seed + j });
+      if (f.kind === "papan-tulis") {
+        const id = idOf(), pos: V3 = [0, 0, -d / 2 + 0.06];
+        item(id, pos, 0, 0); wallPieces.push([-1.6, 1.6]);
+        spots[id] = { pos: [0.6, 0.02, -d / 2 + 0.75], face: 0, about: `in front of the board "${id}", facing the room (teacher)` };
+        spots[id + "-nulis"] = { pos: [0.5, 0.02, -d / 2 + 0.45], face: R, about: `facing the board "${id}", writing on it` };
+        continue;
+      }
+      if (f.kind === "meja-sekolah") {
+        // rows of school desks facing the back wall (the board); the student's chair behind each desk
+        const cols = Math.min(3, n), rows = Math.ceil(n / cols), gx = Math.min(1.9, (w - 1.2) / cols), z0 = Math.max(-d / 2 + 2.2, -(rows - 1) * 1.45 / 2 - 0.3);
+        for (let j = 0; j < n; j++) {
+          const id = idOf(), row = Math.floor(j / cols), col = j % cols;
+          const pos: V3 = [(col - (cols - 1) / 2) * gx, 0, z0 + row * 1.45];
+          item(id, pos, R, j);
+          solid(pos[0] - F.w / 2, pos[2] - F.d / 2, pos[0] + F.w / 2, pos[2] + F.d / 2, F.h - 0.06);
+          solid(pos[0] - 0.22, pos[2] + 0.3, pos[0] + 0.22, pos[2] + 0.72, 0.36);
+          spots[id] = { pos: [pos[0], 0.02, pos[2] + 0.5], face: R, seat: 0.38, surface: { y: F.top!, ahead: 0.25 }, about: `student seat at school desk "${id}" (row ${row + 1}), facing the board` };
+        }
+        continue;
+      }
+      for (let j = 0; j < n; j++) {
+        const id = idOf();
+        let pos: V3, yaw = 0;
+        if (F.wall || f.along === "dinding-belakang") {
+          if (backX + F.w < w / 2 - 0.4) { pos = [backX + F.w / 2, 0, -d / 2 + F.d / 2 + 0.02]; wallPieces.push([backX, backX + F.w]); backX += F.w + 0.3; yaw = 0; }
+          else { pos = [w / 2 - F.d / 2 - 0.02, 0, rightZ + F.w / 2]; rightZ += F.w + 0.3; yaw = -R / 2; }
+        } else if (f.along === "dinding-kanan") { pos = [w / 2 - F.d / 2 - 0.05, 0, rightZ + F.w / 2]; rightZ += F.w + 0.3; yaw = -R / 2; }
+        else {
+          // a free-standing block: the piece + its chairs (behind tables) + room to sit
+          const chairs = CHAIRS[f.kind] ?? 0, isSeat = F.seat !== undefined;
+          const bw = F.w, bd = F.d + (chairs ? 0.75 : isSeat ? 0.4 : 0);
+          const c = free(bw, bd, pref);
+          if (!c) continue; // the room is full: skip (warned by the adapter)
+          pref = -pref;
+          pos = [c[0], 0, c[1] + (chairs ? 0.75 / 2 : -(isSeat ? 0.2 : 0))]; // tables: chairs on the −z side
+          yaw = 0;
+        }
+        item(id, pos, yaw, j);
+        const cs = Math.abs(Math.cos(yaw)), sn = Math.abs(Math.sin(yaw)), hx = (F.w / 2) * cs + (F.d / 2) * sn, hz = (F.w / 2) * sn + (F.d / 2) * cs;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        if (f.kind === "sofa") {
+          solid(pos[0] - hx, pos[2] - hz, pos[0] + hx, pos[2] + hz, F.h);
+          colliders.push(boxAt(pos[0] - hx, pos[2] - hz - 0.05, pos[0] + hx, pos[2] - hz + 0.22, 0.95)); // the back
+          for (const [k, dx] of [["", 0], ["-kiri", 0.62], ["-kanan", -0.62]] as [string, number][]) spots[id + k] = { pos: [pos[0] + dx, 0.02, pos[2] + 0.12], face: 0, seat: F.seat, about: `sofa "${id}"${k ? ` (${k.slice(1)} seat, as you face it)` : " (middle seat)"}, facing the camera side` };
+          continue;
+        }
+        if (f.kind === "kursi") {
+          solid(pos[0] - 0.24, pos[2] - 0.23, pos[0] + 0.24, pos[2] + 0.23, F.h);
+          spots[id] = { pos: [pos[0] + fx * 0.04, 0.02, pos[2] + fz * 0.04], face: yaw, seat: F.seat, about: `chair "${id}", facing ${yaw ? "into the room" : "the camera side"}` };
+          continue;
+        }
+        solid(pos[0] - hx, pos[2] - hz, pos[0] + hx, pos[2] + hz, f.kind === "kasur" ? F.h - 0.04 : F.h - (F.top ? 0.06 : 0));
+        if (f.kind === "kasur") { spots[id] = { pos: [pos[0], 0.02, pos[2] + F.d / 2 - 0.15], face: 0, seat: F.top, about: `sitting on the edge of bed "${id}", facing the camera side` }; continue; }
+        // a place to stand at it (front = the side away from the wall / the camera side for tables)
+        const dist = F.d / 2 + (F.top ? 0.45 : 0.6);
+        spots[id] = { pos: [pos[0] + fx * dist, 0.02, pos[2] + fz * dist], face: yaw + R, about: `at the ${f.kind} "${id}", facing it`, ...(F.top ? { surface: { y: F.top, ahead: dist - F.d / 2 } } : {}) };
+        const chairs = yaw === 0 && !F.wall && !f.along ? CHAIRS[f.kind] ?? 0 : 0;
+        for (let k = 0; k < chairs; k++) {
+          const cx = pos[0] + (chairs > 1 ? (k - (chairs - 1) / 2) * 0.8 : 0), cz = pos[2] - F.d / 2 - 0.36;
+          items.push({ id: `${id}-duduk${chairs > 1 ? "-" + (k + 1) : ""}`, kind: f.kind === "meja-kerja" ? "furnitur:kursi-kantor" : "furnitur:kursi-meja", pos: [cx, 0, cz], yaw: 0, seed: seed + k });
+          solid(cx - 0.24, cz - 0.24, cx + 0.24, cz + 0.2, 0.36);
+          spots[`${id}-duduk${chairs > 1 ? "-" + (k + 1) : ""}`] = { pos: [cx, 0.02, cz + 0.02], face: 0, seat: 0.4, surface: { y: F.top!, ahead: 0.36 + 0.02 - 0.02 }, about: `seated at the ${f.kind} "${id}"${chairs > 1 ? ` (chair ${k + 1})` : ""}, facing the camera side` };
+        }
+      }
+    }
+    // windows on the back wall: between the wall pieces
+    const nW = Math.max(0, Math.min(4, rm.windows ?? 2));
+    const winX: number[] = [];
+    for (let i = 0; i < nW; i++) {
+      let x = -w / 2 + (i + 0.5) * (w / nW);
+      const blocked = (xx: number) => wallPieces.some(([a, b]) => xx + 0.8 > a && xx - 0.8 < b) || xx - 0.8 < -w / 2 + 0.2 || xx + 0.8 > w / 2 - 0.2;
+      if (blocked(x)) { let ok: number | null = null; for (let k = 0.25; k < w; k += 0.25) { if (!blocked(x + k)) { ok = x + k; break; } if (!blocked(x - k)) { ok = x - k; break; } } if (ok === null) continue; x = ok; }
+      if (winX.some((o) => Math.abs(o - x) < 1.8)) continue;
+      winX.push(x);
+    }
+    roomWin = winX;
+    if (winX.length) spots["jendela"].pos = [winX[0], 0.02, -d / 2 + 0.9];
+    // room places must stand free of the furniture: nudge each to the nearest clear point
+    const clear = (x: number, z: number) => !colliders.some((c) => x > c.min[0] - 0.45 && x < c.max[0] + 0.45 && z > c.min[2] - 0.45 && z < c.max[2] + 0.45) && x > -w / 2 + 0.5 && x < w / 2 - 0.5 && z > -d / 2 + 0.5 && z < d / 2 - 0.3;
+    for (const k of ["tengah", "jendela", "pintu"]) {
+      const sp = spots[k]; if (clear(sp.pos[0], sp.pos[2])) continue;
+      let best: V3 | null = null, bd = 1e9;
+      for (let x = -w / 2 + 0.5; x <= w / 2 - 0.5; x += 0.25) for (let z = -d / 2 + 0.5; z <= d / 2 - 0.3; z += 0.25) if (clear(x, z)) { const dd = Math.hypot(x - sp.pos[0], z - sp.pos[2]); if (dd < bd) { bd = dd; best = [x, 0.02, z]; } }
+      if (best) sp.pos = best;
+    }
+    views = {
+      establish: { a: { pos: [w * 0.38, h * 0.72, d / 2 - 0.4], target: [-w * 0.1, 1.0, -d / 2], fov: 58 }, b: { pos: [w * 0.33, h * 0.68, d / 2 - 0.8], target: [-w * 0.1, 1.0, -d / 2], fov: 58 } },
+      aerial: { a: { pos: [0, h - 0.25, d / 2 - 0.3], target: [0, 0, -d * 0.2], fov: 64 }, b: { pos: [w * 0.2, h - 0.3, d / 2 - 0.5], target: [0, 0, -d * 0.25], fov: 64 } },
+    };
+    bounds = { min: [-w / 2 + 0.2, 0, -d / 2 + 0.2], max: [w / 2 - 0.2, h - 0.2, d / 2 + 6] };
+  }
+
+  for (const b of buildings) bSpots(b, spots, colliders, 0.02, floors);
+  // nature: trees / palms / bananas / bushes in free spots (outside buildings and the street)
+  const nat = spec.nature ?? (layout === "ruangan" ? [] : around === "kota" ? ["pohon", "semak"] : around === "pantai" ? ["kelapa", "kelapa", "semak", "pisang"] : ["kelapa", "pohon", "pisang", "semak"]);
+  if (layout !== "ruangan") {
+    const free = (x: number, z: number, rad: number) =>
+      !colliders.some((c) => x > c.min[0] - rad && x < c.max[0] + rad && z > c.min[2] - rad && z < c.max[2] + rad) &&
+      !(x > area.x0 - 0.5 && x < area.x1 + 0.5 && z > area.z0 && z < area.z1) && !(road && Math.abs(x) < road.x1 + 1.5) &&
+      !(water && x < water.x1 + 1);
+    const span = 60 * K;
+    for (let i = 0; i < (around === "kota" ? 18 : layout === "tepi-air" ? 70 : 55) * K; i++) {
+      const kind = pick(r, nat);
+      const x = (r() * 2 - 1) * span, z = (r() * 2 - 1) * span;
+      const rad = kind === "pohon" ? 3 : kind === "kelapa" ? 1.2 : 0.8;
+      if (!free(x, z, rad)) continue;
+      items.push({ kind: "alam:" + kind, pos: [x, 0, z], yaw: r() * R * 2, s: 0.85 + r() * 0.35, seed: i + seed });
+      if (kind === "pohon" || kind === "kelapa") colliders.push({ min: [x - 0.35, 0, z - 0.35], max: [x + 0.35, 6, z + 0.35] });
+    }
+  }
+  // dressing near places (by kind: any prop of the library or a CC0 model)
+  for (const d of spec.dress ?? []) {
+    const at = d.near && spots[d.near] ? spots[d.near] : undefined;
+    for (let i = 0; i < Math.min(12, d.n ?? 1); i++) {
+      const a = r() * R * 2, rr = 1.2 + r() * 1.8;
+      const base = at ? at.pos : [area.x0 + r() * (area.x1 - area.x0), 0, area.z0 + r() * (area.z1 - area.z0)] as V3;
+      const x = base[0] + Math.cos(a) * rr, z = base[2] + Math.sin(a) * rr;
+      if (colliders.some((c) => x > c.min[0] - 0.4 && x < c.max[0] + 0.4 && z > c.min[2] - 0.4 && z < c.max[2] + 0.4)) continue;
+      if (Object.values(spots).some((s) => Math.hypot(s.pos[0] - x, s.pos[2] - z) < 0.9)) continue;
+      const yaw = r() * R * 2;
+      // a chair is a seat: it faces the place it was put near (people sit watching it) and becomes a place itself
+      if (DRESS_CHAIRS.includes(d.kind)) {
+        const nm = `${d.near ?? "kursi"}-kursi`, k = items.filter((t) => t.id === nm || t.id?.startsWith(nm + "-")).length;
+        items.push({ id: k ? `${nm}-${k + 1}` : nm, kind: "dress:" + d.kind, pos: [x, 0, z], yaw: at ? Math.atan2(at.pos[0] - x, at.pos[2] - z) : yaw, seed: i });
+      } else items.push({ kind: "dress:" + d.kind, pos: [x, 0, z], yaw, seed: i });
+    }
+  }
+  // every film sees its set from its own angle: turn the authored establish / aerial keys about their aim
+  const turn = (k: { pos: V3; target: V3; fov: number }, a: number, dy: number) => {
+    const dx = k.pos[0] - k.target[0], dz = k.pos[2] - k.target[2], c = Math.cos(a), sn = Math.sin(a);
+    return { ...k, pos: [k.target[0] + dx * c - dz * sn, k.pos[1] * dy, k.target[2] + dx * sn + dz * c] as V3 };
+  };
+  if (layout !== "ruangan") {
+    const ae = (r() - 0.5) * 0.7, aa = (r() - 0.5) * 0.5, he = 0.85 + r() * 0.45;
+    views = { establish: { a: turn(views!.establish.a, ae, he), b: turn(views!.establish.b, ae, he) }, aerial: { a: turn(views!.aerial.a, aa, 1), b: turn(views!.aerial.b, aa, 1) } };
+  }
+  floors.push({ y: 0.02 });
+  const plan: SetPlan = { spec, seed, layout, ground, around, area, buildings, items, grass, road, water, room: layout === "ruangan" ? { ...(spec.room ?? {}), w: area.x1 - area.x0, d: area.z1 - area.z0, h: Math.max(2.6, Math.min(4.5, spec.room?.h ?? 3)), winX: roomWin ?? [] } : undefined };
+  const meta: WorldMeta = {
+    id: "set", about: `built set: ${layout}${around ? ", around " + around : ""}`, spots, colliders, bounds: bounds!, views: views!,
+    time: "day", crowd: Object.keys(spots).filter((k) => k.endsWith("-depan") || k.startsWith("pinggir")).slice(0, 8), indoor: layout === "ruangan", floor: floors,
+  };
+  return { plan, meta };
+};
+
+==== 57459 project/src/tipikal/compile.ts
+// TIPIKAL director — compiles a Story (stories/<id>/story.json) into a Plan: the header, an intro view, 3–5 type
+// vignettes (each: its card, beats → shots with cuts on time or on the voice's words, people placed / walking / riding /
+// sitting with actions and faces, props held or driving, pops and comic sound words), an outro card; an automatic
+// camera per shot that keeps faces under the labels. Pure TypeScript: node runs it (make.mjs), the browser reads the Plan.
+
+import { popFit, popMaxLetters } from "./textfit.ts";
+import type { ActKey, BeatSpec, PActor, PMark, PMount, Place, Plan, PProp, PShot, PType, Seg, SetMeta, ShotKind, Story, Timed, TimeOfDay, Track, TypeSpec, V3, Word } from "./types.ts";
+import { SETS, floorAt } from "./sets/index.ts";
+import { isBuilt, normalizeBuilt } from "./sets/built.ts";
+import { AUTO_PROPS, propLib, propProblems, type PropDef } from "./props/lib.ts";
+import { VEHICLES, seatHead } from "./vehicles/lib.ts";
+import { CAST, extraLook, lookProblems, resolveLook } from "./cast.ts";
+import { ACTIONS } from "./actions.ts";
+import { EXPRS } from "../kits/tipikal/face.ts";
+import { solveShot, type Occ, type Subj } from "./camera.ts";
+import { segAt } from "./track.ts";
+
+export const LEAD = 0.05;
+export const MIN_SHOT = 0.6;
+const SHOTS: ShotKind[] = ["establish", "wide", "medium", "close", "reaction", "low", "top", "insert", "follow", "ots"];
+const D2R = Math.PI / 180;
+const norm = (w: string) => w.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9-]/g, "");
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const rightOf = (face: number): V3 => [-Math.cos(face), 0, Math.sin(face)];
+const fwdOf = (face: number): V3 => [Math.sin(face), 0, Math.cos(face)];
+const yawTo = (from: V3, to: V3) => Math.atan2(to[0] - from[0], to[2] - from[2]);
+export const stripStars = (s: string) => s.replace(/\*/g, "");
+const POP_TEXT: Record<string, string> = { "?": "?", "!": "!", "?!": "?!", "...": "...", "♥": "♥", zzz: "Zzz", sticker: "?" };
+const POP_SOUND: Record<string, string> = { "?": "boing", "!": "sting", "?!": "sting", "...": "tick", "♥": "ding", zzz: "snore", bubble: "pop", tag: "pop", stamp: "stamp", sticker: "pop" };
+export const POP_KINDS = ["?", "!", "?!", "...", "♥", "zzz", "sticker", "bubble", "sfx", "tag", "stamp"];
+export const SOUNDS = ["horn", "brake", "thud", "crash", "boing", "slide", "scratch", "pop", "whoosh", "tick", "ding", "cheer", "snore", "splash", "sting", "stamp", "slap", "chomp", "engine"];
+/** comic lettering → its sound */
+export const sfxSound = (text: string) => {
+  const t = text.toUpperCase();
+  if (/CI+T|CKI+T|SRE+T/.test(t)) return "brake";
+  if (/TI+N|TO+T|TE+T|BI+P/.test(t)) return "horn";
+  if (/GUBRAK|BRAK|GEDUBRAK|BRUK|DUAK/.test(t)) return "crash";
+  if (/BU+K|DU+G|DUK|BLETAK|TAK/.test(t)) return "thud";
+  if (/PLA+K|PLOK/.test(t)) return "slap";
+  if (/WU+SH|SWU+SH|WE+|ZO+M|NGI+NG|BRE+M/.test(t)) return "whoosh";
+  if (/BYU+R|CIPRAT|BYAR/.test(t)) return "splash";
+  if (/NYAM|HAP|KRAUK|KRIUK/.test(t)) return "chomp";
+  if (/KRIK/.test(t)) return "tick";
+  if (/HORE|YE+Y|ASIK/.test(t)) return "cheer";
+  if (/ZZ/.test(t)) return "snore";
+  return "pop";
+};
+
+// ------------------------------------------------------------------ timing
+export const paceWords = (text: string, t0: number, t1: number): Word[] => {
+  const raw = text.split(/\s+/).filter(Boolean);
+  const weights = raw.map((w) => 0.55 + w.replace(/[,.?!"“”*]/g, "").length * 0.085 + (/[,.?!]["”]?$/.test(w) ? 0.5 : 0));
+  const tot = weights.reduce((x, y) => x + y, 0) || 1;
+  let acc = 0;
+  return raw.map((w, i) => { const t = t0 + ((t1 - t0) * acc) / tot; acc += weights[i]; return { w, t }; });
+};
+export const introDur = (s: Story) => (s.intro === false ? 0 : s.intro?.dur ?? 1.0);
+export const outroText = (s: Story) => (s.outro === false ? null : typeof s.outro === "string" ? s.outro : s.outro?.text ?? "Kamu tipe yang mana?");
+export const outroDur = (s: Story) => (s.outro === false ? 0 : typeof s.outro === "object" ? s.outro.dur ?? 2.2 : 2.2);
+/** The voice lines a recording must contain, in order (intro.say?, each type's say / card text, outro.say?). */
+export const voTexts = (s: Story) => [
+  ...(s.intro && s.intro.say ? [s.intro.say] : []),
+  ...s.types.map((t) => t.say ?? stripStars(t.text)),
+  ...(s.outro && typeof s.outro === "object" && s.outro.say ? [s.outro.say] : []),
+];
+/** Without a voice-over: an intro, each type for its `dur` (default 4.4 s), the outro; words paced inside each line. */
+export const timeline = (s: Story): Timed[] => {
+  let t = introDur(s);
+  const out: Timed[] = [];
+  if (s.intro && s.intro.say) out.push({ text: s.intro.say, t0: 0.15, t1: t - 0.1, words: paceWords(s.intro.say, 0.15, t - 0.1) });
+  for (const ty of s.types) {
+    const d = ty.dur ?? 4.4, text = ty.say ?? stripStars(ty.text);
+    out.push({ text, t0: t + 0.15, t1: t + d - 0.2, words: paceWords(text, t + 0.15, t + Math.min(d - 0.2, 0.15 + text.split(/\s+/).length / 2.6)) });
+    t += d;
+  }
+  if (s.outro && typeof s.outro === "object" && s.outro.say) out.push({ text: s.outro.say, t0: t + 0.1, t1: t + outroDur(s) - 0.3, words: paceWords(s.outro.say, t + 0.1, t + outroDur(s) - 0.3) });
+  return out;
+};
+
+// ------------------------------------------------------------------ walking around furniture
+/** A walking path from a to b that steps around tables, chairs, stalls and walls (grid search + string pulling);
+ *  the straight line when nothing is in the way. Start and goal may sit right next to furniture (a seat). */
+export const planWalk = (S: SetMeta, a: V3, b: V3): V3[] => {
+  const R = 0.27;
+  const blockers = S.colliders.filter((c) => c.max[1] > 0.25 && c.min[1] < 1.3);
+  const near = (x: number, z: number, p: V3, r = 0.3) => Math.hypot(x - p[0], z - p[2]) < r;
+  const hit = (x: number, z: number) => !near(x, z, a) && !near(x, z, b) && blockers.some((c) => x > c.min[0] - R && x < c.max[0] + R && z > c.min[2] - R && z < c.max[2] + R);
+  const clearSeg = (p: V3, q: V3) => { const n = Math.max(2, Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 0.08)); for (let i = 0; i <= n; i++) { const u = i / n; if (hit(p[0] + (q[0] - p[0]) * u, p[2] + (q[2] - p[2]) * u)) return false; } return true; };
+  const withY = (pts: V3[]) => pts.map((p, i) => (i === 0 || i === pts.length - 1 ? p : [p[0], floorAt(S, p[0], p[2]), p[2]] as V3));
+  if (clearSeg(a, b)) return [a, b];
+  const C = 0.2, pad = 6;
+  const x0 = Math.max(S.bounds.min[0] - 1, Math.min(a[0], b[0]) - pad), x1 = Math.min(S.bounds.max[0] + 1, Math.max(a[0], b[0]) + pad);
+  const z0 = Math.max(S.bounds.min[2] - 1, Math.min(a[2], b[2]) - pad), z1 = Math.min(S.bounds.max[2] + 1, Math.max(a[2], b[2]) + pad);
+  const nx = Math.ceil((x1 - x0) / C) + 1, nz = Math.ceil((z1 - z0) / C) + 1;
+  const cell = (p: V3) => [Math.round((p[0] - x0) / C), Math.round((p[2] - z0) / C)];
+  const [sx, sz] = cell(a), [gx, gz] = cell(b);
+  const prev = new Int32Array(nx * nz).fill(-1);
+  const idx = (i: number, k: number) => k * nx + i;
+  const queue = [idx(sx, sz)];
+  prev[queue[0]] = queue[0];
+  let found = false;
+  for (let q = 0; q < queue.length && !found; q++) {
+    const c = queue[q], i = c % nx, k = (c - i) / nx;
+    for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const ni = i + di, nk = k + dk;
+      if (ni < 0 || nk < 0 || ni >= nx || nk >= nz) continue;
+      const n = idx(ni, nk);
+      if (prev[n] >= 0 || hit(x0 + ni * C, z0 + nk * C)) continue;
+      prev[n] = c;
+      if (ni === gx && nk === gz) { found = true; break; }
+      queue.push(n);
+    }
+  }
+  if (!found) return [a, b];
+  const cells: V3[] = [];
+  for (let c = idx(gx, gz); ; c = prev[c]) { const i = c % nx, k = (c - i) / nx; cells.push([x0 + i * C, 0, z0 + k * C]); if (c === prev[c]) break; }
+  cells.reverse();
+  cells[0] = a; cells[cells.length - 1] = b;
+  // string pulling: keep only the corners
+  const out: V3[] = [a];
+  let k = 0;
+  while (k < cells.length - 1) {
+    let j = cells.length - 1;
+    while (j > k + 1 && !clearSeg(cells[k], cells[j])) j--;
+    out.push(cells[j]);
+    k = j;
+  }
+  return withY(out);
+};
+
+// ------------------------------------------------------------------ state
+type AState = { pos?: V3; face: number; do: string; expr: string; ride?: string; seat: number; hold?: string; gone: boolean; spot?: string; set: string };
+type OState = { kind: string; pos?: V3; yaw: number; scale: number; gone: boolean; heldBy?: string; color?: string; color2?: string; plate?: string; lamps?: string; set: string; cargo?: string; owner?: number };
+export type CompileOpts = { aspect: number; audio?: string; extraProps?: Record<string, PropDef>; voice: boolean };
+
+/** Compile a story. Throws an Error listing every problem in plain language when the story cannot be built. */
+export const compile = (story0: Story, lines: Timed[], opts: CompileOpts): Plan => {
+  const errors: string[] = [], warnings: string[] = [];
+  // sets built for this script (set builder): registered as ready sets under "dibangun" / "dibangun-<type>"
+  const { story, built, notes: builtNotes } = normalizeBuilt(story0);
+  warnings.push(...builtNotes);
+  const LIB = propLib(opts.extraProps);
+  for (const [id, d] of Object.entries(opts.extraProps ?? {})) errors.push(...propProblems(id, d));
+  if (!story.types?.length) throw new Error(`the story has no "types" (write 3–5 types: { "text": "Yang …", "cast": { … } })`);
+  const set0 = SETS[story.set];
+  if (!set0) throw new Error(`set "${story.set}" does not exist (have: ${Object.keys(SETS).join(", ")})`);
+  if (story.types.length < 2 || story.types.length > 6) warnings.push(`${story.types.length} types — the genre works best with 3–5`);
+  const header = typeof story.header === "string" ? { small: "TIPE-TIPE", big: story.header } : { small: story.header?.small ?? "TIPE-TIPE", big: story.header?.big ?? story.title };
+  if ((header.small + " " + header.big).length > 30) warnings.push(`header "${header.small} ${header.big}" is long (${(header.small + header.big).length + 1} letters): keep it under ~28 so it stays big on a phone`);
+  const castIds = Object.keys(story.cast ?? {});
+  for (const [id, c] of Object.entries(story.cast ?? {})) {
+    if (!CAST[c.preset]) { errors.push(`cast "${id}": preset "${c.preset}" does not exist (have: ${Object.keys(CAST).join(", ")})`); continue; }
+    for (const p of lookProblems(resolveLook(c.preset, c.look) as unknown as Record<string, unknown>)) errors.push(`cast "${id}": ${p}`);
+  }
+  const propIds = new Set(Object.keys(story.props ?? {}));
+  for (const [id, p] of Object.entries(story.props ?? {})) if (!LIB[p.kind] && !VEHICLES[p.kind]) errors.push(`prop "${id}": kind "${p.kind}" is not in the library (props: ${Object.keys(LIB).join(", ")}; vehicles: ${Object.keys(VEHICLES).join(", ")}) — or define it in props.json`);
+  const allBeats = (ty: TypeSpec) => [ty as BeatSpec, ...(ty.beats ?? [])];
+  story.types.forEach((ty) => allBeats(ty).forEach((b) => Object.entries(b.props ?? {}).forEach(([id, p]) => { propIds.add(id); if (p.kind && !LIB[p.kind] && !VEHICLES[p.kind]) errors.push(`prop "${id}": kind "${p.kind}" is not in the library`); })));
+  story.types.forEach((ty, i) => {
+    if (ty.set && !SETS[ty.set]) errors.push(`type ${i + 1}: set "${ty.set}" does not exist (have: ${Object.keys(SETS).join(", ")})`);
+    if (!ty.text) errors.push(`type ${i + 1}: needs "text" (the type card, e.g. "Yang ngerem pakai *sandal*")`);
+    else if (stripStars(ty.text).length > 48) warnings.push(`type ${i + 1}: card text is ${stripStars(ty.text).length} letters — keep it under ~45 so it fits two lines`);
+  });
+  const kindOf = (id: string) => (propIds.has(id) ? (story.props?.[id]?.kind ?? story.types.flatMap(allBeats).map((b) => b.props?.[id]?.kind).find(Boolean) ?? "") : "");
+  const setFor = (ti: number) => SETS[story.types[ti].set ?? story.set] ?? set0;
+
+  // ---------------------------------------------------------------- blocks: intro, types, outro
+  const nIntroLine = story.intro && story.intro.say ? 1 : 0;
+  const texts = voTexts(story);
+  if (lines.length < texts.length) throw new Error(`the voice-over gave ${lines.length} line(s) but the story needs ${texts.length} (intro.say?, one per type, outro.say?)`);
+  const typeT0: number[] = [], typeT1: number[] = [];
+  const iDur = introDur(story);
+  story.types.forEach((_, i) => {
+    const L = lines[nIntroLine + i];
+    typeT0.push(i === 0 ? (iDur > 0 ? Math.max(opts.voice ? Math.min(L.t0 - LEAD, iDur) : iDur, 0.6) : 0) : L.t0 - LEAD);
+  });
+  // the last type: with a voice it ends at the outro's voice line, or (no outro line) gets its own "dur" after the
+  // voice so the punchline has room — the voice is silent there anyway
+  const oLine = story.outro && typeof story.outro === "object" && story.outro.say ? lines[nIntroLine + story.types.length] : undefined;
+  story.types.forEach((ty, i) => {
+    const L = lines[nIntroLine + i];
+    typeT1.push(i + 1 < story.types.length ? typeT0[i + 1]
+      : !opts.voice ? typeT0[i] + (ty.dur ?? 4.4)
+      : oLine ? Math.max(L.t1 + 0.3, oLine.t0 - 0.35)
+      : Math.max(L.t1 + 0.7, typeT0[i] + (ty.dur ?? 4.4)));
+  });
+  story.types.forEach((_, i) => { if (typeT1[i] - typeT0[i] < 2.4) warnings.push(`type ${i + 1} lasts only ${(typeT1[i] - typeT0[i]).toFixed(1)} s — the punchline needs ≥ 2.5 s (slower voice line or a longer "dur")`); });
+  const oDur = outroDur(story), oText = outroText(story);
+  const outroT0 = typeT1[typeT1.length - 1];
+  const duration = +Math.max(outroT0 + (oText ? oDur : 0.4), oLine && opts.voice ? oLine.t1 + 0.6 : 0).toFixed(3);
+
+  // words (for captions-less word cues: beat "at": "word")
+  const words = lines.flatMap((l, li) => l.words.map((w, i) => ({ w: w.w, t0: w.t, t1: l.words[i + 1]?.t ?? l.t1, line: li })));
+  const wordTime = (li: number, at: string, from: number, where: string): { t: number; i: number } => {
+    const L = lines[li];
+    const [txt, nth] = at.split("#");
+    let seen = 0;
+    for (let i = Math.max(0, from); i < L.words.length; i++) if (norm(L.words[i].w).startsWith(norm(txt)) && ++seen >= (nth ? +nth : 1)) return { t: L.words[i].t, i };
+    errors.push(`${where}: the word "${at}" is not in the line "${L.text.slice(0, 60)}"`);
+    return { t: L.t0, i: from };
+  };
+
+  // ---------------------------------------------------------------- beats → shot times
+  type B = { spec: BeatSpec; type: number; t0: number; auto?: boolean; intro?: boolean; outro?: boolean };
+  const beats: B[] = [];
+  story.types.forEach((ty, ti) => {
+    const T0 = typeT0[ti], T1 = typeT1[ti], li = nIntroLine + ti;
+    // with a voice-over a type lasts as long as its line: beats written in seconds keep their proportions
+    const kT = opts.voice ? (T1 - T0) / (ty.dur ?? 4.4) : 1;
+    const top: BeatSpec = { shot: ty.shot, on: ty.on, over: ty.over, move: ty.move, side: ty.side, cast: ty.cast, props: ty.props, pop: ty.pop, sound: ty.sound, freeze: ty.freeze, light: ty.light };
+    if (ty.beats?.length) {
+      let from = 0;
+      ty.beats.forEach((b, i) => {
+        const spec = i === 0 ? { ...top, ...b, cast: { ...(ty.cast ?? {}), ...(b.cast ?? {}) }, props: { ...(ty.props ?? {}), ...(b.props ?? {}) }, pop: [...(ty.pop ?? []), ...(b.pop ?? [])], sound: [...(ty.sound ?? []), ...(b.sound ?? [])] } : b;
+        if (i === 0) { beats.push({ spec, type: ti, t0: T0 }); return; }
+        if (b.at === undefined) { errors.push(`type ${ti + 1}, beat ${i + 1}: give "at" (seconds after the type starts, or a word of its voice line)`); return; }
+        let t: number;
+        if (typeof b.at === "number") t = T0 + b.at * kT;
+        else { const w = wordTime(li, b.at, from, `type ${ti + 1}, beat ${i + 1}`); from = w.i + 1; t = w.t - LEAD; }
+        if (t >= T1 - MIN_SHOT) { warnings.push(`type ${ti + 1}, beat ${i + 1}: its cut at ${(t - T0).toFixed(2)} s leaves less than ${MIN_SHOT} s before the type ends (${(T1 - T0).toFixed(2)} s) — dropped; move it earlier or give the type more time`); return; }
+        beats.push({ spec: kT !== 1 ? { ...spec, pop: spec.pop?.map((p) => (typeof p.at === "number" ? { ...p, at: p.at * kT } : p)) } : spec, type: ti, t0: t });
+      });
+    } else {
+      // automatic vignette: establish (everyone) → the type in action → the punchline reaction
+      const ids = Object.keys(ty.cast ?? {}).filter((id) => castIds.includes(id));
+      const main = ids[0], reactor = ids.length > 1 ? ids[ids.length - 1] : undefined;
+      const d = T1 - T0;
+      const pops = ty.pop ?? [];
+      beats.push({ spec: { ...top, shot: ty.shot ?? (ids.length > 1 ? "wide" : "medium"), on: ty.on ?? (ids.length ? ids : undefined), pop: pops.filter((p) => typeof p.at === "number" && p.at < d * 0.34), sound: [], freeze: false }, type: ti, t0: T0, auto: true });
+      if (main) beats.push({ spec: { shot: "medium", on: main, pop: pops.filter((p) => typeof p.at === "number" && p.at >= d * 0.34 && p.at < d * 0.66) }, type: ti, t0: T0 + d * 0.34, auto: true });
+      beats.push({ spec: { shot: reactor ? "reaction" : "close", on: reactor ?? main, pop: pops.filter((p) => typeof p.at !== "number" || p.at >= d * 0.66).map((p) => (typeof p.at === "number" ? { ...p, at: p.at - d * 0.66 } : p)), sound: ty.sound, freeze: ty.freeze }, type: ti, t0: T0 + d * 0.66, auto: true });
+    }
+  });
+  beats.sort((a, b) => a.t0 - b.t0);
+  // merge shots shorter than MIN_SHOT into the one before (warn when an authored cut is merged)
+  for (let i = beats.length - 1; i > 0; i--) {
+    const end = beats[i + 1]?.t0 ?? outroT0;
+    if (end - beats[i].t0 < MIN_SHOT || beats[i].t0 - beats[i - 1].t0 < MIN_SHOT) {
+      if (beats[i].type !== beats[i - 1].type && beats[i].t0 - beats[i - 1].t0 >= MIN_SHOT) continue;
+      if (!beats[i].auto) warnings.push(`type ${beats[i].type + 1}: a cut at ${beats[i].t0.toFixed(2)} s makes a shot shorter than ${MIN_SHOT} s — merged`);
+      const keep = beats[i - 1], b = beats[i].spec;
+      keep.spec = { ...keep.spec, cast: { ...(keep.spec.cast ?? {}), ...(b.cast ?? {}) }, props: { ...(keep.spec.props ?? {}), ...(b.props ?? {}) }, pop: [...(keep.spec.pop ?? []), ...(b.pop ?? []).map((p) => ({ ...p, at: typeof p.at === "number" ? p.at + (beats[i].t0 - keep.t0) : p.at }))], sound: [...(keep.spec.sound ?? []), ...(b.sound ?? [])], freeze: keep.spec.freeze || b.freeze };
+      beats.splice(i, 1);
+    }
+  }
+  // intro: the set's view with type 1's people in their first places
+  if (typeT0[0] > 0.01) {
+    const c1 = beats[0].spec.cast ?? {};
+    const cast = Object.fromEntries(Object.entries(c1).map(([id, a]) => [id, { at: a.at ?? a.from, ride: a.ride, seat: a.seat, hold: a.hold, face: a.face, do: a.go ? "stand" : a.do && ACTIONS[a.do]?.uses === "none" ? a.do : undefined }]));
+    beats.unshift({ spec: { shot: "establish", cast, props: beats[0].spec.props, light: beats[0].spec.light }, type: 0, t0: 0, intro: true });
+  }
+
+  // ---------------------------------------------------------------- validation of references
+  const checkRef = (id: string, where: string) => { if (!castIds.includes(id) && !propIds.has(id)) errors.push(`${where}: "${id}" is neither a person in "cast" nor a prop`); };
+  beats.forEach((b) => {
+    const where = `type ${b.type + 1}${b.intro ? " (intro)" : ""} at ${b.t0.toFixed(1)} s`;
+    const s = b.spec;
+    if (s.shot && !SHOTS.includes(s.shot)) errors.push(`${where}: shot "${s.shot}" does not exist (have: ${SHOTS.join(", ")})`);
+    for (const id of ([] as string[]).concat(s.on ?? [])) checkRef(id, where);
+    if (s.over && !castIds.includes(s.over)) errors.push(`${where}: "over": "${s.over}" is not in cast`);
+    if (s.light && !["red", "yellow", "green"].includes(s.light)) errors.push(`${where}: light "${s.light}" must be red, yellow or green`);
+    for (const snd of s.sound ?? []) if (!SOUNDS.includes(snd)) errors.push(`${where}: sound "${snd}" does not exist (have: ${SOUNDS.join(", ")})`);
+    for (const [id, a] of Object.entries(s.cast ?? {})) {
+      if (!castIds.includes(id)) errors.push(`${where}: "${id}" is not in cast`);
+      if (a.do && !ACTIONS[a.do]) errors.push(`${where}: ${id} — action "${a.do}" does not exist (have: ${Object.keys(ACTIONS).join(", ")})`);
+      if (a.expr && !EXPRS.includes(a.expr as never)) errors.push(`${where}: ${id} — expression "${a.expr}" does not exist (have: ${EXPRS.join(", ")})`);
+      for (const th of a.then ?? []) { if (th.do && !ACTIONS[th.do]) errors.push(`${where}: ${id} — action "${th.do}" does not exist`); if (th.expr && !EXPRS.includes(th.expr as never)) errors.push(`${where}: ${id} — expression "${th.expr}" does not exist`); }
+      if (a.hold && !propIds.has(a.hold)) errors.push(`${where}: ${id} holds "${a.hold}", which is not a prop`);
+      if (a.ride && !propIds.has(a.ride)) errors.push(`${where}: ${id} rides "${a.ride}", which is not a prop (add it to "props" with a vehicle kind: ${Object.keys(VEHICLES).join(", ")})`);
+      else if (a.ride && !VEHICLES[kindOf(a.ride)]) errors.push(`${where}: ${id} rides "${a.ride}" (kind "${kindOf(a.ride)}"), which is not a vehicle (${Object.keys(VEHICLES).join(", ")})`);
+      if (a.to) checkRef(a.to, where);
+    }
+    for (const p of s.pop ?? []) {
+      if (!POP_KINDS.includes(p.kind)) errors.push(`${where}: pop kind "${p.kind}" does not exist (have: ${POP_KINDS.join(", ")})`);
+      if (["bubble", "sfx", "tag", "stamp"].includes(p.kind) && !p.text) errors.push(`${where}: pop "${p.kind}" needs "text"`);
+      if (p.text) {
+        // pops fit their text automatically (a sticker turns into a pill, the type shrinks if it must); warn when the
+        // type would get small
+        const LW = story.format === "landscape" ? 1920 : 1080, f = popFit(p.kind, p.text, LW);
+        if (f.fs < f.nominal * 0.8) warnings.push(`${where}: the ${p.kind === "?" || POP_TEXT[p.kind] ? "sticker" : p.kind} text "${p.text}" is long — it shrinks to stay inside the frame; keep it under ~${popMaxLetters(p.kind, LW)} letters`);
+      }
+      if (p.on) checkRef(p.on, where);
+      if (p.sound && !SOUNDS.includes(p.sound)) errors.push(`${where}: pop sound "${p.sound}" does not exist (have: ${SOUNDS.join(", ")})`);
+    }
+  });
+  if (errors.length) throw new Error("the story cannot be built yet:\n  - " + errors.join("\n  - "));
+
+  // ---------------------------------------------------------------- state through the beats
+  const A: Record<string, AState> = Object.fromEntries(castIds.map((id) => [id, { face: 0, do: "stand", expr: "neutral", seat: 0, gone: false, set: story.set }]));
+  const O: Record<string, OState> = {};
+  const tracks: Record<string, Track> = {};
+  const trackOf = (id: string, face: number) => (tracks[id] ??= { id, segs: [], face0: face });
+  const place = (S: SetMeta, pl: Place, where: string, onSurface = false): { pos: V3; face: number; spot: string; seat?: number; surface?: { y: number; ahead: number } } | null => {
+    const P = typeof pl === "string" ? { at: pl } : pl;
+    const sp = S.spots[P.at];
+    if (!sp) { errors.push(`${where}: place "${P.at}" is not in set "${S.id}" (have: ${Object.keys(S.spots).join(", ")})`); return null; }
+    const r = rightOf(sp.face), f = fwdOf(sp.face);
+    let pos = add(add(sp.pos, r, P.side ?? 0), f, P.ahead ?? 0);
+    if (onSurface && sp.surface) { const q = add(pos, f, sp.surface.ahead + 0.18); pos = [q[0], sp.surface.y, q[2]]; }
+    else if (onSurface) { warnings.push(`${where}: place "${P.at}" has no table / counter — the prop stands on the ground`); pos = [pos[0], floorAt(S, pos[0], pos[2]), pos[2]]; }
+    else pos = [pos[0], P.side || P.ahead ? floorAt(S, pos[0], pos[2]) : sp.pos[1], pos[2]];
+    return { pos, face: sp.face, spot: P.at, seat: P.side || P.ahead ? undefined : sp.seat, surface: sp.surface };
+  };
+  const speedOf = (sp: "slow" | "normal" | "fast" | number | undefined, vehicle: boolean) => (typeof sp === "number" ? sp : vehicle ? { slow: 2.6, normal: 5.5, fast: 9.5 }[sp ?? "normal"] : { slow: 0.8, normal: 1.25, fast: 2.7 }[sp ?? "normal"]);
+  const pathLen = (pts: V3[]) => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[2] - pts[i][2]), 0);
+  /** where a person / prop is at time t (tracks), for cameras */
+  const posAt = (id: string, t: number): V3 | null => {
+    const a = A[id];
+    if (a?.ride) { const v = posAt(a.ride, t); if (!v) return null; const veh = VEHICLES[O[a.ride].kind]; const S = veh.seats[a.seat] ?? veh.seats[0]; const tr = tracks[a.ride]; const h = tr ? segAt(tr, t).face : O[a.ride].yaw; const k = O[a.ride].scale; return add(v, [Math.sin(h) * (S?.z ?? 0) * k + Math.cos(h) * (S?.x ?? 0) * k, 0, Math.cos(h) * (S?.z ?? 0) * k - Math.sin(h) * (S?.x ?? 0) * k]); }
+    const tr = tracks[id];
+    if (tr && tr.segs.length) return segAt(tr, t).pos;
+    return a?.pos ?? O[id]?.pos ?? null;
+  };
+  const faceAt = (id: string, t: number): number => {
+    const a = A[id];
+    if (a?.ride) { const tr = tracks[a.ride]; return tr ? segAt(tr, t).face : O[a.ride].yaw; }
+    const tr = tracks[id];
+    return tr && tr.segs.length ? segAt(tr, t).face : a?.face ?? O[id]?.yaw ?? 0;
+  };
+  const movingIn = (id: string, t0: number, t1: number) => {
+    const tid = A[id]?.ride ?? id, tr = tracks[tid];
+    if (!tr) return false;
+    const p0 = segAt(tr, t0 + 0.01).pos, p1 = segAt(tr, t1 - 0.01).pos, pm = segAt(tr, (t0 + t1) / 2).pos;
+    return Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > 0.3 || Math.hypot(pm[0] - p0[0], pm[2] - p0[2]) > 0.3;
+  };
+  const buildOf = (id: string) => (resolveLook(story.cast[id].preset, story.cast[id].look).build?.s ?? 1);
+
+  // background people
+  type X = { id: string; pos: V3; face: number; do: string; expr: string; from: number; until: number; seed: number; look: Record<string, unknown>; set: string; seat?: number; surface?: { y: number; ahead: number } };
+  const extras: X[] = [];
+  (story.extras ?? []).forEach((g, gi) => {
+    const S = set0;
+    const n = g.n ?? 4, mode = g.mode ?? "idle";
+    const from = g.from ?? 0, until = g.until ?? 1e9;
+    const taken = new Set(story.types.flatMap(allBeats).flatMap((b) => Object.values(b.cast ?? {}).map((a) => (typeof a.at === "string" ? a.at : typeof a.at === "object" ? a.at.at : ""))));
+    if (mode === "sit") {
+      const seats = (S.crowd ?? Object.keys(S.spots)).filter((k) => S.spots[k]?.seat !== undefined && !taken.has(k));
+      const ref = S.spots[g.at]?.pos ?? [0, 0, 0];
+      seats.sort((a, b) => Math.hypot(S.spots[a].pos[0] - ref[0], S.spots[a].pos[2] - ref[2]) - Math.hypot(S.spots[b].pos[0] - ref[0], S.spots[b].pos[2] - ref[2]));
+      seats.slice(0, n).forEach((k, i) => { const sp = S.spots[k]; extras.push({ id: `x${gi}_${i}`, pos: sp.pos, face: sp.face, do: i % 3 === 1 ? "phone" : i % 3 === 2 ? "talk" : "sit", expr: i % 2 ? "bored" : "neutral", from, until, seed: 40 + gi * 13 + i, look: extraLook(gi * 5 + i, S.id === "kelas" ? ["murid", "murid-cewek"] : S.id === "kantor" ? ["pegawai", "mbak", "mas"] : undefined) as unknown as Record<string, unknown>, set: S.id, seat: sp.seat, surface: sp.surface }); });
+      if (seats.length < n) warnings.push(`extras ${gi + 1}: only ${seats.length} free seats for ${n} people`);
+      return;
+    }
+    const sp = S.spots[g.at];
+    if (!sp) { errors.push(`extras ${gi + 1}: place "${g.at}" is not in set "${S.id}"`); return; }
+    const f = fwdOf(sp.face), r = rightOf(sp.face);
+    for (let i = 0; i < n; i++) {
+      let pos: V3, face = sp.face;
+      if (mode === "queue") { pos = add(add(sp.pos, f, -0.75 * (i + 1)), r, 0.08 * Math.sin(i * 1.7)); }
+      else { const a = i * 2.39996 + gi, rr = 0.95 + 0.45 * (i % 3); pos = add(add(sp.pos, r, Math.cos(a) * rr), f, Math.sin(a) * rr * 0.8 - 0.4); face = yawTo(pos, add(sp.pos, f, 1.2)); }
+      pos = [pos[0], floorAt(S, pos[0], pos[2]), pos[2]];
+      if (S.colliders.some((c) => pos[0] > c.min[0] - 0.25 && pos[0] < c.max[0] + 0.25 && pos[2] > c.min[2] - 0.25 && pos[2] < c.max[2] + 0.25 && c.min[1] < 1.2)) continue;
+      const act = mode === "laugh" ? "laugh" : mode === "dance" ? "dance" : mode === "queue" ? "queue" : mode === "watch" ? (i % 2 ? "point" : "stand") : i % 3 === 1 ? "phone" : "stand";
+      const expr = mode === "laugh" ? "laugh" : mode === "dance" ? "happy" : mode === "watch" ? "shock" : i % 3 ? "neutral" : "happy";
+      extras.push({ id: `x${gi}_${i}`, pos, face, do: act, expr, from, until, seed: 40 + gi * 13 + i, look: extraLook(gi * 5 + i) as unknown as Record<string, unknown>, set: S.id });
+    }
+  });
+  if (errors.length) throw new Error("the story cannot be built yet:\n  - " + errors.join("\n  - "));
+
+  // ---------------------------------------------------------------- shots
+  const shots: PShot[] = [];
+  let prevOn: string[] = [], prevKind: ShotKind = "establish", prevAz: number | undefined, prevId: string | undefined, prevMove: string | undefined;
+  let curSet = story.set, curLight: PShot["light"] | undefined, curType = -1;
+  let curTime: TimeOfDay = story.time ?? set0.time ?? "day";
+  const sizeOf = (id: string): V3 => { const o = O[id]; if (!o) return [0.5, 1.5, 0.4]; const v = VEHICLES[o.kind]; const sz = v ? [v.size[0], v.size[1], v.size[2]] : LIB[o.kind]?.size ?? [0.3, 0.3, 0.3]; return [sz[0] * o.scale, sz[1] * o.scale, sz[2] * o.scale]; };
+  const autoProps: Record<string, { kind: string; by: string; hand: "R" | "L" | "both" }> = {};
+  const clashWarned = new Set<string>();
+
+  /** background people as camera blockers (head, chest, legs) */
+  const extraOcc = (x: { id: string; pos: V3; seat?: number }): Occ[] => (x.seat !== undefined
+    ? [{ c: add(x.pos, [0, x.seat + 0.86, 0]), r: 0.25, id: x.id }, { c: add(x.pos, [0, x.seat + 0.42, 0]), r: 0.25, id: x.id }, { c: add(x.pos, [0, x.seat + 0.12, 0.1]), r: 0.22, id: x.id }]
+    : [{ c: add(x.pos, [0, 1.5, 0]), r: 0.24, id: x.id }, { c: add(x.pos, [0, 1.05, 0]), r: 0.24, id: x.id }, { c: add(x.pos, [0, 0.6, 0]), r: 0.2, id: x.id }]);
+  /** a camera subject (person / prop / vehicle) at time t */
+  const subjOf = (id: string, t: number, S: SetMeta): Subj => {
+    const isP = castIds.includes(id);
+    const p = posAt(id, t)!;
+    if (isP) {
+      const a = A[id], bs = buildOf(id);
+      const head = a.ride ? (() => { const v = O[a.ride!]; return seatHead(VEHICLES[v.kind], a.seat, bs, v.scale); })() : a.spot && S.spots[a.spot]?.seat !== undefined ? S.spots[a.spot].seat! + 0.115 * bs + 0.72 * bs : 1.57 * bs;
+      // a sleeper at a desk lays the head sideways: the face looks off to the left
+      const sleeping = a.do === "sleep" && a.spot && S.spots[a.spot]?.surface;
+      if (a.do === "fall") return { id, p: add(p, fwdOf(faceAt(id, t)), -0.8 * bs), face: faceAt(id, t), s: bs, kind: "person", head: 0.35 * bs };
+      return { id, p, face: faceAt(id, t) + (sleeping ? 0.6 : 0), s: bs, kind: "person", head: sleeping ? head - 0.32 * bs : head };
+    }
+    const o = O[id];
+    const held = o?.heldBy;
+    if (held) { const hp = posAt(held, t)!; const f = fwdOf(faceAt(held, t)); return { id, p: [hp[0] + f[0] * 0.32, hp[1] + 0.85, hp[2] + f[2] * 0.32], face: faceAt(held, t), s: 1, kind: "prop", head: 0.3, size: sizeOf(id) }; }
+    return { id, p, face: faceAt(id, t), s: 1, kind: VEHICLES[o.kind] ? "vehicle" : "prop", head: 0.3, size: sizeOf(id) };
+  };
+
+  beats.forEach((b, bi) => {
+    const s = b.spec, t0 = b.t0, t1 = beats[bi + 1]?.t0 ?? outroT0;
+    const ty = story.types[b.type];
+    const S = setFor(b.type);
+    const where = `type ${b.type + 1}${b.intro ? " (intro)" : ""}`;
+    // a new set resets everyone's place
+    if (S.id !== curSet) {
+      curSet = S.id;
+      for (const a of Object.values(A)) { a.pos = undefined; a.ride = undefined; a.spot = undefined; }
+      for (const o of Object.values(O)) { o.pos = undefined; }
+      for (const tr of Object.values(tracks)) tr.segs.push({ t0, t1: t0, pts: [[0, -50, 0]], pass: false, face: 0 });
+      curLight = undefined;
+    }
+    if (ty.time) curTime = ty.time;
+    // each vignette stands alone: people and type-made props that the new type does not mention leave the stage
+    if (!b.intro && b.type !== curType) {
+      curType = b.type;
+      const named = new Set(allBeats(ty).flatMap((x) => [...Object.keys(x.cast ?? {}), ...Object.keys(x.props ?? {}), ...([] as string[]).concat(x.on ?? []), ...(x.pop ?? []).map((p) => p.on ?? "")]));
+      const ridden = new Set(allBeats(ty).flatMap((x) => Object.values(x.cast ?? {}).map((a) => a.ride ?? "")));
+      for (const [id, a] of Object.entries(A)) if (!named.has(id) && !(story.cast[id] as { keep?: boolean }).keep) a.gone = true;
+      for (const [id, o] of Object.entries(O)) if (o.owner !== undefined && o.owner !== b.type && !named.has(id) && !ridden.has(id) && !(o.cargo && (named.has(o.cargo) || ridden.has(o.cargo)))) o.gone = true;
+      if (!s.light && !allBeats(ty).some((x) => x.light)) curLight = undefined;
+    }
+    if (s.light) curLight = s.light;
+    // initial props (story level) on the first beat: placed ones first, then cargo on the vehicles
+    if (bi === 0) {
+      for (const [id, p] of Object.entries(story.props ?? {})) {
+        if (O[id] || !p.at) continue;
+        const pl = place(S, p.at, `prop "${id}"`, p.on === "surface");
+        O[id] = { kind: p.kind, pos: pl?.pos, yaw: (p.yaw ?? 0) * D2R + (pl?.face ?? 0), scale: p.scale ?? 1, gone: !!p.gone, color: p.color, color2: p.color2, plate: p.plate, lamps: p.lamps, set: S.id };
+        if (pl) trackOf(id, O[id].yaw).segs.push({ t0: 0, t1: 0, pts: [pl.pos], pass: false, face: O[id].yaw });
+      }
+      for (const [id, p] of Object.entries(story.props ?? {})) {
+        if (O[id] || !p.ride) continue;
+        if (!O[p.ride] || !VEHICLES[O[p.ride].kind]?.rack) { errors.push(`prop "${id}": rides "${p.ride}", which is not a placed vehicle with a rack`); continue; }
+        O[id] = { kind: p.kind, pos: O[p.ride].pos, yaw: 0, scale: p.scale ?? 1, gone: !!p.gone, color: p.color, set: S.id, cargo: p.ride };
+      }
+    }
+    // props placed / changed / driving
+    for (const [id, p] of Object.entries(s.props ?? {})) {
+      const base = story.props?.[id];
+      const st = (O[id] ??= { kind: p.kind ?? base?.kind ?? "kardus", yaw: 0, scale: base?.scale ?? 1, gone: false, color: base?.color, color2: base?.color2, plate: base?.plate, lamps: base?.lamps, set: S.id, owner: base ? undefined : b.type });
+      if (st.gone && p.gone === undefined && st.owner !== undefined) st.gone = false;
+      if (p.kind) st.kind = p.kind;
+      if (p.gone !== undefined) st.gone = p.gone;
+      if (p.color) st.color = p.color;
+      if (p.color2) st.color2 = p.color2;
+      if (p.plate !== undefined) st.plate = p.plate;
+      if (p.lamps !== undefined) st.lamps = p.lamps;
+      if (p.scale) st.scale = p.scale;
+      if (p.ride !== undefined) {
+        if (p.ride && (!O[p.ride] || !VEHICLES[O[p.ride].kind])) errors.push(`${where}: prop ${id} rides "${p.ride}", which is not a placed vehicle`);
+        else if (p.ride && !VEHICLES[O[p.ride].kind].rack) errors.push(`${where}: a ${O[p.ride].kind} has no rack for cargo`);
+        st.cargo = p.ride || undefined;
+        if (st.cargo) { st.pos = O[st.cargo].pos; st.heldBy = undefined; }
+      }
+      const at = p.at ?? p.from;
+      if (at) { const pl = place(S, at, `${where}: prop ${id}`, p.on === "surface"); if (pl) { st.pos = pl.pos; st.yaw = (p.yaw ?? 0) * D2R + pl.face; st.heldBy = undefined; trackOf(id, st.yaw).segs.push({ t0, t1: t0, pts: [pl.pos], pass: false, face: st.yaw }); } }
+      else if (p.yaw !== undefined) st.yaw = p.yaw * D2R;
+      if (p.go) {
+        const dst = place(S, p.go, `${where}: prop ${id} go`);
+        if (dst && st.pos) {
+          const pts: V3[] = [st.pos, ...(p.via ?? []).map((v) => place(S, v, `${where}: prop ${id} via`)?.pos).filter((x): x is V3 => !!x), dst.pos];
+          const T = pathLen(pts) / speedOf(p.speed, true) * (p.pass ? 1 : 1.45);
+          trackOf(id, st.yaw).segs.push({ t0, t1: t0 + Math.max(0.3, T), pts, pass: !!p.pass, face: dst.face });
+          st.pos = dst.pos; st.yaw = dst.face;
+        }
+      }
+    }
+    // persons
+    const keys: Record<string, ActKey[]> = {};
+    const talk: Record<string, [number, number][]> = {};
+    for (const [id, a] of Object.entries(s.cast ?? {})) {
+      const st = A[id];
+      if (a.gone) { st.gone = true; continue; }
+      st.gone = false;
+      if (a.ride !== undefined) {
+        if (a.ride) {
+          const v = O[a.ride];
+          if (!v || !v.pos) { errors.push(`${where}: ${id} rides "${a.ride}" but the vehicle is not placed yet — give it "at" in "props"`); continue; }
+          const seat = a.seat ?? 0;
+          const veh = VEHICLES[v.kind];
+          if (!veh.seats[seat]) errors.push(`${where}: ${id} — seat ${seat} does not exist on a ${v.kind} (${veh.seats.map((x, i) => `${i} ${x.about}`).join(", ") || "no visible seats"})`);
+          const other = castIds.find((o) => o !== id && A[o].ride === a.ride && A[o].seat === seat && !A[o].gone);
+          if (other) errors.push(`${where}: ${id} and ${other} both sit on seat ${seat} of "${a.ride}"`);
+          st.ride = a.ride; st.seat = seat; st.spot = undefined;
+          if (a.at && !a.go) { const pl = place(S, a.at, `${where}: ${id}`); if (pl) { v.pos = pl.pos; v.yaw = pl.face; trackOf(a.ride, v.yaw).segs.push({ t0, t1: t0, pts: [pl.pos], pass: false, face: pl.face }); } }
+          if (a.from) { const pl = place(S, a.from, `${where}: ${id} from`); if (pl) { v.pos = pl.pos; v.yaw = pl.face; trackOf(a.ride, v.yaw).segs.push({ t0, t1: t0, pts: [pl.pos], pass: false, face: pl.face }); } }
+        } else {
+          // get off: stand beside the vehicle (its left side)
+          const v = st.ride ? O[st.ride] : undefined;
+          if (v?.pos) { const p0 = posAt(id, t0) ?? v.pos; st.pos = add(p0, rightOf(v.yaw), -0.65); st.face = v.yaw; trackOf(id, st.face).segs.push({ t0, t1: t0, pts: [st.pos], pass: false, face: st.face }); }
+          st.ride = undefined;
+        }
+      }
+      if (st.ride) {
+        const v = O[st.ride];
+        if (a.go && v?.pos) {
+          const dst = place(S, a.go, `${where}: ${id} go`);
+          if (dst) {
+            const pts: V3[] = [v.pos, ...(a.via ?? []).map((x) => place(S, x, `${where}: ${id} via`)?.pos).filter((x): x is V3 => !!x), dst.pos];
+            const T = pathLen(pts) / speedOf(a.speed, true) * (a.pass ? 1 : 1.45);
+            trackOf(st.ride, v.yaw).segs.push({ t0, t1: t0 + Math.max(0.3, T), pts, pass: !!a.pass, face: typeof a.face === "number" ? a.face * D2R : dst.face });
+            v.pos = dst.pos; v.yaw = dst.face;
+          }
+        }
+      } else {
+        if (a.at || a.from) {
+          const pl = place(S, (a.at ?? a.from)!, `${where}: ${id}`);
+          if (pl) { st.pos = pl.pos; st.face = pl.face; st.spot = pl.seat !== undefined ? (typeof (a.at ?? a.from) === "string" ? (a.at ?? a.from) as string : pl.spot) : undefined; trackOf(id, st.face).segs.push({ t0, t1: t0, pts: [pl.pos], pass: false, face: pl.face }); }
+        }
+        if (a.go) {
+          const dst = place(S, a.go, `${where}: ${id} go`);
+          if (dst && st.pos) {
+            // leaving a seat: start the walk standing beside it (the cut at the beat start hides the step out)
+            if (st.spot && S.spots[st.spot]?.seat !== undefined) {
+              const sp = S.spots[st.spot], r = rightOf(sp.face), f = fwdOf(sp.face);
+              const free = (p: V3) => !S.colliders.some((c) => c.max[1] > 0.25 && c.min[1] < 1.3 && p[0] > c.min[0] - 0.25 && p[0] < c.max[0] + 0.25 && p[2] > c.min[2] - 0.25 && p[2] < c.max[2] + 0.25);
+              const cands: V3[] = [add(sp.pos, r, 0.6), add(sp.pos, r, -0.6), add(sp.pos, f, -0.7), add(sp.pos, r, 0.9), add(sp.pos, r, -0.9)].map((p) => [p[0], floorAt(S, p[0], p[2]), p[2]] as V3);
+              const exit = cands.find(free) ?? cands[0];
+              st.pos = exit;
+              trackOf(id, st.face).segs.push({ t0, t1: t0, pts: [exit], pass: false, face: st.face });
+            }
+            const pts: V3[] = a.via?.length ? [st.pos, ...a.via.map((x) => place(S, x, `${where}: ${id} via`)?.pos).filter((x): x is V3 => !!x), dst.pos] : planWalk(S, st.pos, dst.pos);
+            const sp = speedOf(a.speed, false);
+            const T = pathLen(pts) / sp * (a.pass ? 1 : 1.25);
+            trackOf(id, st.face).segs.push({ t0, t1: t0 + Math.max(0.4, T), pts, pass: !!a.pass, walk: true, run: sp > 2, face: dst.face });
+            st.pos = dst.pos; st.face = dst.face; st.spot = dst.seat !== undefined ? (typeof a.go === "string" ? a.go : dst.spot) : undefined;
+          }
+        }
+      }
+      if (a.do) st.do = a.do;
+      else if (a.ride !== undefined) st.do = a.ride ? "ride" : "stand";
+      if (a.expr) st.expr = a.expr;
+      if (a.hold !== undefined) {
+        if (st.hold && O[st.hold]) O[st.hold].heldBy = undefined;
+        st.hold = a.hold || undefined;
+        // a story prop with no "at" appears in the hand that takes it
+        if (a.hold && !O[a.hold] && story.props?.[a.hold]) { const p = story.props[a.hold]; O[a.hold] = { kind: p.kind, yaw: 0, scale: p.scale ?? 1, gone: false, color: p.color, color2: p.color2, set: S.id }; }
+        // taking a prop someone else holds (a "give" answered by a "hold"): the giver lets go
+        if (a.hold) for (const o of castIds) if (o !== id && A[o].hold === a.hold) { A[o].hold = undefined; if (A[o].do === "give" || A[o].do === "hold" || A[o].do === "carry") A[o].do = "stand"; }
+        if (a.hold && O[a.hold]) { O[a.hold].heldBy = id; if (!O[a.hold].pos) O[a.hold].pos = st.pos ?? [0, 0, 0]; }
+        if (a.hold && !a.do && (ACTIONS[st.do]?.uses ?? "none") === "none") st.do = (LIB[O[a.hold]?.kind]?.hold?.hand === "both" ? "carry" : "hold");
+      }
+      if ((st.do === "ride-brake" || st.do === "ride-paddle") && !st.ride) warnings.push(`${where}: ${id} does "${st.do}" without riding a vehicle`);
+      keys[id] = [];
+      for (const th of a.then ?? []) {
+        let tt: number;
+        if (typeof th.at === "number") tt = t0 + th.at;
+        else tt = wordTime(nIntroLine + b.type, th.at, 0, `${where}: ${id} then`).t;
+        keys[id].push({ t: tt, do: th.do ?? "", expr: th.expr ?? "", toId: th.to });
+      }
+      if (a.says) (talk[id] ??= []).push([t0 + 0.1, t1 - 0.1]);
+    }
+    // facing toward people / props / places: after everyone in the beat is placed
+    for (const [id, a] of Object.entries(s.cast ?? {})) {
+      const st = A[id];
+      if (a.gone) continue;
+        if (a.face !== undefined && !st.ride) {
+          const p = posAt(id, t1 - 0.01) ?? st.pos;
+          if (p) {
+            if (typeof a.face === "number") st.face = a.face * D2R;
+            else if (a.face !== "front") { const q = posAt(a.face, t0) ?? (S.spots[a.face]?.pos ?? null); if (q) st.face = yawTo(p, q); else warnings.push(`${where}: ${id} faces "${a.face}", which is not placed yet`); }
+            const tr = tracks[id];
+            if (tr?.segs.length) { const last = tr.segs[tr.segs.length - 1]; if (last.t1 <= t0 + 1e-6 && last.pts.length === 1) last.face = st.face; else if (last.t1 > t0) last.face = st.face; else tr.segs.push({ t0, t1: t0, pts: [p], pass: false, face: st.face }); }
+          }
+        }
+    }
+    // a person standing inside a parked vehicle / big prop (same place, no offset): it would pass through it
+    for (const [pid, o] of Object.entries(O)) {
+      if (o.gone || o.heldBy || o.cargo || !o.pos || o.set !== S.id || (!VEHICLES[o.kind] && Math.max(...sizeOf(pid)) < 0.6)) continue;
+      const sz = sizeOf(pid);
+      for (const id of castIds) {
+        const st = A[id];
+        if (st.gone || st.ride || (st.spot && S.spots[st.spot]?.seat !== undefined) || clashWarned.has(id + "|" + pid)) continue;
+        for (const t of [t0 + 0.01, t1 - 0.01]) {
+          const pp = posAt(id, t), op = posAt(pid, t);
+          if (!pp || !op || (tracks[id] && movingIn(id, t - 0.2, t + 0.2))) continue;
+          const yaw = faceAt(pid, t), d: V3 = [pp[0] - op[0], 0, pp[2] - op[2]];
+          const lx = Math.abs(d[0] * Math.cos(yaw) - d[2] * Math.sin(yaw)), lz = Math.abs(d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw));
+          if (lx < sz[0] / 2 + 0.2 && lz < sz[2] / 2 + 0.2) {
+            clashWarned.add(id + "|" + pid);
+            warnings.push(`${where}: ${id} stands inside ${pid} (a ${o.kind}) — they share a place; offset one of them, e.g. "at": { "at": "${((a) => (typeof a === "string" ? a : a?.at))(s.cast?.[id]?.at ?? s.cast?.[id]?.go) ?? "<place>"}", "side": ${(Math.max(sz[0], sz[2]) / 2 + 0.6).toFixed(1)} } (side + = the place's own right, as someone standing there facing its way; ahead + = forward)`);
+            break;
+          }
+        }
+      }
+    }
+    // pops → marks
+    const marks: PMark[] = [];
+    for (const p of s.pop ?? []) {
+      const pt0 = p.at === undefined ? t0 + 0.22 : typeof p.at === "number" ? t0 + p.at : wordTime(nIntroLine + b.type, p.at, 0, `${where}: pop`).t;
+      const pt1 = p.until === undefined ? t1 : typeof p.until === "number" ? t0 + p.until : wordTime(nIntroLine + b.type, p.until, 0, `${where}: pop until`).t;
+      const on = p.on ?? ([] as string[]).concat(s.on ?? [])[0] ?? Object.keys(s.cast ?? {})[0] ?? prevOn[0] ?? "";
+      const text = p.text ?? POP_TEXT[p.kind] ?? "?";
+      marks.push({ kind: p.kind, text, on, t0: pt0, t1: Math.max(pt1, pt0 + 0.4), color: p.color, side: p.side === "left" ? -1 : p.side === "right" ? 1 : 0 as unknown as 1, sound: p.sound ?? (p.kind === "sfx" ? sfxSound(text) : POP_SOUND[p.kind]) });
+      if (p.kind === "bubble" && castIds.includes(on)) (talk[on] ??= []).push([pt0, Math.min(pt1, pt0 + 1.3)]);
+    }
+
+    // people in this shot (on the current set)
+    const present = castIds.filter((id) => !A[id].gone && (A[id].pos || A[id].ride) && posAt(id, t0 + 0.01));
+    let on = ([] as string[]).concat(s.on ?? []);
+    if (!on.length) {
+      const named = Object.keys(s.cast ?? {}).filter((id) => present.includes(id));
+      on = named.length ? named.slice(0, b.auto ? 1 : 3) : prevOn.filter((id) => present.includes(id) || propIds.has(id));
+      if (!on.length) on = present.slice(0, 1);
+    }
+    on = on.filter((id) => posAt(id, t0 + 0.01));
+    // a sleeper at a desk hides the face in the arms: frame them medium, not in a close-up
+    const kindAsked: ShotKind | undefined = s.shot && (s.shot === "close" || s.shot === "reaction") && on.length === 1 && A[on[0]]?.do === "sleep" && A[on[0]].spot && S.spots[A[on[0]].spot!]?.surface ? "medium" : s.shot;
+    let kind: ShotKind = kindAsked ?? (b.intro ? "establish" : on.some((id) => propIds.has(id) && !VEHICLES[O[id]?.kind]) ? "insert" : (["medium", "close", "medium", "reaction"] as ShotKind[])[bi % 4]);
+    if (!on.length && !b.intro) kind = "establish";
+    // the camera reference time: the shot's middle (movers are framed there and followed)
+    const tRef = (t0 + t1) / 2;
+    const subj: Subj[] = on.map((id) => subjOf(id, tRef, S));
+    const activeX = extras.filter((x) => x.set === S.id && x.from < t1 - 0.3 && x.until > t0 + 0.01);
+    const body = isBuilt(S.id);
+    const skipVeh = new Set(on.map((id) => A[id]?.ride).filter(Boolean) as string[]);
+    const occ: Occ[] = [
+      ...present.filter((id) => !on.includes(id)).flatMap((id) => {
+        const p = posAt(id, tRef)!;
+        // built sets: the whole upper body (head, shoulders, chest) at its real height (seated / riding too)
+        if (body) { const q = subjOf(id, tRef, S), k = q.s; return [{ c: add(q.p, [0, q.head, 0]), r: 0.19 * k, id }, { c: add(q.p, [0, q.head - 0.29 * k, 0]), r: 0.24 * k, id }, { c: add(q.p, [0, q.head - 0.55 * k, 0]), r: 0.22 * k, id }, { c: add(p, [0, 0.8 * k, 0]), r: 0.2, id }]; }
+        return [{ c: add(p, [0, 1.3 * buildOf(id), 0]), r: 0.24, id }, { c: add(p, [0, 0.8 * buildOf(id), 0]), r: 0.2, id }];
+      }),
+      ...activeX.flatMap(extraOcc),
+      ...Object.entries(O).filter(([id, o]) => o.pos && !o.gone && !o.heldBy && !o.cargo && !on.includes(id) && !skipVeh.has(id) && o.set === S.id).flatMap(([id, o]) => {
+        const sz = sizeOf(id), p = posAt(id, tRef) ?? o.pos!;
+        if (VEHICLES[o.kind]) { const f = fwdOf(faceAt(id, tRef)), n = Math.max(1, Math.round(sz[2] / sz[0])); return Array.from({ length: n }, (_, k) => ({ c: add(add(p, f, ((k + 0.5) / n - 0.5) * sz[2]), [0, sz[1] * 0.45, 0]), r: Math.max(sz[0], sz[1]) * 0.5, id })); }
+        return Math.max(...sz) > 0.5 ? [{ c: add(p, [0, sz[1] * 0.5, 0]), r: Math.max(...sz) * 0.55, id }] : [];
+      }),
+    ];
+    if (kind === "wide" && subj[0] && subj.length < 3) {
+      for (const x of activeX.filter((x) => Math.hypot(x.pos[0] - subj[0].p[0], x.pos[2] - subj[0].p[2]) < 3.5).slice(0, 3)) subj.push({ id: x.id, p: x.pos, face: x.face, s: 1, kind: "person", head: x.seat !== undefined ? x.seat + 0.83 : 1.57 });
+    }
+    const over = s.over && posAt(s.over, tRef) ? { id: s.over, p: posAt(s.over, tRef)!, face: faceAt(s.over, tRef), s: buildOf(s.over), kind: "person" as const, head: 1.57 * buildOf(s.over) } : undefined;
+    if (kind === "ots" && !over) kind = "close";
+    let cam;
+    if (b.intro) {
+      // the set with type 1's people in it (high and wide); the set's own view when nobody is placed yet
+      const v = S.views.establish;
+      // a built set opens on the action (a wide on type 1's people), a ready set on its establishing view
+      const c = subj.length ? solveShot(body ? "wide" : "establish", subj, S, occ, { aspect: opts.aspect, move: "push", ...(body ? { body } : {}) }) : null;
+      cam = c && c.vis >= 0.75 && !c.note ? c : { a: v.a, b: v.b, vis: 1, box: 30, az: 0 };
+    } else cam = solveShot(kind, subj, S, occ, { aspect: opts.aspect, prevAz, prevId, side: s.side, move: s.move ?? (on.some((id) => movingIn(id, t0, t1)) ? "push" : undefined), i: bi, prevMove, over, ...(body ? { body } : {}) });
+    if (!b.intro && ((cam as { note?: string }).note || cam.vis < 0.75)) warnings.push(`${where} (${t0.toFixed(1)} s, ${kind} on ${on.join("+") || "-"}): the camera could not see clearly${(cam as { note?: string }).note ? ` (${(cam as { note?: string }).note})` : ""} — move people apart, pick another place or shot`);
+    prevAz = cam.az; prevId = on[0]; prevOn = on; prevKind = kind; prevMove = (cam as { move?: string }).move;
+    // follow a moving subject: medium / close keep the offset, wide / establish pan
+    const mover = on.find((id) => movingIn(id, t0, t1));
+    let follow = mover && !b.intro ? { id: A[mover]?.ride ?? mover, tRef, kPos: kind === "wide" || kind === "establish" || kind === "top" ? 0.3 : 1 } : undefined;
+    // the camera is carried along the mover's path, but it was only solved at the shot's middle: a walk up to a counter
+    // or a wall would carry it into the set. Carry it less (down to a pan) until the whole shot stays outside.
+    if (follow) {
+      const fid = follow.id, p0 = posAt(fid, tRef);
+      const hits = (kp: number) => !!p0 && [0, 0.2, 0.4, 0.6, 0.8, 1].some((u) => {
+        const p = posAt(fid, t0 + (t1 - t0) * u); if (!p) return false;
+        const c = [0, 1, 2].map((i) => cam.a.pos[i] + (cam.b.pos[i] - cam.a.pos[i]) * u + (p[i] - p0[i]) * kp);
+        return c[0] < S.bounds.min[0] || c[0] > S.bounds.max[0] || c[2] < S.bounds.min[2] || c[2] > S.bounds.max[2] ||
+          S.colliders.some((q) => c[0] > q.min[0] - 0.2 && c[0] < q.max[0] + 0.2 && c[1] > q.min[1] - 0.2 && c[1] < q.max[1] + 0.2 && c[2] > q.min[2] - 0.2 && c[2] < q.max[2] + 0.2);
+      });
+      if (hits(follow.kPos)) follow = { ...follow, kPos: [0.6, 0.3, 0].find((kp) => kp < follow!.kPos && !hits(kp)) ?? 0 };
+    }
+
+    // actors of the shot
+    const actors: PActor[] = present.map((id, k) => {
+      const st = A[id];
+      const look = resolveLook(story.cast[id].preset, story.cast[id].look) as unknown as Record<string, unknown>;
+      const ks: ActKey[] = [{ t: t0, do: st.do, expr: st.expr, toId: s.cast?.[id]?.to }, ...(keys[id] ?? [])];
+      for (const kk of keys[id] ?? []) { if (kk.do) st.do = kk.do; if (kk.expr) st.expr = kk.expr; }
+      let mount: PMount = { kind: "stand" };
+      if (st.ride) mount = { kind: "ride", veh: st.ride, seat: st.seat };
+      else if (st.spot && S.spots[st.spot]?.seat !== undefined) mount = { kind: "sit", seatY: S.spots[st.spot].seat, surface: S.spots[st.spot].surface };
+      // held props: the story prop + the props an action brings along (phone, plate, glass …)
+      const hold: string[] = [];
+      if (st.hold && O[st.hold] && !O[st.hold].gone) hold.push(st.hold);
+      const used = new Set(hold.map((h) => LIB[O[h].kind]?.hold?.hand ?? "R"));
+      for (const kk of ks) for (const kind2 of AUTO_PROPS[kk.do] ?? []) {
+        const hand = LIB[kind2]?.hold?.hand ?? "R";
+        if (used.has(hand) || used.has("both") || (hand === "both" && used.size)) continue;
+        const pid = `${id}~${kind2}`;
+        autoProps[pid] = { kind: kind2, by: id, hand };
+        if (!hold.includes(pid)) hold.push(pid);
+        used.add(hand);
+      }
+      return { id, look, pos: posAt(id, t0 + 0.01)!, face: faceAt(id, t0 + 0.01), track: st.ride ? undefined : tracks[id] ? id : undefined, mount, keys: ks, hold, talk: talk[id] ?? [], seed: k + 1 };
+    });
+    for (const x of activeX) actors.push({ id: x.id, look: x.look, pos: x.pos, face: x.face, mount: x.seat !== undefined ? { kind: "sit", seatY: x.seat, surface: x.surface } : { kind: "stand" }, keys: [{ t: t0, do: x.do, expr: x.expr }], hold: AUTO_PROPS[x.do] ? [`${x.id}~${AUTO_PROPS[x.do][0]}`] : [], talk: x.do === "talk" ? [[t0, t1]] : [], seed: x.seed, extra: true });
+    for (const x of activeX) if (AUTO_PROPS[x.do]) autoProps[`${x.id}~${AUTO_PROPS[x.do][0]}`] = { kind: AUTO_PROPS[x.do][0], by: x.id, hand: LIB[AUTO_PROPS[x.do][0]]?.hold?.hand ?? "R" };
+    const stack: Record<string, number> = {};
+    const props: PProp[] = Object.entries(O).filter(([, o]) => !o.gone && o.set === S.id && (o.pos || o.heldBy || o.cargo)).map(([id, o]) => {
+      let cargo: PProp["cargo"];
+      if (o.cargo && O[o.cargo]) { const y = stack[o.cargo] ?? 0; cargo = { veh: o.cargo, y }; stack[o.cargo] = y + (LIB[o.kind]?.size[1] ?? 0.3) * o.scale; }
+      return {
+        id, kind: o.kind, pos: o.pos ?? [0, 0, 0], yaw: o.yaw, scale: o.scale, color: o.color, color2: o.color2, plate: o.plate, lamps: o.lamps, cargo,
+        held: o.heldBy ? { by: o.heldBy, hand: LIB[o.kind]?.hold?.hand ?? "R" } : undefined, track: tracks[id] && !o.heldBy && !o.cargo ? id : undefined,
+      };
+    });
+    for (const a of actors) for (const h of a.hold) if (autoProps[h]) props.push({ id: h, kind: autoProps[h].kind, pos: a.pos, yaw: a.face, scale: 1, held: { by: a.id, hand: autoProps[h].hand }, auto: true });
+    const sounds = (s.sound ?? []).map((k) => ({ t: t0 + 0.05, kind: k }));
+    shots.push({
+      i: shots.length, t0: +t0.toFixed(3), t1: +t1.toFixed(3), kind, type: b.intro ? -1 : b.type, set: S.id, a: cam.a, b: cam.b, follow, shadowAt: [cam.a.target[0], 0, cam.a.target[2]], shadowBox: cam.box,
+      // a punchline freeze lets a gesture that starts on this cut land first (blend 0.25 s + the action's own ramp):
+      // freezing mid-swing stops a fast-moving hand in one frame
+      time: curTime, actors, props, marks, freeze: s.freeze ? +Math.min(t0 + (Object.values(s.cast ?? {}).some((a) => a.do) ? 0.5 : 0.15), t1 - 0.12).toFixed(3) : undefined, light: curLight, vis: +cam.vis.toFixed(2), sounds,
+    });
+  });
+  if (errors.length) throw new Error("the story cannot be built yet:\n  - " + errors.join("\n  - "));
+  void prevKind;
+
+  // outro: a fresh wide of the last type's people, frozen, under the closing card (faces stay above the card)
+  if (oText && shots.length) {
+    const L = shots[shots.length - 1];
+    const S = SETS[L.set];
+    const tf = Math.min(L.freeze ?? outroT0, outroT0);
+    const ids = L.actors.filter((a) => !a.extra).map((a) => a.id).filter((id) => posAt(id, tf));
+    const subj = ids.slice(0, 4).map((id) => subjOf(id, tf, S));
+    const occ: Occ[] = L.actors.filter((a) => a.extra).flatMap((a) => extraOcc({ id: a.id, pos: a.pos, seat: a.mount.kind === "sit" ? a.mount.seatY : undefined }));
+    const body = isBuilt(S.id);
+    const c = subj.length ? solveShot("wide", subj, S, occ, { aspect: opts.aspect, move: "push", prevAz, prevId, maxHeadY: opts.aspect > 1 ? 0.62 : 0.64, ...(body ? { body } : {}) }) : null;
+    const cam = c && c.vis >= 0.5 ? c : { a: L.b, b: L.b, box: L.shadowBox };
+    if (body && (!c || c.vis < 1)) warnings.push(`outro (${outroT0.toFixed(1)} s, group shot of ${ids.slice(0, 4).join("+")}): someone's body hides ${ids[0]}'s face — move the last type's people apart (or end on fewer people), then check the last still`);
+    shots.push({ ...L, i: shots.length, t0: +outroT0.toFixed(3), t1: duration, kind: "wide", a: cam.a, b: cam.b, shadowAt: [cam.a.target[0], 0, cam.a.target[2]], shadowBox: cam.box, follow: undefined, freeze: +Math.max(tf - 0.02, L.t0 + 0.02).toFixed(3), marks: [], sounds: [], type: -2 });
+  }
+  const types: PType[] = story.types.map((ty, i) => ({ n: i + 1, text: ty.text, t0: +typeT0[i].toFixed(3), t1: +typeT1[i].toFixed(3) }));
+  return {
+    id: story.id, title: story.title, header, theme: story.theme ?? set0.theme, duration, aspect: opts.aspect, shots, types, tracks,
+    outro: oText ? { text: oText, t0: +outroT0.toFixed(3) } : undefined, intro: typeT0[0] > 0.01 ? { t1: typeT0[0] } : undefined,
+    words: words.map(({ w, t0, t1 }) => ({ w, t0, t1 })), lines, voice: opts.voice, audio: opts.audio, look: story.look, built: Object.keys(built).length ? built : undefined, warnings,
+  };
+};
+
+export type { Seg };
+
+==== 27628 project/src/tipikal/sets/Jalan.tsx
+// Indonesian street set — low-poly, flat real colours, built from a data layout (STREET in ../set.ts):
+// asphalt road along x with dashed centre line, black-and-white painted curbs, sidewalks, ruko shophouses with
+// generic shop signs, houses with fences, a warung with snack strips and galon, a gang arch, electric poles,
+// trees, a traffic light with countdown, zebra crossing + stop line, puddles. No brands, no real places.
+import React, { useMemo } from "react";
+import { CanvasTexture, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, SphereGeometry, LinearMipmapLinearFilter, RepeatWrapping, Shape, SRGBColorSpace } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { at, basis, flat, lamp, M, stick, toon } from "../../kits/tipikal/mats.ts";
+import { hash, type V3 } from "../../kits/tipikal/math.ts";
+import { F_SIGN } from "../../kits/tipikal/fonts.ts";
+
+import type { Bldg, StreetLayout } from "./jalan.ts";
+
+// ------------------------------------------------------------------ textures
+const texCache = new Map<string, CanvasTexture>();
+export const canvasTex = (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) => {
+  const hit = texCache.get(key);
+  if (hit) return hit;
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  draw(cv.getContext("2d")!);
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  t.minFilter = LinearMipmapLinearFilter;
+  if (repeat) {
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.repeat.set(repeat[0], repeat[1]);
+  }
+  texCache.set(key, t);
+  return t;
+};
+export const signTex = (text: string, bg: string, fg = "#ffffff", w = 512, h = 128) =>
+  canvasTex(`sign|${text}|${bg}|${fg}|${w}x${h}`, w, h, (g) => {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = fg;
+    g.lineWidth = h * 0.06;
+    g.strokeRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16);
+    g.fillStyle = fg;
+    let size = h * 0.66;
+    g.font = `800 ${size}px ${F_SIGN}, sans-serif`;
+    while (g.measureText(text).width > w * 0.86 && size > 10) {
+      size -= 2;
+      g.font = `800 ${size}px ${F_SIGN}, sans-serif`;
+    }
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, w / 2, h * 0.54);
+  });
+const curbTex = (len: number) => canvasTex(`curb|${len}`, 64, 8, (g) => {
+  g.fillStyle = "#f2f0ea";
+  g.fillRect(0, 0, 64, 8);
+  g.fillStyle = "#26262a";
+  g.fillRect(0, 0, 32, 8);
+}, [len / 1.2, 1]);
+// HD: the road and the sidewalk were one flat colour each (the biggest "game" tell in wide shots). Asphalt = fine
+// aggregate grain + a few patched squares and worn tyre lanes, all within ±6 % of the old colour; sidewalk = laid
+// paving blocks (each block ±3 % in value, thin joints). Seeded, mipmapped + anisotropic (no crawl), flat colours.
+const rnd = (seed: number) => { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); };
+const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16); const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+export const asphaltTex = (lenX: number, lenZ: number, base = "#50535a") => canvasTex(`asphalt|${base}|${lenX.toFixed(1)}|${lenZ.toFixed(1)}`, 512, 512, (g) => {
+  const r = rnd(7);
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  // patched squares (older / newer asphalt)
+  for (let i = 0; i < 3; i++) { g.fillStyle = shade(base, r() < 0.5 ? 0.93 : 1.05); g.fillRect(r() * 460, r() * 460, 50 + r() * 90, 40 + r() * 70); }
+  // aggregate grain: tiny light and dark specks
+  for (let i = 0; i < 9000; i++) { const k = r() < 0.5 ? 0.86 + r() * 0.06 : 1.08 + r() * 0.1; g.fillStyle = shade(base, k); g.fillRect(r() * 512, r() * 512, 1 + r() * 1.6, 1 + r() * 1.6); }
+}, [lenX / 4, lenZ / 4]);
+export const pavingTex = (lenX: number, lenZ: number, base = "#d4cdbf") => canvasTex(`paving|${base}|${lenX.toFixed(1)}|${lenZ.toFixed(1)}`, 256, 256, (g) => {
+  const r = rnd(11), n = 8, w = 256 / n;
+  g.fillStyle = shade(base, 0.84); g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = shade(base, 0.97 + r() * 0.06); g.fillRect(x * w + 1.5, y * w + 1.5, w - 3, w - 3); }
+}, [lenX / 2.4, lenZ / 2.4]);
+const zincTex = () => canvasTex("zinc", 64, 64, (g) => {
+  g.fillStyle = "#a9b0b4";
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = "#8f979c";
+  for (let x = 0; x < 64; x += 8) g.fillRect(x, 0, 3, 64);
+}, [6, 1]);
+
+// ------------------------------------------------------------------ shared geometry
+const GEO = (() => {
+  const box = new RoundedBoxGeometry(1, 1, 1, 1, 0.03);
+  const sharp = new RoundedBoxGeometry(1, 1, 1, 1, 0.004);
+  const cyl = new CylinderGeometry(1, 1, 1, 10, 1);
+  cyl.translate(0, 0.5, 0);
+  const cyl6 = new CylinderGeometry(1, 1, 1, 6, 1);
+  cyl6.translate(0, 0.5, 0);
+  const ico = new IcosahedronGeometry(1, 1);
+  const gable = (() => {
+    const s = new Shape();
+    s.moveTo(-0.5, 0);
+    s.lineTo(0.5, 0);
+    s.lineTo(0, 0.42);
+    s.closePath();
+    const g = new ExtrudeGeometry(s, { depth: 1, bevelEnabled: false });
+    g.translate(0, 0, -0.5);
+    return g;
+  })();
+  const disc = new CylinderGeometry(1, 1, 1, 20, 1);
+  // galon: a 19 L water jug (body + shoulder + neck + cap)
+  const cylHi = new CylinderGeometry(1, 1, 1, 28, 1);
+  cylHi.translate(0, 0.5, 0);
+  return { box, sharp, cyl, cyl6, ico, gable, disc, cylHi };
+})();
+
+/** HD: window glass is glossy — it mirrors the sky dome (the image-based light) instead of being a flat blue panel */
+const GLASS = 0.07;
+const shadeOf = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16); const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, "0"); return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`; };
+const B = (p: V3, s: V3, c: string, k?: string, rough = 0.9) => <M key={k} g={GEO.sharp} m={at(p, s)} material={flat(c, rough, false)} />;
+
+// ------------------------------------------------------------------ pieces
+/** A galon (19 L jug, translucent-blue look as flat colours) standing on y = 0 at p. */
+export const Galon: React.FC<{ p: V3; tilt?: number }> = ({ p, tilt = 0 }) => (
+  <group position={p} rotation={[0, 0, tilt]}>
+    <M g={GEO.cyl} m={at([0, 0, 0], [0.135, 0.36, 0.135])} material={toon("#7fc3e8")} />
+    <M g={GEO.cyl} m={at([0, 0.36, 0], [0.11, 0.05, 0.11])} material={toon("#6db5df")} />
+    <M g={GEO.cyl} m={at([0, 0.41, 0], [0.045, 0.06, 0.045])} material={toon("#7fc3e8")} />
+    <M g={GEO.cyl} m={at([0, 0.465, 0], [0.05, 0.03, 0.05])} material={toon("#2f6fd0")} />
+    {[0.09, 0.2, 0.31].map((y) => <M key={y} g={GEO.cyl} m={at([0, y, 0], [0.139, 0.018, 0.139])} material={toon("#9fd3f0")} />)}
+  </group>
+);
+export const GALON_H = 0.495;
+/** warung bench: top height (world) and its offset from the warung front */
+export const BENCH_TOP = 0.52;
+export const GALON_R = 0.139;
+
+const Ruko: React.FC<{ b: Extract<Bldg, { kind: "ruko" }>; edge: number }> = ({ b, edge }) => {
+  const sd = b.side, d = 7, floors = b.floors ?? 2, h = floors * 3.3 + 0.6;
+  const fz = sd * edge; // facade plane
+  const cz = fz + sd * d / 2;
+  const trim = b.trim ?? "#f4f1e8";
+  const out: React.ReactNode[] = [];
+  out.push(B([b.x, h / 2, cz], [b.w - 0.12, h, d], b.color, "body"));
+  // ground floor opening: dark shop interior + shutter
+  const ow = b.w - 1.0, oh = 2.7;
+  out.push(B([b.x, oh / 2 + 0.16, fz + sd * 0.12], [ow, oh, 0.3], "#3d3631", "open"));
+  const sh = b.shutter ?? 0.35;
+  out.push(<M key="sh" g={GEO.sharp} m={at([b.x, 0.16 + oh - (oh * sh) / 2, fz - sd * 0.02], [ow, oh * sh, 0.06])} material={flat("#b9bdc1", 0.6, false)} />);
+  // shelves inside (colourful goods) when open enough
+  if (sh < 0.6) {
+    for (let i = 0; i < 4; i++) {
+      const hx = b.x - ow / 2 + 0.5 + (i * (ow - 1)) / 3;
+      out.push(B([hx, 0.62, fz - sd * 0.22], [0.7, 0.9, 0.36], ["#e2563d", "#f2c230", "#3fa45b", "#3b7ad0"][(i + Math.round(b.x)) % 4], "g" + i));
+    }
+  }
+  // sign board
+  if (b.sign) {
+    out.push(
+      <mesh key="sign" position={[b.x, 3.35, fz - sd * 0.08]} rotation={[0, sd > 0 ? Math.PI : 0, 0]} castShadow>
+        <boxGeometry args={[b.w - 0.7, 0.9, 0.1]} />
+        <meshStandardMaterial attach="material-0" color={b.signColor ?? "#c8352e"} />
+        <meshStandardMaterial attach="material-1" color={b.signColor ?? "#c8352e"} />
+        <meshStandardMaterial attach="material-2" color={b.signColor ?? "#c8352e"} />
+        <meshStandardMaterial attach="material-3" color={b.signColor ?? "#c8352e"} />
+        <meshStandardMaterial attach="material-4" map={signTex(b.sign, b.signColor ?? "#c8352e")} roughness={0.8} />
+        <meshStandardMaterial attach="material-5" map={signTex(b.sign, b.signColor ?? "#c8352e")} roughness={0.8} />
+      </mesh>,
+    );
+  }
+  // upper floors: windows + balcony slab
+  for (let f = 1; f < floors; f++) {
+    const y = f * 3.3 + 1.6;
+    out.push(B([b.x, f * 3.3 + 0.05, fz - sd * 0.35], [b.w - 0.3, 0.14, 0.75], trim, "slab" + f));
+    for (const wx of [-0.25, 0.25]) {
+      out.push(B([b.x + wx * b.w, y, fz - sd * 0.01], [b.w * 0.32, 1.5, 0.08], trim, `wf${f}${wx}`));
+      out.push(B([b.x + wx * b.w, y, fz - sd * 0.04], [b.w * 0.26, 1.3, 0.06], "#3c5568", `wg${f}${wx}`, GLASS));
+      // HD: a real sill under the window and a mullion
+      out.push(B([b.x + wx * b.w, y - 0.8, fz - sd * 0.08], [b.w * 0.36, 0.07, 0.2], shadeOf(trim, 0.86), `ws${f}${wx}`));
+      out.push(B([b.x + wx * b.w, y, fz - sd * 0.075], [0.05, 1.3, 0.03], trim, `wm${f}${wx}`));
+    }
+    // HD: an outdoor AC unit on one side (every Indonesian ruko has one)
+    if (hash(b.x * 3 + f) > 0.45) {
+      const ax = b.x + (hash(b.x + f) > 0.5 ? 1 : -1) * b.w * 0.44;
+      out.push(B([ax, f * 3.3 + 2.75, fz - sd * 0.2], [0.62, 0.42, 0.26], "#e9e9e4", `ac${f}`, 0.6));
+      out.push(B([ax + 0.08, f * 3.3 + 2.75, fz - sd * 0.335], [0.32, 0.32, 0.01], "#9da3a8", `acg${f}`, 0.6));
+    }
+    // railing
+    out.push(B([b.x, f * 3.3 + 0.62, fz - sd * 0.7], [b.w - 0.35, 0.06, 0.06], "#2f3236", "rail" + f));
+    for (let i = 0; i <= 6; i++) out.push(B([b.x - (b.w - 0.4) / 2 + (i * (b.w - 0.4)) / 6, f * 3.3 + 0.36, fz - sd * 0.7], [0.04, 0.55, 0.04], "#2f3236", `rb${f}${i}`));
+  }
+  // parapet band
+  out.push(B([b.x, h + 0.2, cz], [b.w, 0.4, d + 0.1], trim, "par"));
+  // HD: the facade reads as built, not as a coloured box — pilasters at the party walls, a dark plinth, a cornice
+  // lip under the parapet, a water tank (toren) on the roof
+  for (const e of [-1, 1]) out.push(B([b.x + e * (b.w / 2 - 0.2), h / 2, fz - sd * 0.05], [0.3, h, 0.1], trim, "pil" + e));
+  for (const e of [-1, 1]) out.push(B([b.x + e * (ow / 2 + (b.w - ow) / 4), 0.36, fz - sd * 0.035], [(b.w - ow) / 2 - 0.02, 0.4, 0.07], "#5d5a57", "pl" + e));
+  out.push(B([b.x, h - 0.05, fz - sd * 0.1], [b.w + 0.04, 0.12, 0.2], shadeOf(trim, 0.9), "cor"));
+  if (hash(b.x * 7) > 0.35) {
+    const tx = b.x + (hash(b.x * 5) - 0.5) * b.w * 0.5, tz = cz + sd * 1.5;
+    out.push(<M key="tank" g={GEO.cylHi} m={at([tx, h + 0.4, tz], [0.55, 1.15, 0.55])} material={flat(hash(b.x * 11) > 0.5 ? "#2f7fc4" : "#e58a2a", 0.55, false)} />);
+    out.push(<M key="tankl" g={GEO.cylHi} m={at([tx, h + 1.55, tz], [0.25, 0.12, 0.25])} material={flat("#2b2d31", 0.6, false)} />);
+    for (const e of [-1, 1]) out.push(B([tx + e * 0.4, h + 0.42, tz], [0.08, 0.04, 1.2], "#7d8086", "tf" + e, 0.6));
+  }
+  return <group>{out}</group>;
+};
+
+const Rumah: React.FC<{ b: Extract<Bldg, { kind: "rumah" }>; edge: number }> = ({ b, edge }) => {
+  const sd = b.side, setback = 3.2, d = 7, h = 3.2;
+  const fz = sd * (edge + setback);
+  const cz = fz + sd * d / 2;
+  const out: React.ReactNode[] = [];
+  out.push(B([b.x, h / 2, cz], [b.w - 0.4, h, d], b.color, "body"));
+  out.push(<M key="roof" g={GEO.gable} m={basis([b.x, h, cz], [0, 0, 1], [0, 1, 0], [-1, 0, 0], [d + 1.0, b.w * 0.5, b.w])} material={flat(b.roof ?? "#c4573f", 0.85)} />);
+  // door + windows
+  out.push(B([b.x - b.w * 0.18, 1.05, fz - sd * 0.03], [0.95, 2.1, 0.08], "#7a4a2b", "door"));
+  out.push(B([b.x + b.w * 0.2, 1.6, fz - sd * 0.03], [1.3, 1.1, 0.08], "#f4f1e8", "wf"));
+  out.push(B([b.x + b.w * 0.2, 1.6, fz - sd * 0.06], [1.1, 0.9, 0.06], "#3c5568", "wg", GLASS));
+  // HD: sill, plinth, door frame
+  out.push(B([b.x + b.w * 0.2, 1.02, fz - sd * 0.1], [1.45, 0.07, 0.2], "#e4dccb", "ws"));
+  out.push(B([b.x, 0.18, fz - sd * 0.02], [b.w - 0.38, 0.36, 0.05], shadeOf(b.color, 0.72), "pl"));
+  out.push(B([b.x - b.w * 0.18, 1.1, fz - sd * 0.02], [1.12, 2.26, 0.06], "#f4f1e8", "df"));
+  // front fence: low wall + bars + gate
+  const fc = b.fence ?? "#3f7f5b";
+  const z = sd * (edge + 0.15);
+  out.push(B([b.x, 0.3, z], [b.w, 0.6, 0.2], "#e9e3d6", "fw"));
+  out.push(B([b.x, 1.3, z], [b.w, 0.06, 0.06], fc, "ft"));
+  for (let i = 0; i <= 12; i++) out.push(B([b.x - b.w / 2 + (i * b.w) / 12, 0.95, z], [0.04, 0.7, 0.04], fc, "fb" + i));
+  // yard
+  out.push(B([b.x, 0.08, sd * (edge + setback / 2)], [b.w, 0.16, setback], "#9bbf6a", "yard"));
+  return <group>{out}</group>;
+};
+
+const Warung: React.FC<{ b: Extract<Bldg, { kind: "warung" }>; edge: number }> = ({ b, edge }) => {
+  const sd = b.side, d = 4.5;
+  const fz = sd * (edge + 1.2);
+  const cz = fz + sd * d / 2;
+  const out: React.ReactNode[] = [];
+  out.push(B([b.x, 1.5, cz + sd * 0.6], [b.w, 3.0, d], b.color, "body"));
+  // counter
+  out.push(B([b.x, 0.5, fz - sd * 0.15], [b.w - 0.8, 1.0, 0.6], "#9a6a3f", "cnt"));
+  // glass jars on the counter
+  for (let i = 0; i < 5; i++) out.push(<M key={"jar" + i} g={GEO.cyl} m={at([b.x - 1.0 + i * 0.5, 1.0, fz - sd * 0.2], [0.11, 0.26, 0.11])} material={flat(["#f2c230", "#e2563d", "#7cc4e4", "#f29bbb", "#9bd16c"][i], 0.3, false)} />);
+  // snack strips (renteng) hanging from the roof edge
+  for (let i = 0; i < 9; i++) {
+    const c = ["#e2563d", "#f2c230", "#3fa45b", "#3b7ad0", "#f07c2a", "#e94b6a"][i % 6];
+    out.push(B([b.x - b.w / 2 + 0.5 + (i * (b.w - 1)) / 8, 2.05, fz - sd * 0.5], [0.16, 0.9, 0.02], c, "sn" + i, 0.6));
+  }
+  // posts + zinc roof (lean-to)
+  for (const px of [-b.w / 2 + 0.15, b.w / 2 - 0.15]) out.push(B([b.x + px, 1.35, fz - sd * 0.9], [0.12, 2.7, 0.12], "#7b5634", "post" + px));
+  out.push(
+    <mesh key="roof" position={[b.x, 2.75, fz - sd * 0.1]} rotation={[sd * 0.18, 0, 0]} castShadow receiveShadow>
+      <boxGeometry args={[b.w + 0.4, 0.05, 2.2]} />
+      <meshStandardMaterial map={zincTex()} roughness={0.7} />
+    </mesh>,
+  );
+  // sign on the front of the roof
+  out.push(
+    <mesh key="sign" position={[b.x, 3.3, fz - sd * 1.05]} rotation={[0, sd > 0 ? Math.PI : 0, 0]}>
+      <planeGeometry args={[b.w * 0.7, 0.62]} />
+      <meshStandardMaterial map={signTex(b.sign, "#f4f1e6", "#c8352e")} roughness={0.8} />
+    </mesh>,
+  );
+  out.push(B([b.x - b.w * 0.35, 3.0, fz - sd * 1.05], [0.06, 0.6, 0.06], "#7b5634", "sp1"));
+  out.push(B([b.x + b.w * 0.35, 3.0, fz - sd * 1.05], [0.06, 0.6, 0.06], "#7b5634", "sp2"));
+  // bench + galon rack
+  out.push(B([b.x - 0.6, BENCH_TOP - 0.04, fz - sd * 1.35], [2.0, 0.08, 0.4], "#9a6a3f", "bench"));
+  for (const lx of [-1.45, 0.25]) out.push(B([b.x + lx, (0.16 + BENCH_TOP - 0.08) / 2, fz - sd * 1.35], [0.08, BENCH_TOP - 0.08 - 0.16, 0.34], "#7b5634", "bl" + lx));
+  for (let i = 0; i < 3; i++) out.push(<Galon key={"ga" + i} p={[b.x + b.w / 2 - 0.35 - i * 0.32, 0, fz - sd * 1.0]} />);
+  out.push(<Galon key="ga3" p={[b.x + b.w / 2 - 0.5, GALON_H, fz - sd * 1.0]} />);
+  return <group>{out}</group>;
+};
+
+const Gang: React.FC<{ b: Extract<Bldg, { kind: "gang" }>; edge: number }> = ({ b, edge }) => {
+  const sd = b.side;
+  const z = sd * (edge + 0.2);
+  const out: React.ReactNode[] = [];
+  const half = b.w / 2;
+  // alley floor + side walls going in
+  out.push(B([b.x, 0.075, sd * (edge + 6)], [b.w, 0.15, 12], "#b9b2a5", "floor"));
+  for (const wx of [-half - 0.12, half + 0.12]) out.push(B([b.x + wx, 1.4, sd * (edge + 6)], [0.24, 2.8, 12], "#e6dccb", "wall" + wx));
+  // arch: two pillars + beam with the gang name, red/white bands
+  for (const wx of [-half - 0.15, half + 0.15]) {
+    out.push(B([b.x + wx, 1.6, z], [0.36, 3.2, 0.36], "#f4f1e8", "pil" + wx));
+    out.push(B([b.x + wx, 0.5, z], [0.38, 0.35, 0.38], "#c8352e", "pr" + wx));
+    out.push(B([b.x + wx, 1.6, z], [0.38, 0.3, 0.38], "#c8352e", "pm" + wx));
+  }
+  out.push(
+    <mesh key="beam" position={[b.x, 3.35, z]} rotation={[0, sd > 0 ? Math.PI : 0, 0]} castShadow>
+      <boxGeometry args={[b.w + 0.9, 0.62, 0.32]} />
+      <meshStandardMaterial attach="material-0" color="#c8352e" />
+      <meshStandardMaterial attach="material-1" color="#c8352e" />
+      <meshStandardMaterial attach="material-2" color="#f4f1e8" />
+      <meshStandardMaterial attach="material-3" color="#f4f1e8" />
+      <meshStandardMaterial attach="material-4" map={signTex(b.sign, "#c8352e")} />
+      <meshStandardMaterial attach="material-5" map={signTex(b.sign, "#c8352e")} />
+    </mesh>,
+  );
+  // potted plants inside
+  for (let i = 0; i < 3; i++) {
+    const pz = sd * (edge + 2.5 + i * 2.6);
+    out.push(<M key={"pot" + i} g={GEO.cyl} m={at([b.x + half - 0.35, 0.15, pz], [0.18, 0.35, 0.18])} material={flat("#b8613f", 0.9, false)} />);
+    out.push(<M key={"pl" + i} g={LOBE} m={at([b.x + half - 0.35, 0.75, pz], [0.32, 0.36, 0.32])} material={flat("#4f9a45", 0.92, false)} />);
+  }
+  return <group>{out}</group>;
+};
+
+// HD: a rounded cartoon crown of 8 smooth lobes (darker underneath and inside, lighter on top) on a tapered trunk
+// with two limbs — was 3 faceted icosahedron blobs that read as a low-poly game asset. Same footprint and height.
+const LOBE = new SphereGeometry(1, 28, 20);
+const TRUNK = (() => { const g = new CylinderGeometry(0.62, 1, 1, 16, 1); g.translate(0, 0.5, 0); return g; })();
+const LOBES: [number, number, number, number, number][] = [
+  // x, y, z (around the crown centre), radius, shade (0 = deep inside … 1 = top light)
+  [0, -0.05, 0, 1.0, 0.45], [0.62, -0.22, 0.28, 0.7, 0.2], [-0.6, -0.12, -0.3, 0.72, 0.25], [0.18, -0.3, -0.62, 0.64, 0.15],
+  [-0.3, -0.28, 0.6, 0.62, 0.2], [0.32, 0.42, -0.18, 0.66, 0.85], [-0.36, 0.38, 0.22, 0.62, 0.9], [0.05, 0.62, 0.16, 0.5, 1],
+];
+const leafCol = (base: [number, number, number], k: number) => {
+  const c = base.map((v) => Math.round(v * (0.72 + 0.4 * k)));
+  return "#" + c.map((v) => Math.min(255, v).toString(16).padStart(2, "0")).join("");
+};
+export const CrownTree: React.FC<{ p: V3; seed: number; s?: number }> = ({ p, seed, s = 1 }) => {
+  const h = hash(seed), base: [number, number, number] = h > 0.66 ? [74, 150, 66] : h > 0.33 ? [86, 160, 72] : [66, 140, 64];
+  const rot = h * Math.PI * 2, cs = Math.cos(rot), sn = Math.sin(rot);
+  return (
+    <group position={p} scale={s}>
+      <M g={TRUNK} m={at([0, 0, 0], [0.13, 2.55, 0.13])} material={flat("#6e4a30", 0.9, false)} />
+      <M g={GEO.cyl} m={stick([0, 1.9, 0], [0.5 * cs, 2.6, 0.5 * sn], 0.06)} material={flat("#6e4a30", 0.9, false)} />
+      <M g={GEO.cyl} m={stick([0, 2.1, 0], [-0.45 * sn, 2.75, 0.45 * cs], 0.05)} material={flat("#6e4a30", 0.9, false)} />
+      {LOBES.map(([x, y, z, r, k], i) => {
+        const X = x * cs - z * sn, Z = x * sn + z * cs, j = 0.92 + 0.16 * hash(seed * 7 + i);
+        return <M key={i} g={LOBE} m={at([X * 1.25, 2.95 + y * 1.05, Z * 1.25], [r * 1.0 * j, r * 0.86 * j, r * 1.0 * j])} material={flat(leafCol(base, k), 0.92, false)} />;
+      })}
+    </group>
+  );
+};
+const Tree = CrownTree;
+
+/** Traffic light with countdown. state: which lamp is on; count: number shown (null = blank). Faces −x. */
+export const TrafficLight: React.FC<{ x: number; z: number; armTo: number; state: "red" | "yellow" | "green"; count?: number | null }> = ({ x, z, armTo, state, count }) => {
+  const head = (p: V3, k: string) => (
+    <group key={k} position={p}>
+      {B([0, 0, 0], [0.32, 1.0, 0.36], "#1e1f22", "hb")}
+      {(["red", "yellow", "green"] as const).map((c, i) => {
+        const on = state === c;
+        const col = c === "red" ? (on ? "#ff3b2f" : "#5a1f1c") : c === "yellow" ? (on ? "#ffc21f" : "#5a4a1c") : on ? "#39e07a" : "#1d4a2c";
+        return (
+          <group key={c}>
+            <mesh position={[-0.165, 0.3 - i * 0.3, 0]} rotation={[0, 0, Math.PI / 2]} material={on ? lamp(col) : flat(col, 0.5, false)}>
+              <cylinderGeometry args={[0.1, 0.1, 0.02, 16]} />
+            </mesh>
+            <mesh position={[-0.2, 0.34 - i * 0.3, 0]} material={flat("#1e1f22", 0.8, false)}>
+              <boxGeometry args={[0.08, 0.02, 0.24]} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+  const cnt = count == null ? "" : String(Math.max(0, count)).padStart(2, "0");
+  return (
+    <group>
+      <M g={GEO.cyl} m={at([x, 0, z], [0.09, 5.6, 0.09])} material={flat("#5b6066", 0.6, false)} />
+      <M g={GEO.cyl} m={stick([x, 5.45, z], [x, 5.45, armTo], 0.06)} material={flat("#5b6066", 0.6, false)} />
+      {head([x, 4.95, armTo + Math.sign(z - armTo) * 0.4], "h1")}
+      {head([x - 0.12, 2.9, z], "h2")}
+      <group position={[x - 0.12, 2.9, z + Math.sign(armTo - z) * 0.5]}>
+        {B([0, 0, 0], [0.24, 0.5, 0.62], "#1e1f22", "cb2")}
+        <mesh position={[-0.125, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <planeGeometry args={[0.55, 0.42]} />
+          <meshBasicMaterial map={countTex(cnt)} toneMapped={false} />
+        </mesh>
+      </group>
+      {/* countdown box beside the overhead head */}
+      <group position={[x, 4.95, armTo + Math.sign(z - armTo) * 0.95]}>
+        {B([0, 0, 0], [0.24, 0.5, 0.62], "#1e1f22", "cb")}
+        <mesh position={[-0.125, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <planeGeometry args={[0.55, 0.42]} />
+          <meshBasicMaterial map={countTex(cnt)} toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
+  );
+};
+const countTex = (s: string) => canvasTex("cnt|" + s, 128, 96, (g) => {
+  g.fillStyle = "#111214";
+  g.fillRect(0, 0, 128, 96);
+  g.fillStyle = "#ff3b2f";
+  g.font = `800 84px ${F_SIGN}, monospace`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(s, 64, 52);
+});
+
+const Pole: React.FC<{ p: V3 }> = ({ p }) => (
+  <group position={p}>
+    <M g={GEO.cyl} m={at([0, 0, 0], [0.11, 8.4, 0.11])} material={flat("#9a9c9e", 0.9, false)} />
+    {B([0, 7.9, 0], [0.12, 0.12, 1.6], "#7d7f82", "cross")}
+  </group>
+);
+
+/** Catenary cable between two points (a few straight segments). */
+const Cable: React.FC<{ a: V3; b: V3; sag: number }> = ({ a, b, sag }) => {
+  const pts: V3[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
+  }
+  return <group>{pts.slice(0, -1).map((p, i) => <M key={i} g={GEO.cyl} m={stick(p, pts[i + 1], 0.018)} material={flat("#222326", 0.8, false)} shadow={false} />)}</group>;
+};
+
+// ------------------------------------------------------------------ the street
+export const Street: React.FC<{ L: StreetLayout; range?: [number, number]; light?: "red" | "yellow" | "green"; count?: number | null }> = ({ L, range, light = "red", count = null }) => {
+  const [r0, r1] = range ?? [L.x0, L.x1];
+  const inR = (x: number, pad = 8) => x > r0 - pad && x < r1 + pad;
+  const len = r1 - r0 + 40, mid = (r0 + r1) / 2;
+  const edge = L.roadHalf + 0.2 + L.walk;
+  const cross = L.cross;
+  const items = useMemo(() => L.buildings.filter((b) => inR(b.x, 14)), [L, r0, r1]); // eslint-disable-line react-hooks/exhaustive-deps
+  const segs: [number, number][] = [];
+  // curbs/sidewalks are split around the cross street
+  if (cross && cross.x > mid - len / 2 && cross.x < mid + len / 2) {
+    segs.push([mid - len / 2, cross.x - cross.half]);
+    segs.push([cross.x + cross.half, mid + len / 2]);
+  } else segs.push([mid - len / 2, mid + len / 2]);
+  const out: React.ReactNode[] = [];
+  // ground under everything (beyond the buildings)
+  out.push(B([mid, -0.08, 0], [len + 60, 0.1, 80], "#8f9a6e", "ground"));
+  // asphalt
+  out.push(
+    <mesh key="road" position={[mid, -0.02, 0]} receiveShadow>
+      <boxGeometry args={[len, 0.04, L.roadHalf * 2 + 0.4]} />
+      <meshStandardMaterial map={asphaltTex(len, L.roadHalf * 2 + 0.4)} roughness={0.95} />
+    </mesh>,
+  );
+  if (cross) for (const sd of [1, -1]) out.push(
+    <mesh key={"xroad" + sd} position={[cross.x, -0.02, sd * (L.roadHalf + 0.2 + 20)]} receiveShadow>
+      <boxGeometry args={[cross.half * 2, 0.04, 40]} />
+      <meshStandardMaterial map={asphaltTex(cross.half * 2, 40)} roughness={0.95} />
+    </mesh>,
+  );
+  // centre dashes + edge lines
+  for (let x = Math.floor((mid - len / 2) / 6) * 6; x < mid + len / 2; x += 6) {
+    if (cross && Math.abs(x + 1.5 - cross.x) < cross.half + 1.5) continue;
+    out.push(B([x + 1.5, 0.004, 0], [3, 0.012, 0.14], "#f1efe6", "d" + x, 0.7));
+  }
+  for (const [a, b] of segs) {
+    for (const sd of [1, -1] as const) {
+      const sl = b - a;
+      out.push(B([(a + b) / 2, 0.004, sd * (L.roadHalf - 0.25)], [sl, 0.012, 0.12], "#f1efe6", `el${sd}${a}`, 0.7));
+      // curb (painted black / white) + sidewalk
+      out.push(
+        <mesh key={`curb${sd}${a}`} position={[(a + b) / 2, 0.09, sd * (L.roadHalf + 0.1)]} castShadow receiveShadow>
+          <boxGeometry args={[sl, 0.18, 0.2]} />
+          <meshStandardMaterial map={curbTex(Math.round(sl))} roughness={0.85} />
+        </mesh>,
+      );
+      out.push(
+        <mesh key={`walk${sd}${a}`} position={[(a + b) / 2, 0.08, sd * (L.roadHalf + 0.2 + L.walk / 2)]} castShadow receiveShadow>
+          <boxGeometry args={[sl, 0.16, L.walk]} />
+          <meshStandardMaterial map={pavingTex(sl, L.walk)} roughness={0.9} />
+        </mesh>,
+      );
+    }
+  }
+  // stop line + zebra
+  if (L.stopLine !== undefined) out.push(B([L.stopLine, 0.005, -L.roadHalf / 2], [0.4, 0.012, L.roadHalf - 0.1], "#f1efe6", "stop", 0.7));
+  if (L.zebra) {
+    const [z0, z1] = L.zebra;
+    for (let z = -L.roadHalf + 0.4; z < L.roadHalf - 0.2; z += 0.9) out.push(B([(z0 + z1) / 2, 0.005, z + 0.25], [z1 - z0, 0.012, 0.5], "#f1efe6", "zb" + z, 0.7));
+  }
+  // puddles
+  L.puddles.filter((p) => inR(p.x)).forEach((p, i) =>
+    out.push(<M key={"pd" + i} g={GEO.disc} m={basis([p.x, 0.006, p.z], [1, 0, 0], [0, 1, 0], [0, 0, 1], [p.r * 1.3, 0.012, p.r])} material={flat("#6f8aa0", 0.15, false)} shadow={false} />),
+  );
+  // buildings
+  items.forEach((b, i) => {
+    if (b.kind === "ruko") out.push(<Ruko key={"b" + i} b={b} edge={edge} />);
+    else if (b.kind === "rumah") out.push(<Rumah key={"b" + i} b={b} edge={edge} />);
+    else if (b.kind === "warung") out.push(<Warung key={"b" + i} b={b} edge={edge} />);
+    else out.push(<Gang key={"b" + i} b={b} edge={edge} />);
+  });
+  L.trees.filter((t) => inR(t.x)).forEach((t, i) => out.push(<Tree key={"t" + i} p={[t.x, 0.16, t.side * (L.roadHalf + 1.0)]} seed={i + t.x} />));
+  // poles + cables
+  const poles: V3[] = [];
+  for (let x = L.poles.x0; x <= L.poles.x1; x += L.poles.every) if (inR(x, 30)) poles.push([x, 0.16, L.poles.side * (L.roadHalf + 0.55)]);
+  poles.forEach((p, i) => out.push(<Pole key={"p" + i} p={p} />));
+  poles.slice(0, -1).forEach((p, i) => {
+    const q = poles[i + 1];
+    for (const dz of [-0.7, 0, 0.7]) out.push(<Cable key={`c${i}${dz}`} a={[p[0], 8.05, p[2] + dz]} b={[q[0], 8.05, q[2] + dz]} sag={0.9} />);
+  });
+  if (L.light && inR(L.light.x)) out.push(<TrafficLight key="tl" x={L.light.x} z={L.light.side * (L.roadHalf + 0.6)} armTo={L.light.side * 1.4} state={light} count={count} />);
+  return <group>{out}</group>;
+};

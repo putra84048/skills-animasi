@@ -1,0 +1,124 @@
+{
+  "_note": "GULIR sample, timothy.mp4 section on working harder ('Hidup itu gak selalu adil ... ngetuk mungkin seribu kali pintu ... kerja dua kali lebih pintar / cerdas / keras ... ikhlas ... lo mau ngomong, lo mau berubah ... ada gak satu buku pun yang lo baca setahun ini sampai selesai?').",
+  "style": "gulir",
+  "concept": {
+    "idea": "you say you want to change: show me the one book you finished",
+    "signature": "the slot reel: KERJA DUA KALI LEBIH spins and lands on PINTAR, CERDAS, KERAS, IKHLAS as each is said"
+  },
+  "remove_words": [
+    [
+      117,
+      117
+    ]
+  ],
+  "emphasize": [
+    15,
+    26,
+    65,
+    78
+  ],
+  "end_hold": 1.6,
+  "overlays": [
+    {
+      "type": "Hook",
+      "start": "w:0-0.05",
+      "end": "w:9+0.1",
+      "lines": [
+        {
+          "text": "Hidup itu",
+          "at": "w:0"
+        },
+        {
+          "text": "gak selalu",
+          "at": "w:2"
+        },
+        {
+          "text": "adil",
+          "at": "w:4"
+        }
+      ]
+    },
+    {
+      "type": "Counter",
+      "start": "w:9-0.15",
+      "end": "w:17e+0.1",
+      "from": 1,
+      "to": 1000,
+      "at": "w:9",
+      "toAt": "w:12",
+      "label": "kali pintu"
+    },
+    {
+      "type": "Roller",
+      "start": "w:30-0.1",
+      "end": "w:59e+0.25",
+      "lead": "kerja dua kali lebih",
+      "leadAt": "w:32",
+      "signature": true,
+      "items": [
+        {
+          "text": "pintar",
+          "at": "w:36"
+        },
+        {
+          "text": "cerdas",
+          "at": "w:43"
+        },
+        {
+          "text": "keras",
+          "at": "w:50"
+        },
+        {
+          "text": "ikhlas",
+          "at": "w:55"
+        }
+      ]
+    },
+    {
+      "type": "Prompt",
+      "start": "w:66-0.1",
+      "end": "w:78e+0.1",
+      "text": "mulai dari satu langkah kecil",
+      "at": "w:69"
+    },
+    {
+      "type": "FeedPage",
+      "start": "w:85-0.15",
+      "end": "w:96e+0.45",
+      "lines": [
+        {
+          "text": "lo mau ngomong",
+          "at": "w:85"
+        },
+        {
+          "text": "lo mau berubah",
+          "at": "w:88"
+        },
+        {
+          "text": "tapi apa yang lo lakukan?",
+          "at": "w:91",
+          "key": true
+        }
+      ]
+    },
+    {
+      "type": "Ask",
+      "start": "w:104-0.1",
+      "end": "end",
+      "text": "satu buku sampai selesai?",
+      "at": "w:107",
+      "choices": [
+        {
+          "text": "ada",
+          "at": "w:105"
+        },
+        {
+          "text": "gak",
+          "at": "w:106"
+        }
+      ],
+      "pick": 1,
+      "pickAt": "w:116e+0.6"
+    }
+  ]
+}

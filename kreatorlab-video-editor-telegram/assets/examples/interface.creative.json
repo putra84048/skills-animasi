@@ -1,0 +1,123 @@
+{
+  "_note": "Worked plan for the INTERFACE style on a 32 s talking head about Google Maps going down. The search page is listed before the chat page and starts on the chat's dive flood with enter \"cut\". Word indices, words and compositions are this script's own - never copy them into another video.",
+  "style": "interface",
+  "colour": "original",
+  "concept": {
+    "idea": "the day the app dies, told on the phone itself",
+    "signature": "the chat: 'yaudah, tinggal tanya jalan doang' - and the camera dives into the bubble"
+  },
+  "emphasize": [
+    3,
+    66,
+    67
+  ],
+  "overlays": [
+    {
+      "type": "Notif",
+      "start": "w:11-0.15",
+      "end": "w:21e+0.3",
+      "at": "w:12-0.05",
+      "icon": "wifi-off",
+      "title": "Google Maps-nya mati",
+      "text": "bukan cuma HP kamu, tapi semua orang",
+      "textAt": "w:15",
+      "hide_captions": "window"
+    },
+    {
+      "type": "AppPage",
+      "kind": "search",
+      "start": "w:30e+0.9",
+      "end": "w:58e+0.45",
+      "query": "navigasi",
+      "at": "w:30e+1.5",
+      "items": [
+        {
+          "icon": "car",
+          "text": "driver online",
+          "sub": "mengandalkan navigasi",
+          "at": "w:35"
+        },
+        {
+          "icon": "package",
+          "text": "kurir",
+          "sub": "mengantarkan puluhan paket",
+          "at": "w:42"
+        },
+        {
+          "icon": "map-pin",
+          "text": "wisatawan",
+          "sub": "gak tahu nama jalan",
+          "at": "w:49"
+        }
+      ],
+      "enter": "cut",
+      "enterDur": 0.01
+    },
+    {
+      "type": "AppPage",
+      "kind": "chat",
+      "start": "w:22-0.4",
+      "end": "w:30e+1.45",
+      "signature": true,
+      "messages": [
+        {
+          "text": "Google Maps-nya mati",
+          "at": "w:23",
+          "side": "them"
+        },
+        {
+          "text": "yaudah",
+          "at": "w:26",
+          "side": "me"
+        },
+        {
+          "text": "tinggal tanya jalan doang",
+          "at": "w:27",
+          "side": "me"
+        }
+      ],
+      "dive": {
+        "into": "bubble",
+        "at": "w:30e+0.15",
+        "reveal": "iris"
+      }
+    },
+    {
+      "type": "AppPage",
+      "kind": "chat",
+      "start": "w:83e+0.8",
+      "end": "t:999",
+      "enter": "cut",
+      "enterDur": 0.01,
+      "exit": "cut",
+      "push": 1.2,
+      "messages": [
+        {
+          "text": "kamu masih tahu",
+          "at": "w:84",
+          "side": "them"
+        },
+        {
+          "text": "jalan pulang gak?",
+          "at": "w:87",
+          "side": "them"
+        }
+      ]
+    },
+    {
+      "type": "TextZoom",
+      "start": "w:79-0.3",
+      "end": "w:83e+1.5",
+      "text": "24 jam",
+      "at": "w:82",
+      "lead": {
+        "text": "berhenti bekerja selama",
+        "at": "w:79"
+      },
+      "wash": "light",
+      "color": "#2F6BFF",
+      "diveAt": "w:83e+0.2",
+      "reveal": "iris"
+    }
+  ]
+}

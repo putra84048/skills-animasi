@@ -1,0 +1,125 @@
+{
+  "_note": "LIPUTAN sample, timothy.mp4 section imagining a young man's evening ('bayangin ada anak muda ... pulang dari kerjaannya naik motor ... hujan ... lampu merah ... mobil-mobil yang lebih bagus ... kosan ... Instagram ... udah menikah, punya keluarga, keluar negeri ... gak pernah dapet ... bulan ini, bulan depan ... mepet').",
+  "style": "liputan",
+  "concept": {
+    "idea": "a short documentary of one ordinary evening: the ride home in the rain, the comparison, the feed, the month running out",
+    "signature": "the night map: the route home drawn stop by stop on the spoken words, rain coming in on 'hujan', a red light at the last stop"
+  },
+  "remove_words": [
+    [
+      0,
+      4
+    ]
+  ],
+  "emphasize": [
+    18,
+    28,
+    56,
+    94,
+    98
+  ],
+  "end_hold": 1.2,
+  "overlays": [
+    {
+      "type": "Judul",
+      "start": "w:6-0.1",
+      "end": "w:13-0.15",
+      "kicker": "bayangin",
+      "kickerAt": "w:8",
+      "title": "anak muda",
+      "at": "w:10"
+    },
+    {
+      "type": "RutePage",
+      "start": "w:13-0.1",
+      "end": "w:30e+0.3",
+      "signature": true,
+      "kicker": "pulang",
+      "kickerAt": "w:13",
+      "stops": [
+        {
+          "text": "kerjaannya",
+          "at": "w:15"
+        },
+        {
+          "text": "hujan",
+          "at": "w:21"
+        },
+        {
+          "text": "lampu merah",
+          "at": "w:27"
+        }
+      ],
+      "rainAt": "w:21"
+    },
+    {
+      "type": "Banding",
+      "start": "w:38-0.1",
+      "end": "w:48e+0.5",
+      "items": [
+        {
+          "text": "mobil-mobil lebih bagus",
+          "at": "w:40"
+        },
+        {
+          "text": "kehidupan gue",
+          "at": "w:45"
+        }
+      ]
+    },
+    {
+      "type": "Lokasi",
+      "start": "w:51-0.1",
+      "end": "w:61-0.1",
+      "text": "kosan",
+      "at": "w:53"
+    },
+    {
+      "type": "LinimasaPage",
+      "start": "w:62-0.1",
+      "end": "w:92e",
+      "title": "teman-teman lu",
+      "titleAt": "w:63",
+      "items": [
+        {
+          "text": "udah menikah",
+          "at": "w:67"
+        },
+        {
+          "text": "punya keluarga",
+          "at": "w:70"
+        },
+        {
+          "text": "keluar negeri",
+          "at": "w:74"
+        },
+        {
+          "text": "gak pernah dapet",
+          "at": "w:86",
+          "miss": true
+        }
+      ]
+    },
+    {
+      "type": "Kalender",
+      "start": "w:101-0.1",
+      "end": "w:119e+0.6",
+      "items": [
+        {
+          "text": "bulan ini",
+          "at": "w:103"
+        },
+        {
+          "text": "bulan depan",
+          "at": "w:106"
+        },
+        {
+          "text": "bulan ini",
+          "at": "w:113"
+        }
+      ],
+      "stamp": "mepet",
+      "stampAt": "w:118"
+    }
+  ]
+}

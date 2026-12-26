@@ -1,0 +1,6 @@
+{"durasi": 16.1, "sfx": [
+ {"t": 0.0, "file": "angin", "gain": -24}, {"t": 2.0, "file": "angin", "gain": -26},
+ {"t": 2.1, "file": "langkah", "gain": -20}, {"t": 2.3, "file": "langkah", "gain": -20},
+ {"t": 4.45, "file": "whoosh", "gain": -18}, {"t": 5.15, "file": "konfeti", "gain": -15}, {"t": 5.15, "file": "pop", "gain": -13},
+ {"t": 7.6, "file": "lampu", "gain": -12}, {"t": 8.7, "file": "tanya", "gain": -22},
+ {"t": 10.25, "file": "kertas", "gain": -16}, {"t": 11.15, "file": "brankas", "gain": -14}, {"t": 11.6, "file": "pop", "gain": -18}, {"t": 12.4, "file": "kaget", "gain": -20}]}

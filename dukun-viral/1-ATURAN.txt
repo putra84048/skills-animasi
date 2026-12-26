@@ -1,0 +1,76 @@
+========================================================
+  ATURAN MAIN  -  baca dulu sebelum tanya
+========================================================
+
+INI BUAT SIAPA
+--------------
+Cuma buat member grup. Jangan sebar ke luar, jangan dijual, jangan
+diupload ulang ke grup lain / channel / marketplace. Kalau ketahuan,
+aksesnya ditutup dan update berikutnya nggak dibagi lagi.
+
+
+WAJIB
+-----
+1. Baca TUTORIAL.txt sampai habis. 90% pertanyaan di grup jawabannya
+   sudah ada di situ.
+
+2. Jangan klik tombol "Update" / "Versi baru tersedia" di dalam
+   aplikasi. Update menimpa file yang sudah dipatch, jadi kuncinya
+   balik terkunci. Kalau sudah terlanjur: jalankan patch-dv.ps1 lagi.
+
+3. Jangan pindah-pindahin folder aplikasinya setelah dipatch. Kalau
+   terpaksa pindah, jalankan patch lagi dengan:
+      powershell -NoProfile -ExecutionPolicy Bypass -File .\patch-dv.ps1 -AppDir "D:\folder\baru"
+
+4. Satu API key Gemini per orang. Jangan patungan, jangan pakai punya
+   orang lain. Kuotanya per akun, kalau dipakai rame-rame dua-duanya
+   kena limit dan video gagal terus.
+
+5. Kalau mau tanya, sertakan:
+   - foto layar error
+   - isi %APPDATA%\Dukun.Viral\catatan-gagal-mulai.txt
+   - versi Windows + RAM
+   Tanpa itu admin cuma bisa nebak.
+
+
+JANGAN
+------
+6. Jangan pakai buat jualan template/jasa yang melanggar hak cipta
+   orang lain (misal: nyolong video orang, nyebar hoaks, judi online).
+   Itu di luar tanggung jawab admin grup.
+
+7. Jangan kirim file installer-nya ke orang di luar grup "biar rame".
+   Server & bandwidth buat update itu terbatas.
+
+8. Jangan spam grup dengan 20 pertanyaan sama. Cek dulu pesan yang
+   di-pin dan riwayat chat.
+
+
+YANG PERLU DIKETAHUI (biar nggak kecewa)
+----------------------------------------
+9.  Suara Kreator (K-01) TETAP TERKUNCI di semua komputer. Itu model
+    suara yang dienkripsi dan kuncinya cuma dikirim server ke pembeli
+    asli. Fitur lain jalan semua.
+
+10. Versi HP Android (APK) BUKAN bagian dari paket ini. Yang ini khusus
+    Windows 10/11 64-bit. Mac dan iPhone nggak bisa.
+
+11. Ini bukan aplikasi gratisan resmi. Kalau nanti penjual merilis
+    update besar dan patch-nya nggak jalan lagi, itu risiko pakai versi
+    modif. Admin grup akan coba benerin, tapi nggak ada jaminan.
+
+12. Video hasilnya bagus-bagus, tapi tetap harus kamu periksa sendiri
+    sebelum upload. Aplikasi ini bisa salah fakta, salah nama, atau
+    gambar aneh. Yang upload kamu, yang kena strike kamu.
+
+
+TEKNIS SINGKAT (buat yang ngerti)
+---------------------------------
+- Yang dipatch cuma 1 baris di engine/license.js (devBypass), jadi
+  status() langsung balik aktif tanpa ngecek token Ed25519 ke server.
+- Patch-nya byte-per-byte di tempat, ukuran app.asar nggak berubah.
+- Butuh juga file %APPDATA%\Dukun.Viral\data\.env isi:
+      LISENSI_PENGEMBANG=1
+  Ini per komputer. Copy folder doang nggak cukup.
+- Nggak ada ikatan mesin, jadi satu patch jalan di semua PC.
+- Kalau mau balik ke versi asli: patch-dv.ps1 -Restore

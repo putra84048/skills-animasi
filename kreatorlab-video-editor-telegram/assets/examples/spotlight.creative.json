@@ -1,0 +1,164 @@
+{
+  "style": "spotlight",
+  "concept": {
+    "idea": "24 hours counted in the dark, one glowing number at a time",
+    "signature": "the dark page where 24 JAM glows and the icons of the day light up"
+  },
+  "emphasize": [
+    6,
+    7,
+    10,
+    26,
+    27,
+    44,
+    76,
+    77,
+    88,
+    100,
+    101
+  ],
+  "overlays": [
+    {
+      "type": "PageCut",
+      "start": "w:11-0.12",
+      "end": "w:25-0.15",
+      "signature": true,
+      "lines": [
+        {
+          "text": "_sehari ada_",
+          "at": "w:11",
+          "size": 64
+        },
+        {
+          "text": "*24* jam",
+          "at": "w:13",
+          "size": 190,
+          "font": "display"
+        }
+      ],
+      "icons": [
+        {
+          "name": "bed",
+          "at": "w:15",
+          "label": "tidur"
+        },
+        {
+          "name": "briefcase",
+          "at": "w:19",
+          "label": "kerja"
+        }
+      ],
+      "iconsPos": 2,
+      "iconSize": 130
+    },
+    {
+      "type": "BlurBeat",
+      "start": "w:28-0.15",
+      "end": "w:31+0.25",
+      "text": "tunggu dulu",
+      "textAt": "w:29"
+    },
+    {
+      "type": "IconRow",
+      "start": "w:31+0.05",
+      "end": "w:37+0.3",
+      "y": 300,
+      "items": [
+        {
+          "name": "shower-head",
+          "at": "w:31",
+          "label": "mandi"
+        },
+        {
+          "name": "utensils",
+          "at": "w:32",
+          "label": "makan"
+        },
+        {
+          "name": "bus",
+          "at": "w:33",
+          "label": "perjalanan"
+        }
+      ]
+    },
+    {
+      "type": "PageCut",
+      "start": "w:42-0.12",
+      "end": "w:49-0.1",
+      "lines": [
+        {
+          "text": "_waktu bebasmu tinggal_",
+          "at": "w:43",
+          "size": 64
+        },
+        {
+          "text": "*4* jam",
+          "at": "w:46",
+          "size": 190,
+          "font": "display"
+        }
+      ],
+      "icons": [
+        {
+          "name": "hourglass",
+          "at": "w:47"
+        }
+      ],
+      "iconsPos": 2,
+      "iconSize": 120
+    },
+    {
+      "type": "IconRow",
+      "start": "w:59-0.1",
+      "end": "w:65e+0.4",
+      "y": 300,
+      "items": [
+        {
+          "name": "coffee",
+          "at": "w:60",
+          "label": "istirahat"
+        },
+        {
+          "name": "gamepad-2",
+          "at": "w:61",
+          "label": "hiburan"
+        },
+        {
+          "name": "book-open",
+          "at": "w:62",
+          "label": "belajar"
+        },
+        {
+          "name": "target",
+          "at": "w:65",
+          "label": "impianmu"
+        }
+      ]
+    },
+    {
+      "type": "PageCut",
+      "start": "w:97-0.3",
+      "end": "t:999",
+      "exit": "cut",
+      "lines": [
+        {
+          "text": "_tapi bagaimana kamu_",
+          "at": "w:97",
+          "size": 64
+        },
+        {
+          "text": "menggunakan *waktu*",
+          "at": "w:100",
+          "size": 118,
+          "font": "display"
+        },
+        {
+          "text": "_yang benar-benar kamu punya._",
+          "at": "w:102",
+          "size": 58
+        }
+      ],
+      "y": 930
+    }
+  ]
+}

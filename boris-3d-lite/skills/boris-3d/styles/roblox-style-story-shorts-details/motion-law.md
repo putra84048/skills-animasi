@@ -1,0 +1,12 @@
+# Motion law — Roblox-style story shorts (detail)
+
+## Motion law
+
+- Poses are named body states blended over 0.22 s (smoothstep): idle (arms swaying +-0.04 rad at 1.7 rad/s, head +-0.04), talk (one arm gesturing at 2 to 3 rad/s), walk (arms and legs swing +-0.8 rad at 1.6 steps a second, body bob 0.05 u), run (+-1.15 rad at 2.4 a second, forward lean 0.12 rad, bob 0.1 u), jump (both arms straight up, -2.9 rad), point (one arm forward -1.55 rad), arms up, wave (forearm swinging at 9 rad/s), sit (legs forward 90 deg, body down 0.5 u; on the floor down 1.5 u), crouch, lie, faint (tips over in 0.45 s), fall and flail (fast limb shakes at 8 to 13 rad/s), hug, cry (arms to the face, a 14 Hz shudder), shove (arms out in 0.18 s), scared (arms up, a fast tremble), shrug, facepalm, float, sleep.
+- Turns: body yaw eases over the last 0.35 s before its key; head pitch and yaw over 0.3 s.
+- Walks are position keys on the floor with the walk pose; arrive, then switch to idle. Feet do not need IK (the look is toy-like) but the body must not drift through furniture.
+- The camera never stops: a shot with no explicit move gets an automatic dolly toward its look point of 17.5 % of the camera-to-subject distance per second of shot, clamped to 12 to 30 %, ease in-out. Shots under 1.0 s get a fixed 12 % ease-out "punch". Every 5th automatic shot pulls OUT instead of in. A small float of 1.2 % of the distance sideways and vertically, a different direction each shot. Measured on reference shorts: 81 % push-ins, 3 % static.
+- Explicit moves only for a deliberate beat: a pull-out reveal, a low-angle hero rise, a whip (0.16 s). Shake: amplitude 0.3 u decaying over 0.45 s, only on impacts. Handheld drift 0.06 u only for a creepy beat.
+- Shot types: close-up (camera 4.4 u in front of the face at head height 4.6), medium (8 to 10 u away at height 4), wide (15 to 25 u, height 6 to 9), over-the-shoulder (behind one head, 1 u to the side), low angle (height 1 to 2 looking up). The camera always sits on the face side of the character it is about.
+- Literal staging: every noun and verb gets its own picture. "You sneeze" = the sneeze close-up; "and land in the cafeteria" = a wide of the cafeteria with a puff and the avatar appearing.
+- Banned: a camera inside a wall, a prop or a car; a static camera; the last shot being a wide of a tiny figure (the payoff is big: a face or the gag filling the frame).

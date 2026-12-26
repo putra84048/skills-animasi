@@ -1,0 +1,108 @@
+{
+  "_note": "Worked plan for the BERKAS style on a 36 s talking-head clip: 'Ray Dalio pernah jatuh bangkrut ... ngutang dari bapaknya ... salah satu mentor gue ... jual cincin kawinnya ... yang lu lihat berhasil pernah mengalami kegagalan'. The mentor's name was misheard by the transcript, so it is cut from the edit (remove_words) and the page says 'Mentor gue'. Word indices, words and pages are this script's own - never copy them into another video.",
+  "style": "berkas",
+  "concept": {
+    "idea": "behind every success you see is a file of failures",
+    "signature": "the cork board: the speaker pinned up as a polaroid, the debts and the pride pinned around him on red string"
+  },
+  "remove_words": [
+    [
+      45,
+      47
+    ]
+  ],
+  "glossary": {
+    "kemertuaannya": "ke mertuanya"
+  },
+  "emphasize": [
+    4,
+    8,
+    35,
+    41,
+    79,
+    83,
+    87
+  ],
+  "end_hold": 1.0,
+  "overlays": [
+    {
+      "type": "CaseTag",
+      "start": "w:7-0.1",
+      "end": "w:15e+0.1",
+      "titleAt": "w:7",
+      "title": "Ray Dalio",
+      "sub": "pernah jatuh bangkrut",
+      "no": "07",
+      "stamp": "bangkrut",
+      "stampAt": "w:12"
+    },
+    {
+      "type": "BoardPage",
+      "start": "w:16-0.1",
+      "end": "w:30e+0.55",
+      "title": "Ray Dalio",
+      "titleAt": "w:16",
+      "items": [
+        {
+          "text": "Ngutang dari bapaknya",
+          "at": "w:18"
+        },
+        {
+          "text": "Bayarin sekolah anaknya",
+          "at": "w:23",
+          "from": 0
+        },
+        {
+          "text": "Pernah sangat sombong",
+          "at": "w:27"
+        }
+      ],
+      "signature": true
+    },
+    {
+      "type": "Stamp",
+      "start": "w:30-0.1",
+      "at": "w:30",
+      "end": "w:30e+0.21",
+      "text": "jatuh",
+      "layer": "top",
+      "x": 0.5,
+      "y": 0.27,
+      "rot": -12,
+      "fade": 0.06
+    },
+    {
+      "type": "FilePage",
+      "start": "w:53-0.1",
+      "end": "w:68e+0.3",
+      "title": "Mentor gue",
+      "titleAt": "w:53",
+      "no": "08",
+      "lines": [
+        {
+          "text": "Jual cincin kawinnya",
+          "at": "w:55"
+        },
+        {
+          "text": "Untuk nyambung hidup",
+          "at": "w:58"
+        },
+        {
+          "text": "Harus ngutang lagi",
+          "at": "w:62"
+        }
+      ],
+      "circle": {
+        "line": 0
+      },
+      "circleAt": "w:57e"
+    },
+    {
+      "type": "Stamp",
+      "start": "w:76-0.1",
+      "at": "w:76",
+      "end": "w:79e+0.3",
+      "text": "berhasil"
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "style": "clean",
+  "concept": {
+    "idea": "a blue line on a white page: the face shrinks into a circle the moment the map dies",
+    "signature": "the footage folds into a circle on a white page on 'Google Maps-nya mati'"
+  },
+  "emphasize": [
+    3,
+    20,
+    21,
+    29,
+    41,
+    66,
+    67,
+    82,
+    83
+  ],
+  "overlays": [
+    {
+      "type": "PageCut",
+      "start": "w:10e+0.05",
+      "end": "w:15+0.45",
+      "signature": true,
+      "face": {
+        "size": 400,
+        "pos": 1
+      },
+      "lines": [
+        {
+          "text": "tiba-tiba,",
+          "at": "w:11",
+          "size": 52,
+          "weight": 600,
+          "color": "muted"
+        },
+        {
+          "text": "Google Maps-nya *mati*",
+          "at": "w:12",
+          "size": 84,
+          "font": "display"
+        }
+      ]
+    },
+    {
+      "type": "IconRow",
+      "start": "w:16",
+      "end": "w:22+0.35",
+      "y": 330,
+      "tone": "paper",
+      "items": [
+        {
+          "name": "smartphone",
+          "at": "w:17",
+          "label": "HP kamu"
+        },
+        {
+          "name": "users",
+          "at": "w:20",
+          "label": "semua orang"
+        }
+      ]
+    },
+    {
+      "type": "PageCut",
+      "start": "w:22+0.4",
+      "end": "w:31-0.12",
+      "enter": "fade",
+      "exit": "fade",
+      "lines": [
+        {
+          "text": "awalnya kamu mikir,",
+          "at": "w:22",
+          "size": 52,
+          "weight": 600,
+          "color": "muted"
+        },
+        {
+          "text": "_tinggal_ tanya *jalan*",
+          "at": "w:27",
+          "size": 96,
+          "font": "display"
+        }
+      ],
+      "icons": [
+        {
+          "name": "signpost",
+          "at": "w:28"
+        }
+      ],
+      "iconsPos": 1
+    },
+    {
+      "type": "IconRow",
+      "start": "w:34-0.1",
+      "end": "w:58e+0.3",
+      "y": 330,
+      "tone": "paper",
+      "items": [
+        {
+          "name": "car",
+          "at": "w:35",
+          "label": "driver online"
+        },
+        {
+          "name": "package",
+          "at": "w:42",
+          "label": "kurir"
+        },
+        {
+          "name": "map-pin",
+          "at": "w:49",
+          "label": "wisatawan"
+        }
+      ]
+    },
+    {
+      "type": "BlurBeat",
+      "start": "w:63-0.15",
+      "end": "w:67e+0.3",
+      "text": "ternyata",
+      "textAt": "w:64",
+      "big": "peran besar",
+      "bigAt": "w:66"
+    },
+    {
+      "type": "PageCut",
+      "start": "w:84-0.25",
+      "end": "t:999",
+      "face": {
+        "size": 380,
+        "pos": 1
+      },
+      "exit": "cut",
+      "lines": [
+        {
+          "text": "kamu masih tahu",
+          "at": "w:84",
+          "size": 52,
+          "weight": 600,
+          "color": "muted"
+        },
+        {
+          "text": "*jalan pulang* gak?",
+          "at": "w:87",
+          "size": 92,
+          "font": "display"
+        }
+      ],
+      "y": 930
+    }
+  ]
+}

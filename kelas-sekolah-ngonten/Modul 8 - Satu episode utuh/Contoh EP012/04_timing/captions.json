@@ -1,0 +1,925 @@
+{
+ "D": 76.5,
+ "lines": [
+  {
+   "text": "Kalo kamu pengusaha",
+   "words": [
+    "Kalo",
+    "kamu",
+    "pengusaha"
+   ],
+   "times": [
+    0.04,
+    0.28,
+    0.54
+   ],
+   "start": 0.04,
+   "end": 0.98
+  },
+  {
+   "text": "Koperasi Sawit Gratis,",
+   "words": [
+    "Koperasi",
+    "Sawit",
+    "Gratis,"
+   ],
+   "times": [
+    1.02,
+    1.42,
+    1.7
+   ],
+   "start": 1.02,
+   "end": 2.26
+  },
+  {
+   "text": "dan kamu punya",
+   "words": [
+    "dan",
+    "kamu",
+    "punya"
+   ],
+   "times": [
+    2.5,
+    2.74,
+    3.04
+   ],
+   "start": 2.5,
+   "end": 3.26
+  },
+  {
+   "text": "banyak kacung,",
+   "words": [
+    "banyak",
+    "kacung,"
+   ],
+   "times": [
+    3.36,
+    3.78
+   ],
+   "start": 3.36,
+   "end": 4.18
+  },
+  {
+   "text": "selamat, kamu CEO sukses.",
+   "words": [
+    "selamat,",
+    "kamu",
+    "CEO",
+    "sukses."
+   ],
+   "times": [
+    4.52,
+    5.42,
+    5.92,
+    6.32
+   ],
+   "start": 4.52,
+   "end": 6.9
+  },
+  {
+   "text": "Tapi ada satu kacung",
+   "words": [
+    "Tapi",
+    "ada",
+    "satu",
+    "kacung"
+   ],
+   "times": [
+    7.18,
+    7.88,
+    8.06,
+    8.36
+   ],
+   "start": 7.18,
+   "end": 8.72
+  },
+  {
+   "text": "yang mencurigakan.",
+   "words": [
+    "yang",
+    "mencurigakan."
+   ],
+   "times": [
+    8.76,
+    8.86
+   ],
+   "start": 8.76,
+   "end": 9.56
+  },
+  {
+   "text": "Tiap ada hal",
+   "words": [
+    "Tiap",
+    "ada",
+    "hal"
+   ],
+   "times": [
+    10,
+    10.22,
+    10.46
+   ],
+   "start": 10,
+   "end": 10.6
+  },
+  {
+   "text": "yang kamu rahasiakan,",
+   "words": [
+    "yang",
+    "kamu",
+    "rahasiakan,"
+   ],
+   "times": [
+    10.64,
+    10.76,
+    11
+   ],
+   "start": 10.64,
+   "end": 11.74
+  },
+  {
+   "text": "dia selalu tau.",
+   "words": [
+    "dia",
+    "selalu",
+    "tau."
+   ],
+   "times": [
+    12,
+    12.16,
+    12.52
+   ],
+   "start": 12,
+   "end": 12.9
+  },
+  {
+   "text": "Bahkan pas kamu",
+   "words": [
+    "Bahkan",
+    "pas",
+    "kamu"
+   ],
+   "times": [
+    13.28,
+    13.88,
+    14.06
+   ],
+   "start": 13.28,
+   "end": 14.24
+  },
+  {
+   "text": "rapat empat mata",
+   "words": [
+    "rapat",
+    "empat",
+    "mata"
+   ],
+   "times": [
+    14.28,
+    14.54,
+    14.82
+   ],
+   "start": 14.28,
+   "end": 15.1
+  },
+  {
+   "text": "sama rekanmu,",
+   "words": [
+    "sama",
+    "rekanmu,"
+   ],
+   "times": [
+    15.14,
+    15.36
+   ],
+   "start": 15.14,
+   "end": 15.84
+  },
+  {
+   "text": "dia juga tau.",
+   "words": [
+    "dia",
+    "juga",
+    "tau."
+   ],
+   "times": [
+    21.36,
+    21.58,
+    21.84
+   ],
+   "start": 21.36,
+   "end": 22.22
+  },
+  {
+   "text": "Jadi kamu suruh",
+   "words": [
+    "Jadi",
+    "kamu",
+    "suruh"
+   ],
+   "times": [
+    22.72,
+    23.04,
+    23.26
+   ],
+   "start": 22.72,
+   "end": 23.44
+  },
+  {
+   "text": "kacung yang lain",
+   "words": [
+    "kacung",
+    "yang",
+    "lain"
+   ],
+   "times": [
+    23.48,
+    23.76,
+    23.92
+   ],
+   "start": 23.48,
+   "end": 24.1
+  },
+  {
+   "text": "menyelidikinya.",
+   "words": [
+    "menyelidikinya."
+   ],
+   "times": [
+    24.14
+   ],
+   "start": 24.14,
+   "end": 24.86
+  },
+  {
+   "text": "Ternyata, dia ketahuan",
+   "words": [
+    "Ternyata,",
+    "dia",
+    "ketahuan"
+   ],
+   "times": [
+    25.28,
+    26.28,
+    26.44
+   ],
+   "start": 25.28,
+   "end": 26.94
+  },
+  {
+   "text": "lagi nyadap kamu!",
+   "words": [
+    "lagi",
+    "nyadap",
+    "kamu!"
+   ],
+   "times": [
+    26.96,
+    27.14,
+    27.42
+   ],
+   "start": 26.96,
+   "end": 27.7
+  },
+  {
+   "text": "Tapi kamu bingung,",
+   "words": [
+    "Tapi",
+    "kamu",
+    "bingung,"
+   ],
+   "times": [
+    27.98,
+    28.18,
+    28.44
+   ],
+   "start": 27.98,
+   "end": 28.86
+  },
+  {
+   "text": "buat apa dia ngelakuin itu?",
+   "words": [
+    "buat",
+    "apa",
+    "dia",
+    "ngelakuin",
+    "itu?"
+   ],
+   "times": [
+    29.14,
+    29.44,
+    29.72,
+    29.86,
+    30.24
+   ],
+   "start": 29.14,
+   "end": 30.46
+  },
+  {
+   "text": "Jadi kamu hukum dia,",
+   "words": [
+    "Jadi",
+    "kamu",
+    "hukum",
+    "dia,"
+   ],
+   "times": [
+    30.82,
+    31.1,
+    31.32,
+    31.62
+   ],
+   "start": 30.82,
+   "end": 31.92
+  },
+  {
+   "text": "terus kamu cari tau",
+   "words": [
+    "terus",
+    "kamu",
+    "cari",
+    "tau"
+   ],
+   "times": [
+    32.16,
+    32.4,
+    32.6,
+    32.84
+   ],
+   "start": 32.16,
+   "end": 33.08
+  },
+  {
+   "text": "siapa yang nyuruh.",
+   "words": [
+    "siapa",
+    "yang",
+    "nyuruh."
+   ],
+   "times": [
+    33.1,
+    33.34,
+    33.46
+   ],
+   "start": 33.1,
+   "end": 33.74
+  },
+  {
+   "text": "Kabar anginnya sih,",
+   "words": [
+    "Kabar",
+    "anginnya",
+    "sih,"
+   ],
+   "times": [
+    34.04,
+    34.4,
+    34.96
+   ],
+   "start": 34.04,
+   "end": 35.2
+  },
+  {
+   "text": "biar bosmu yang dulu",
+   "words": [
+    "biar",
+    "bosmu",
+    "yang",
+    "dulu"
+   ],
+   "times": [
+    35.46,
+    35.72,
+    36.12,
+    36.32
+   ],
+   "start": 35.46,
+   "end": 36.58
+  },
+  {
+   "text": "bisa duduk di kursimu.",
+   "words": [
+    "bisa",
+    "duduk",
+    "di",
+    "kursimu."
+   ],
+   "times": [
+    36.62,
+    36.84,
+    37.06,
+    37.159
+   ],
+   "start": 36.62,
+   "end": 37.74
+  },
+  {
+   "text": "Tapi ada yang lebih",
+   "words": [
+    "Tapi",
+    "ada",
+    "yang",
+    "lebih"
+   ],
+   "times": [
+    38.88,
+    39.52,
+    39.66,
+    39.78
+   ],
+   "start": 38.88,
+   "end": 40.1
+  },
+  {
+   "text": "bikin kamu pusing.",
+   "words": [
+    "bikin",
+    "kamu",
+    "pusing."
+   ],
+   "times": [
+    40.14,
+    40.38,
+    40.62
+   ],
+   "start": 40.14,
+   "end": 40.98
+  },
+  {
+   "text": "Warga sekitar perusahaanmu",
+   "words": [
+    "Warga",
+    "sekitar",
+    "perusahaanmu"
+   ],
+   "times": [
+    41.36,
+    41.64,
+    42.0
+   ],
+   "start": 41.36,
+   "end": 42.68
+  },
+  {
+   "text": "banyak yang protes,",
+   "words": [
+    "banyak",
+    "yang",
+    "protes,"
+   ],
+   "times": [
+    42.72,
+    42.98,
+    43.14
+   ],
+   "start": 42.72,
+   "end": 43.68
+  },
+  {
+   "text": "karena kerjaanmu",
+   "words": [
+    "karena",
+    "kerjaanmu"
+   ],
+   "times": [
+    43.84,
+    44.1
+   ],
+   "start": 43.84,
+   "end": 44.66
+  },
+  {
+   "text": "lebih banyak",
+   "words": [
+    "lebih",
+    "banyak"
+   ],
+   "times": [
+    44.68,
+    44.88
+   ],
+   "start": 44.68,
+   "end": 45.1
+  },
+  {
+   "text": "ngerugiin mereka.",
+   "words": [
+    "ngerugiin",
+    "mereka."
+   ],
+   "times": [
+    45.12,
+    45.52
+   ],
+   "start": 45.12,
+   "end": 45.94
+  },
+  {
+   "text": "Mereka bikin",
+   "words": [
+    "Mereka",
+    "bikin"
+   ],
+   "times": [
+    46.24,
+    46.66
+   ],
+   "start": 46.24,
+   "end": 46.88
+  },
+  {
+   "text": "gerakan satu jari.",
+   "words": [
+    "gerakan",
+    "satu",
+    "jari."
+   ],
+   "times": [
+    46.92,
+    47.24,
+    47.5
+   ],
+   "start": 46.92,
+   "end": 47.84
+  },
+  {
+   "text": "Jadi kamu cari cara",
+   "words": [
+    "Jadi",
+    "kamu",
+    "cari",
+    "cara"
+   ],
+   "times": [
+    48.18,
+    48.64,
+    48.86,
+    49.12
+   ],
+   "start": 48.18,
+   "end": 49.38
+  },
+  {
+   "text": "biar warga diam.",
+   "words": [
+    "biar",
+    "warga",
+    "diam."
+   ],
+   "times": [
+    49.44,
+    49.62,
+    49.9
+   ],
+   "start": 49.44,
+   "end": 50.2
+  },
+  {
+   "text": "Dan akhirnya",
+   "words": [
+    "Dan",
+    "akhirnya"
+   ],
+   "times": [
+    50.48,
+    50.72
+   ],
+   "start": 50.48,
+   "end": 51.36
+  },
+  {
+   "text": "kamu dapat ide.",
+   "words": [
+    "kamu",
+    "dapat",
+    "ide."
+   ],
+   "times": [
+    51.52,
+    51.86,
+    52.14
+   ],
+   "start": 51.52,
+   "end": 52.4
+  },
+  {
+   "text": "Kamu umumkan",
+   "words": [
+    "Kamu",
+    "umumkan"
+   ],
+   "times": [
+    52.64,
+    52.9
+   ],
+   "start": 52.64,
+   "end": 53.3
+  },
+  {
+   "text": "di depan warga:",
+   "words": [
+    "di",
+    "depan",
+    "warga:"
+   ],
+   "times": [
+    53.32,
+    53.42,
+    53.66
+   ],
+   "start": 53.32,
+   "end": 54.0
+  },
+  {
+   "text": "ada kacung",
+   "words": [
+    "ada",
+    "kacung"
+   ],
+   "times": [
+    54.26,
+    54.5
+   ],
+   "start": 54.26,
+   "end": 54.9
+  },
+  {
+   "text": "yang nyadap kamu,",
+   "words": [
+    "yang",
+    "nyadap",
+    "kamu,"
+   ],
+   "times": [
+    54.94,
+    55.06,
+    55.34
+   ],
+   "start": 54.94,
+   "end": 55.7
+  },
+  {
+   "text": "karena mau ambil alih",
+   "words": [
+    "karena",
+    "mau",
+    "ambil",
+    "alih"
+   ],
+   "times": [
+    55.84,
+    56.14,
+    56.3,
+    56.62
+   ],
+   "start": 55.84,
+   "end": 56.82
+  },
+  {
+   "text": "perusahaanmu.",
+   "words": [
+    "perusahaanmu."
+   ],
+   "times": [
+    56.86
+   ],
+   "start": 56.86,
+   "end": 57.52
+  },
+  {
+   "text": "Dan salah satu",
+   "words": [
+    "Dan",
+    "salah",
+    "satu"
+   ],
+   "times": [
+    57.76,
+    57.92,
+    58.12
+   ],
+   "start": 57.76,
+   "end": 58.3
+  },
+  {
+   "text": "barang buktinya,",
+   "words": [
+    "barang",
+    "buktinya,"
+   ],
+   "times": [
+    58.36,
+    58.6
+   ],
+   "start": 58.36,
+   "end": 59.1
+  },
+  {
+   "text": "baju bergambar satu jari.",
+   "words": [
+    "baju",
+    "bergambar",
+    "satu",
+    "jari."
+   ],
+   "times": [
+    59.38,
+    59.74,
+    60.24,
+    60.54
+   ],
+   "start": 59.38,
+   "end": 60.84
+  },
+  {
+   "text": "Jadi siapa pun",
+   "words": [
+    "Jadi",
+    "siapa",
+    "pun"
+   ],
+   "times": [
+    61.1,
+    61.58,
+    61.84
+   ],
+   "start": 61.1,
+   "end": 62.1
+  },
+  {
+   "text": "yang pakai gerakan satu jari,",
+   "words": [
+    "yang",
+    "pakai",
+    "gerakan",
+    "satu",
+    "jari,"
+   ],
+   "times": [
+    62.12,
+    62.26,
+    62.48,
+    62.78,
+    63.06
+   ],
+   "start": 62.12,
+   "end": 63.4
+  },
+  {
+   "text": "berarti komplotan",
+   "words": [
+    "berarti",
+    "komplotan"
+   ],
+   "times": [
+    63.6,
+    64.12
+   ],
+   "start": 63.6,
+   "end": 64.5
+  },
+  {
+   "text": "kacung itu.",
+   "words": [
+    "kacung",
+    "itu."
+   ],
+   "times": [
+    64.54,
+    64.88
+   ],
+   "start": 64.54,
+   "end": 65.2
+  },
+  {
+   "text": "Selamat! Kamu udah jadi",
+   "words": [
+    "Selamat!",
+    "Kamu",
+    "udah",
+    "jadi"
+   ],
+   "times": [
+    65.52,
+    66.34,
+    66.62,
+    66.82
+   ],
+   "start": 65.52,
+   "end": 67.04
+  },
+  {
+   "text": "CEO yang warganya,",
+   "words": [
+    "CEO",
+    "yang",
+    "warganya,"
+   ],
+   "times": [
+    67.1,
+    67.54,
+    67.68
+   ],
+   "start": 67.1,
+   "end": 68.24
+  },
+  {
+   "text": "nggak selamat.",
+   "words": [
+    "nggak",
+    "selamat."
+   ],
+   "times": [
+    68.38,
+    68.68
+   ],
+   "start": 68.38,
+   "end": 69.379
+  },
+  {
+   "text": "Selanjutnya",
+   "words": [
+    "Selanjutnya"
+   ],
+   "times": [
+    69.599
+   ],
+   "start": 69.599,
+   "end": 70.18
+  },
+  {
+   "text": "kamu mau jadi apa?",
+   "words": [
+    "kamu",
+    "mau",
+    "jadi",
+    "apa?"
+   ],
+   "times": [
+    70.239,
+    70.44,
+    70.58,
+    70.8
+   ],
+   "start": 70.239,
+   "end": 71.02
+  },
+  {
+   "text": "Eh, bentar-bentar.",
+   "words": [
+    "Eh,",
+    "bentar-bentar."
+   ],
+   "times": [
+    71.32,
+    71.56
+   ],
+   "start": 71.32,
+   "end": 72.04
+  },
+  {
+   "text": "Kamu yang nonton",
+   "words": [
+    "Kamu",
+    "yang",
+    "nonton"
+   ],
+   "times": [
+    72.28,
+    72.62,
+    72.82
+   ],
+   "start": 72.28,
+   "end": 73.3
+  },
+  {
+   "text": "tapi belum follow…",
+   "words": [
+    "tapi",
+    "belum",
+    "follow…"
+   ],
+   "times": [
+    73.36,
+    73.6,
+    73.92
+   ],
+   "start": 73.36,
+   "end": 74.42
+  },
+  {
+   "text": "komplotannya juga ya?",
+   "words": [
+    "komplotannya",
+    "juga",
+    "ya?"
+   ],
+   "times": [
+    74.76,
+    75.38,
+    75.76
+   ],
+   "start": 74.76,
+   "end": 75.9
+  }
+ ]
+}

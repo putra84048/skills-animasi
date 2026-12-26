@@ -1,0 +1,2670 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 27663 project/scripts/make.mjs
+// CERDIK — story → film.
+//   node scripts/make.mjs --library [world]       what exists: worlds + places, cast presets, props, actions, expressions, shots, effects
+//   node scripts/make.mjs <id> --plan             compile stories/<id>/story.json, print the shot list + warnings
+//   node scripts/make.mjs <id> --stills 2s,9.5s   plan + stills (out/<id>/stills/_sheet.jpg); --stills auto = one per shot
+//   node scripts/make.mjs <id> --preview          plan + sound + 540×960 preview (rendered at 2×, downscaled) + QA report
+//   node scripts/make.mjs <id> --final            plan + sound + QA gate + 1080×1920 @ 60 + delivery scan. Render profile
+//                                                 (scripts/perangkat.mjs, printed as PROFIL RENDER): "standar" = CerdikFinal
+//                                                 drawn 1× + SMAA, x264 slow crf 13, aac 256k; "hemat" (auto on ≤ 8 GB RAM or
+//                                                 an estimate > 20 min) = standar without GTAO / depth of field;
+//                                                 --hd (or KREATORLAB_QUALITY=maks) = "maks": the old HD path, drawn at 1.5×
+//                                                 (CerdikFinalHD 1620×2880), lanczos down, x264 slow crf 14. --fast = standar.
+//   --range 8-19   (with --preview / --final) only that stretch: QA gate on those frames, the final written as
+//                  <id>_clip_<a>-<b>s_1080x1920_60fps.mp4 (cuts shifted for the delivery scan)
+//   story.json "look": "klasik" = the v1.12 light + camera drift (default "hd": sky light, rim, livelier drift)
+// Characters (tokoh):
+//   node scripts/make.mjs --menu                  the buyer's character cards → out/_menu/kartu-tokoh-1|2|3.jpg (codes T/R/K/F/B/W)
+//   node scripts/make.mjs <id> --cast             this story's people, full body + face → out/<id>/tokoh.jpg (show before stills)
+//   node scripts/make.mjs <id> --save-tokoh bu[,saingan] [--nama "Bu Sari"]   save people → tokoh/tokoh-<nama>.json
+//   story.json "cast": { "bu": { "tokoh": "bu-sari" } } uses a saved file (+ optional "look" changes on top)
+// Voice: stories/<id>/vo.(mp3|wav|m4a) → word timings with whisper.cpp; without a voice the sentences are paced.
+// Own objects: stories/<id>/props.json ({ "name": { "about", "size", "parts": [...] } }, same format as the library) —
+//   whatever the script names and the library lacks, animals and carts included: parts can "swing", the prop can
+//   travel ("move"), be held ("grips") and be ridden ("seat"). KIT.md › Your own props, › Animals and other creatures.
+// Flags: --silent (no sound), --no-music (voice + SFX only), --wide (16:9: only when asked), --no-qa, --force-qa,
+//        --hd (final in "kualitas maksimal": the slow 1.5× path, only when the buyer asks).
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { compile, paceLines, EXPRS } from "../src/cerdik/compile.ts";
+import { WORLDS } from "../src/cerdik/worlds/index.ts";
+import { CAST, MENU, lookProblems, menuText, mergeLook, resolveLook, tokohCode } from "../src/cerdik/cast.ts";
+import { PROPS } from "../src/cerdik/props/lib.ts";
+import { ACTIONS } from "../src/cerdik/actions.ts";
+import { syncVo } from "./lib/vo.mjs";
+import { buildSound } from "./lib/cerdik-sound.mjs";
+import { deliveryScan, sceneGate } from "./qa-gate.mjs";
+import { profil, rencanaFinal } from "./perangkat.mjs";
+
+const args = process.argv.slice(2);
+const flag = (f) => args.includes(f);
+const val = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
+const sh = (cmd, a, env) => { const r = spawnSync(cmd, a, { stdio: "inherit", ...(env ? { env } : {}) }); if (r.status) process.exit(r.status); };
+// this computer's render profile (RAM, fanless, GPU cores → tabs; KREATORLAB_QUALITY / KREATORLAB_CONCURRENCY override)
+let _prof;
+const prof = () => (_prof ??= profil());
+
+// ---------------------------------------------------------------- character cards (CerdikCard strips → stacked JPGs)
+const renderCards = (groups, h, outDir, names) => {
+  fs.mkdirSync(outDir, { recursive: true });
+  const tmp = path.join(outDir, "_strips"), pf = path.join(outDir, "_card-props.json");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.writeFileSync(pf, JSON.stringify({ strips: groups.flat(), h }));
+  sh("npx", ["remotion", "render", "src/index.ts", "CerdikCard", tmp, "--sequence", "--image-format=jpeg", "--jpeg-quality=92", `--props=${pf}`, "--concurrency=2", "--log=error"]);
+  const files = fs.readdirSync(tmp).filter((f) => /^element-\d+\.jpe?g$/.test(f)).sort((a, b) => parseInt(a.slice(8)) - parseInt(b.slice(8))).map((f) => path.join(tmp, f));
+  let k = 0;
+  const made = groups.map((g, gi) => {
+    const part = files.slice(k, (k += g.length)), to = path.join(outDir, names[gi]);
+    if (part.length === 1) fs.copyFileSync(part[0], to);
+    else execFileSync("ffmpeg", ["-v", "error", "-y", ...part.flatMap((f) => ["-i", f]), "-filter_complex", part.map((_, i) => `[${i}:v]`).join("") + `vstack=inputs=${part.length}`, "-q:v", "3", to]);
+    return to;
+  });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(pf, { force: true });
+  return made;
+};
+const rows = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+const BASE = { costume: { base: "#2f9c93", collar: "#f4f1e8", belt: "#3b2618" }, hair: { color: "#2a1a12", style: "tuft" }, face: { brows: "thick" } };
+
+if (flag("--menu")) {
+  const presets = Object.keys(CAST).map((k) => ({ look: resolveLook(k), code: tokohCode(k), name: k }));
+  const card1 = [
+    { kind: "header", title: "KARTU TOKOH", lines: ["Pilih tokoh siap pakai T1–T" + presets.length + ", lalu ganti apa saja:", "rambut (R), penutup kepala (K), wajah (F), badan (B), warna (W).", "Contoh: “Tokoh utama T5, baju W7, kerudung W2.”", "“Saingannya T3, rambut R2, kumis, badan B5.”"] },
+    ...rows(presets, 6).map((items, i) => ({ kind: "people", frame: "body", title: i ? undefined : "TOKOH SIAP PAKAI", items })),
+  ];
+  const hair = MENU.hair.map((o) => ({ look: { ...BASE, hair: { color: o.style === "bald-ring" ? "#9e9a92" : "#2a1a12", style: o.style } }, code: o.code, name: o.name, rotY: { bun: 1.75, side: 0.75, "bald-ring": 0.55 }[o.style] ?? 0.42 }));
+  const hats = MENU.hat.map((o) => ({ look: { ...BASE, hat: { kind: o.kind } }, code: o.code, name: o.name, rotY: 0.3 }));
+  const face = MENU.face.map((o) => ({ look: { ...BASE, face: { brows: "thick", ...o.face } }, code: o.code, name: o.name, rotY: 0.22, expr: "neutral" }));
+  const card2 = [
+    { kind: "people", frame: "head", title: "RAMBUT \u00b7 sebut juga warnanya", items: hair.slice(0, 3) },
+    { kind: "people", frame: "head", items: hair.slice(3) },
+    { kind: "people", frame: "head", title: "PENUTUP KEPALA \u00b7 bisa diwarnai", items: hats.slice(0, 4) },
+    { kind: "people", frame: "head", items: hats.slice(4) },
+  ];
+  const build = MENU.build.map((o) => ({ look: { ...BASE, costume: { ...BASE.costume, base: "#3a7bd5" }, build: o.build }, code: o.code, name: o.name, rotY: 0.15 }));
+  const card3 = [
+    { kind: "people", frame: "head", title: "WAJAH \u00b7 boleh digabung", items: face.slice(0, 3) },
+    { kind: "people", frame: "head", items: face.slice(3) },
+    { kind: "people", frame: "body", title: "BADAN", items: build },
+    { kind: "swatches", title: "WARNA \u00b7 untuk baju, rambut, penutup kepala", colors: [...MENU.colors], lines: [
+      "Pakaian: " + MENU.clothes.map((c) => c.name).join(" \u00b7 "),
+      "Sebut bagian + warna, mis. \u201crompi W12, sabuk W16\u201d. Warna lain boleh, sebut namanya.",
+    ] },
+  ];
+  const made = renderCards([card1, card2, card3], 480, path.join("out", "_menu"), ["kartu-tokoh-1.jpg", "kartu-tokoh-2.jpg", "kartu-tokoh-3.jpg"]);
+  console.log("cards:\n  " + made.join("\n  ") + "\n\n" + menuText());
+  process.exit(0);
+}
+
+if (flag("--library")) {
+  const only = val("--library") && !val("--library").startsWith("--") ? val("--library") : null;
+  for (const W of Object.values(WORLDS)) {
+    if (only && W.id !== only) continue;
+    console.log(`WORLD "${W.id}" — ${W.about}\n  places: ${Object.entries(W.spots).map(([k, s]) => `${k}${s.surface ? "[table]" : ""}`).join(", ")}\n  views: ${Object.keys(W.views).join(", ")}   crowd places: ${(W.crowd ?? []).join(", ")}${W.indoor ? "\n  indoors: rain = grey light + sound only" : ""}\n`);
+  }
+  if (only) process.exit(0);
+  console.log("CAST presets:\n" + Object.entries(CAST).map(([k, c]) => `  ${tokohCode(k).padEnd(4)}${k.padEnd(10)} ${c.about}`).join("\n"));
+  console.log("\n" + menuText());
+  const saved = fs.existsSync("tokoh") ? fs.readdirSync("tokoh").filter((f) => f.endsWith(".json")) : [];
+  console.log(saved.length ? `SAVED tokoh/: ${saved.join(", ")}` : "SAVED tokoh/: none");
+  console.log("\nPROPS:\n" + Object.entries(PROPS).map(([k, p]) => `  ${k.padEnd(14)} ${p.about}${p.vessel ? "  [can be cut open]" : ""}${p.grips ? "  [can be held]" : ""}${p.vehicle ? "  [drives]" : ""}${p.seat ? "  [can be ridden]" : ""}`).join("\n"));
+  console.log("  + your own in stories/<id>/props.json — animals, carts, tools, anything the script names (KIT.md › Your own props, › Animals): parts can \"swing\" (legs, tail, a pecking head), the prop can \"move\" (walk / hop / roll to a new \"at\"), be held (\"grips\") or ridden (\"seat\")");
+  console.log("\nACTIONS (\"do\"):\n" + Object.entries(ACTIONS).map(([k, a]) => `  ${k.padEnd(9)} ${a.about}`).join("\n"));
+  console.log(`\nEXPRESSIONS ("expr"): ${EXPRS.join(", ")}`);
+  console.log("SHOTS: establish, aerial, wide, medium, close, reaction, low, ots (\"over\": a person), insert (a prop), cutaway (a vessel cut open), top, ground");
+  console.log("MOVES: push, pull, still, orbit, rise, track (none = automatic, varied per shot)    TIME: day, gold, hot, night, dawn    WEATHER: clear, rain");
+  console.log("EFFECTS (\"fx\"): glow, sweat, vapor, steam, sparkle, dust, heat, chill, cut, fire, smoke");
+  process.exit(0);
+}
+
+const id = args.find((a) => !a.startsWith("--") && a !== val("--stills") && a !== val("--save-tokoh") && a !== val("--nama") && a !== val("--range"));
+if (!id) { console.error("usage: node scripts/make.mjs <id> --plan | --stills 2s,9s | --preview | --final   (or --library)"); process.exit(1); }
+
+// the PRO look's photo textures and skies (public/ph → ~/.kreatorlab/assets, shared by every project): linked or
+// downloaded once on the first render that needs them, so a forgotten setup step never ends in 404s mid-render
+if (["--cast", "--stills", "--preview", "--final"].some(flag) && !fs.existsSync(path.join("public", "ph", "tex"))) {
+  console.log("CERDIK PRO: aset foto belum terpasang di proyek ini — memasang sekali (scripts/setup-assets.mjs) …");
+  const r = spawnSync(process.execPath, ["scripts/setup-assets.mjs"], { stdio: "inherit" });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+}
+const dir = path.join("stories", id), out = path.join("out", id);
+const storyFile = path.join(dir, "story.json");
+if (!fs.existsSync(storyFile)) { console.error(`missing ${storyFile}`); process.exit(1); }
+fs.mkdirSync(out, { recursive: true });
+let story;
+try { story = JSON.parse(fs.readFileSync(storyFile, "utf8")); } catch (e) { console.error(`${storyFile} is not valid JSON: ${e.message}`); process.exit(1); }
+const extraFile = path.join(dir, "props.json");
+const extraProps = fs.existsSync(extraFile) ? JSON.parse(fs.readFileSync(extraFile, "utf8")) : undefined;
+
+// ---------------------------------------------------------------- saved characters (tokoh/tokoh-<slug>.json)
+const slug = (x) => String(x).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/^tokoh-/, "").replace(/\.json$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const savedTokoh = () => (fs.existsSync("tokoh") ? fs.readdirSync("tokoh").filter((f) => f.endsWith(".json")) : []);
+for (const [cid, c] of Object.entries(story.cast ?? {})) {
+  if (!c.tokoh) continue;
+  const f = [path.join("tokoh", `tokoh-${slug(c.tokoh)}.json`), path.join("tokoh", `${slug(c.tokoh)}.json`), c.tokoh].find((x) => x.endsWith(".json") && fs.existsSync(x));
+  if (!f) { console.error(`✗ cast "${cid}": saved tokoh "${c.tokoh}" not found in tokoh/ (have: ${savedTokoh().join(", ") || "none"}) — copy the buyer's tokoh-*.json there`); process.exit(2); }
+  let t;
+  try { t = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { console.error(`✗ ${f} is not valid JSON: ${e.message}`); process.exit(2); }
+  if (!t.preset || !CAST[t.preset] || !t.look) { console.error(`✗ ${f}: needs "preset" (one of ${Object.keys(CAST).join(", ")}) and "look"`); process.exit(2); }
+  story.cast[cid] = { ...c, preset: t.preset, look: mergeLook(t.look, c.look), name: c.name ?? t.nama };
+}
+if (flag("--save-tokoh")) {
+  const ids = String(val("--save-tokoh") ?? "").split(",").filter(Boolean);
+  if (!ids.length) { console.error("usage: --save-tokoh <castId>[,<castId>] [--nama \"Nama\"]"); process.exit(1); }
+  fs.mkdirSync("tokoh", { recursive: true });
+  for (const cid of ids) {
+    const c = story.cast?.[cid];
+    if (!c) { console.error(`✗ "${cid}" is not in cast (have: ${Object.keys(story.cast ?? {}).join(", ")})`); process.exit(2); }
+    const look = resolveLook(c.preset, c.look), bad = lookProblems(look);
+    if (bad.length) { console.error(`✗ cast "${cid}":\n  ` + bad.join("\n  ")); process.exit(2); }
+    const nama = (ids.length === 1 && val("--nama")) || c.name || cid;
+    const file = path.join("tokoh", `tokoh-${slug(nama)}.json`);
+    fs.writeFileSync(file, JSON.stringify({ kreatorlab: "cerdik-tokoh/1", nama, preset: c.preset, look, dari: id, catatan: "Tokoh CERDIK tersimpan. Di video berikutnya cukup sebut namanya. Untuk proyek atau komputer lain: salin file ini ke folder tokoh/ di proyek itu." }, null, 2) + "\n");
+    console.log(`saved: ${file}   (story.json: "cast": { "${cid}": { "tokoh": "${slug(nama)}" } })`);
+  }
+  if (!["--cast", "--plan", "--stills", "--preview", "--final"].some(flag)) process.exit(0);
+}
+if (flag("--cast")) {
+  const people = Object.entries(story.cast ?? {}).map(([cid, c]) => {
+    const look = resolveLook(c.preset, c.look);
+    return { look, code: c.name ?? cid, name: c.tokoh ? "tokoh tersimpan" : `dari ${tokohCode(c.preset)} ${c.preset}` };
+  });
+  if (!people.length) { console.error("✗ story has no cast"); process.exit(2); }
+  const bad = Object.entries(story.cast).flatMap(([cid, c]) => lookProblems(resolveLook(c.preset, c.look)).map((p) => `cast "${cid}": ${p}`));
+  if (bad.length) { console.error("✗ " + bad.join("\n  ")); process.exit(2); }
+  const strips = [
+    ...rows(people, 4).map((items, i) => ({ kind: "people", frame: "body", title: i ? undefined : `TOKOH · ${story.title ?? id}`, items })),
+    ...rows(people, 4).map((items) => ({ kind: "people", frame: "head", items: items.map((x) => ({ ...x, rotY: 0.2 })) })),
+  ];
+  const [file] = renderCards([strips], 600, out, ["tokoh.jpg"]);
+  console.log(`cast card: ${file}`);
+  if (!["--plan", "--stills", "--preview", "--final"].some(flag)) process.exit(0);
+}
+const texts = story.lines.map((l) => l.text);
+// a built set: list its places (names for "at") — `--places` stops here
+// (a story with several places — "scenes" — lists each one)
+{
+  const placesOf = story.scenes && Object.keys(story.scenes).length ? Object.entries(story.scenes) : story.set ? [["", { set: story.set }]] : [];
+  if (placesOf.length) {
+    const { buildSet } = await import("../src/setb/build.ts");
+    for (const [k, sc] of placesOf) {
+      if (!sc.set) { if (k) console.log(`scene "${k}": world "${sc.world}" — its places: KIT.md › Worlds`); continue; }
+      const { meta } = buildSet(sc.set);
+      const sp = Object.entries(meta.spots);
+      console.log(`${k ? `scene "${k}" — ` : ""}set: ${sc.set.layout}${sc.set.around ? " / " + sc.set.around : ""}${sc.set.era === "dulu" ? " (dulu)" : ""}, seed ${sc.set.seed ?? 7} — ${sp.length} places:`);
+      for (const [n, v] of sp) console.log(`  ${n.padEnd(22)} ${v.about ?? ""}${v.surface ? "  [table]" : ""}`);
+    }
+  }
+  if (flag("--places")) process.exit(0);
+}
+
+// ---------------------------------------------------------------- timing
+const vo = ["vo.wav", "vo.mp3", "vo.m4a"].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
+let lines, voice;
+if (vo) {
+  const cache = path.join(out, "timing.json");
+  const stamp = `${fs.statSync(vo).mtimeMs}|${texts.join("|")}`;
+  const c = fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, "utf8")) : null;
+  if (c?.stamp === stamp && fs.existsSync(c.voice)) { lines = c.lines; voice = c.voice; console.log(`voice: ${vo} (timings cached)`); }
+  else {
+    const r = syncVo(vo, texts, path.join(out, "vo"));
+    lines = r.lines; voice = r.voice;
+    fs.writeFileSync(cache, JSON.stringify({ stamp, lines, voice }));
+    console.log(r.method === "whisper" ? `voice: ${vo} — whisper matched all but ${r.missed} word(s)` : `voice: ${vo} — whisper.cpp not found: sentences laid onto the speech runs (sentence starts ≈ exact, words paced)`);
+    if (r.missed > texts.join(" ").split(/\s+/).length * 0.15) console.log(`! many words not matched: is the recording this script?\n  heard: ${r.heard}`);
+  }
+} else {
+  lines = paceLines(texts);
+  console.log("voice: none yet — sentences paced at 2.9 words/s (put the recording at " + path.join(dir, "vo.mp3") + ")");
+}
+
+// ---------------------------------------------------------------- plan
+const silent = flag("--silent"), wide = flag("--wide") || story.format === "landscape";
+const wantSound = !silent && (flag("--preview") || flag("--final"));
+const audio = wantSound ? `stories/${id}/mix.wav` : undefined;
+let plan;
+// this creator's own seed (src/ciri.json, written once per computer by the project generator; 0 in the kit itself):
+// who the background people are differs per creator and per film (a story "seed" / its set seed wins)
+let ciri = 0;
+try { ciri = Number(JSON.parse(fs.readFileSync(path.join("src", "ciri.json"), "utf8")).seed) || 0; } catch {}
+try { plan = compile(story, lines, { aspect: wide ? 16 / 9 : 9 / 16, audio, extraProps, ciri }); }
+catch (e) { console.error(`\n✗ ${e.message}`); process.exit(2); }
+const cuts = plan.shots.slice(1).map((s) => s.t0.toFixed(3)).join(",");
+const sceneKeys = Object.keys(plan.scenes ?? {});
+console.log(`\n"${plan.title}" — ${plan.shots.length} shots, ${plan.duration}s, ${sceneKeys.length > 1 ? `${sceneKeys.length} places (${sceneKeys.join(", ")})` : `world ${plan.world}`}`);
+plan.shots.forEach((S, i) => {
+  const who = S.actors.filter((a) => !a.extra).map((a) => `${a.id}:${a.keys.map((k) => k.do || k.expr).filter(Boolean).join(">")}`).join(" ");
+  console.log(`${String(i + 1).padStart(2)}  ${S.t0.toFixed(2).padStart(6)}–${S.t1.toFixed(2).padEnd(6)} ${S.kind.padEnd(9)} vis ${S.vis.toFixed(2)} ${S.time}${S.weather === "rain" ? " rain" : ""}${S.dissolve ? " dissolve" : ""}${sceneKeys.length > 1 ? ` @${S.scene}` : ""}${S.cut ? ` cut:${S.cut}` : ""}${S.fx.length ? `  fx:${S.fx.map((f) => `${f.kind}@${f.on}`).join(",")}` : ""}\n      ${lines[S.line].text.slice(0, 80)}   [${who}]`);
+});
+if (plan.warnings.length) console.log(`\n! ${plan.warnings.length} warning(s):\n  ` + plan.warnings.join("\n  "));
+else console.log("\nno warnings");
+
+if (wantSound) {
+  const r = buildSound(plan, { voice, outDir: path.join(out, "sound"), mixFile: path.join("public", audio), music: !flag("--no-music") });
+  console.log(`sound: public/${audio}  ${r.lufs} LUFS  ${r.peak} dBTP  (${r.events} cues)`);
+}
+const tag = wide ? "-wide" : "";
+const planFile = path.join(out, `plan${tag}.json`), propsFile = path.join(out, `props${tag}.json`);
+const extraOut = extraProps ? { extraProps } : {};
+fs.writeFileSync(planFile, JSON.stringify(plan));
+fs.writeFileSync(propsFile, JSON.stringify({ plan, ...extraOut }));
+if (flag("--plan")) process.exit(plan.warnings.length ? 3 : 0);
+
+const run = sh;
+const comp = (k) => `Cerdik${k}${wide ? "Wide" : ""}`;
+// --range a-b (seconds): only that stretch (QA gate frames, preview / final frames)
+const range = val("--range") ? val("--range").split("-").map(Number) : null;
+if (range && !(range.length === 2 && range[0] >= 0 && range[1] > range[0] && range[1] <= plan.duration)) { console.error(`✗ --range ${val("--range")}: give a-b seconds inside 0-${plan.duration}`); process.exit(1); }
+const gateDir = path.join(out, `qa-gate${tag}${range ? `-${range[0]}-${range[1]}` : ""}`);
+// the scene probe runs in one tab: with several tabs it can read a pose from another frame (false one-frame flicks)
+// a dissolve has two cut moments for the probe: the new shot appears (t0) and the old one leaves (t0 + 0.5 s)
+const gate = { comp: comp("Preview"), cuts: plan.shots.slice(1).flatMap((s) => (s.dissolve ? [s.t0, s.t0 + 0.5] : [s.t0])), out: gateDir, props: propsFile, extra: ["--concurrency=1", ...(range ? [`--from=${Math.round(range[0] * 30)}`, `--to=${Math.round(range[1] * 30) - 1}`] : [])] };
+if (flag("--stills")) {
+  // all stills from ONE loaded page (composition CerdikStills maps its frame i to film frame frames[i]): a world with
+  // heavy procedural textures pays its load once, not once per still
+  let list = val("--stills");
+  const auto = !list || list === "auto";
+  if (auto) list = plan.shots.map((s) => `${((s.t0 + s.t1) / 2).toFixed(2)}s`).join(",");
+  const frames = list.split(",").map((t) => (t.endsWith("s") ? Math.round(parseFloat(t) * 30) : parseInt(t, 10)));
+  const dir = path.join(out, `stills${tag}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const sp = path.join(out, `stills-props${tag}.json`);
+  fs.writeFileSync(sp, JSON.stringify({ plan: { ...plan, audio: undefined }, ...extraOut, frames }));
+  run("npx", ["remotion", "render", "src/index.ts", wide ? "CerdikStillsWide" : "CerdikStills", dir, "--sequence", "--image-format=jpeg", "--jpeg-quality=92", `--props=${sp}`, "--concurrency=2", "--log=error"]);
+  const made = fs.readdirSync(dir).filter((f) => /^element-\d+\.jpe?g$/.test(f)).sort((a, b) => parseInt(a.slice(8)) - parseInt(b.slice(8)));
+  const files = made.map((f, i) => { const to = path.join(dir, `f${String(frames[i]).padStart(4, "0")}${auto ? `-shot${i + 1}` : ""}.jpg`); fs.renameSync(path.join(dir, f), to); return to; });
+  // numbered contact sheet (4 per row)
+  const W = wide ? 960 : 540, H = wide ? 540 : 960, cols = Math.min(4, files.length), n = cols * Math.ceil(files.length / cols);
+  const sheet = (labels) => {
+    const pads = Array.from({ length: n - files.length }, () => ["-f", "lavfi", "-i", `color=c=black:s=${W}x${H}`]).flat();
+    const filter = Array.from({ length: n }, (_, i) => `[${i}:v]scale=${W}:${H},setsar=1${labels && i < files.length ? `,drawtext=text='${auto ? i + 1 : frames[i]}':x=10:y=10:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.6` : ""}[v${i}]`).join(";") + ";" +
+      Array.from({ length: n }, (_, i) => `[v${i}]`).join("") + `xstack=inputs=${n}:layout=` + Array.from({ length: n }, (_, i) => `${(i % cols) * W}_${Math.floor(i / cols) * H}`).join("|") + `,scale='min(2160,iw)':-2`;
+    execFileSync("ffmpeg", ["-v", "error", "-y", ...files.flatMap((f) => ["-i", f]), ...pads, "-filter_complex", filter, "-frames:v", "1", path.join(dir, "_sheet.jpg")], { stdio: ["ignore", "ignore", "ignore"] });
+  };
+  if (n > 1) { try { sheet(true); } catch { try { sheet(false); } catch { console.log("(contact sheet skipped: ffmpeg not available)"); } } }
+  console.log(`stills: ${files.length} → ${path.join(dir, "_sheet.jpg")}${auto ? "  (numbers = shots)" : ""}`);
+}
+if (flag("--preview")) {
+  const big = path.join(out, "_ss.mp4"), file = path.join(out, wide ? `${id}_preview_960x540.mp4` : `${id}_preview_540x960.mp4`);
+  run("npx", ["remotion", "render", "src/index.ts", comp("PreviewSS"), big, `--props=${propsFile}`, `--concurrency=${prof().concurrency}`, "--crf=12", "--log=error", ...(range ? [`--frames=${Math.round(range[0] * 30)}-${Math.round(range[1] * 30) - 1}`] : [])]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", big, "-vf", wide ? "scale=960:540:flags=lanczos" : "scale=540:960:flags=lanczos", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", file]);
+  fs.rmSync(big);
+  console.log(`\npreview: ${file}`);
+  if (!flag("--no-qa")) sceneGate({ ...gate, force: true });
+}
+if (flag("--final")) {
+  if (!flag("--no-qa")) sceneGate({ ...gate, force: flag("--force-qa") });
+  const name = range ? `${id}_clip_${range[0]}-${range[1]}s` : id;
+  const file = path.join(out, wide ? `${name}_1920x1080_60fps.mp4` : `${name}_1080x1920_60fps.mp4`);
+  const frames = range ? [`--frames=${Math.round(range[0] * 60)}-${Math.round(range[1] * 60) - 1}`] : [];
+  const flen = range ? range[1] - range[0] : plan.duration;
+  // render profile: standar (1× + SMAA) by default, hemat on light machines / long estimates, maks (HD 1.5×) on --hd
+  // one bundle for the two timing samples and the final (bundling every render cost ~20–30 s each time)
+  const bundleDir = path.join(out, "_bundle");
+  fs.rmSync(bundleDir, { recursive: true, force: true });
+  execFileSync("npx", ["remotion", "bundle", "src/index.ts", `--out-dir=${bundleDir}`, "--log=error"], { stdio: "inherit" });
+  if (flag("--hd")) process.env.KREATORLAB_QUALITY = "maks";
+  const p = prof(), f0 = range ? Math.round(range[0] * 60) : 0, sampleFile = path.join(out, "_sampel.mp4");
+  const r = rencanaFinal({ p, durasi: flen, sampel: (env, n = 60) => {
+    // the first second of the 1× final with this profile: the time it takes predicts the whole render
+    const s = spawnSync("npx", ["remotion", "render", bundleDir, comp("Final"), sampleFile, `--props=${propsFile}`, `--concurrency=${p.concurrency}`, `--frames=${f0}-${f0 + n - 1}`, "--muted", "--log=error"], { stdio: "inherit", env });
+    fs.rmSync(sampleFile, { force: true });
+    if (s.status) throw new Error(`sample render stopped (${s.status})`);
+  } });
+  const t1 = Date.now();
+  if (!r.hd) run("npx", ["remotion", "render", bundleDir, comp("Final"), file, `--props=${propsFile}`, `--concurrency=${r.concurrency}`, "--crf=13", "--x264-preset=slow", "--audio-bitrate=256k", "--log=error", ...frames], r.env);
+  else {
+    // maks: draw at 1.5×, downscale with lanczos, encode high so TikTok / Reels recompression has detail to keep
+    const big = path.join(out, "_hd.mp4");
+    run("npx", ["remotion", "render", bundleDir, comp("FinalHD"), big, `--props=${propsFile}`, `--concurrency=${r.concurrency}`, "--crf=10", "--log=error", ...frames], r.env);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", big, "-vf", wide ? "scale=1920:1080:flags=lanczos" : "scale=1080:1920:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", file]);
+    fs.rmSync(big);
+  }
+  const took = (Date.now() - t1) / 1000;
+  fs.rmSync(bundleDir, { recursive: true, force: true });
+  console.log(`\nfinal: ${file}   (${r.hd ? "maks, HD 1.5×" : `${r.kualitas}, 1× + SMAA`}: ${took.toFixed(0)} s render for ${flen.toFixed(1)} s of film = ${(took / flen).toFixed(1)} s per film-second)`);
+  const cutsHere = range ? gate.cuts.filter((c) => c > range[0] && c < range[1]).map((c) => c - range[0]) : gate.cuts;
+  if (!flag("--no-qa") && deliveryScan({ file, cuts: cutsHere, out: path.join(gateDir, "delivered") }) === "FAIL") {
+    console.error(`✗ the delivered film has a hard glitch (see ${path.join(gateDir, "delivered")}) — fix it before delivery`);
+    process.exitCode = 1;
+  }
+}
+
+==== 20232 project/src/cerdik/camera.ts
+// CERDIK camera solver — picks a camera for each shot automatically. For a shot kind and its subjects it tries a fan
+// of angles and distances around them and scores each: are the subjects' heads and bodies visible (rays tested
+// against the world's colliders, the other people and big props), do they fit the narrow 9:16 frame, does the
+// camera see their faces, is there something behind them (not empty sky), is it different from the previous shot.
+// Pure TypeScript (no three).
+
+import type { Box, PCam, ShotKind, V3, WorldMeta } from "./types.ts";
+
+export type Subj = { id: string; p: V3; face: number; s: number; kind: "person" | "prop"; size?: V3; /** a building of the set (framed whole) */ building?: boolean };
+export type Occ = { c: V3; r: number; id: string };
+
+const D = Math.PI / 180;
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const nrm = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Head centre / chest of a person, centre of a prop. */
+export const headOf = (s: Subj): V3 => (s.kind === "person" ? add(s.p, [0, 1.25 * s.s, 0]) : add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.55, 0]));
+export const chestOf = (s: Subj): V3 => (s.kind === "person" ? add(s.p, [0, 0.82 * s.s, 0]) : add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.4, 0]));
+export const feetOf = (s: Subj): V3 => add(s.p, [0, 0.08, 0]);
+
+/** Ray (o + d·t, t ∈ [0, 1]) against an AABB: entry t or Infinity. */
+const rayBox = (o: V3, d: V3, b: Box) => {
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(d[i]) < 1e-9) { if (o[i] < b.min[i] || o[i] > b.max[i]) return Infinity; continue; }
+    let a = (b.min[i] - o[i]) / d[i], c = (b.max[i] - o[i]) / d[i];
+    if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+    if (t0 > t1) return Infinity;
+  }
+  return t0;
+};
+const raySphere = (o: V3, d: V3, c: V3, r: number) => {
+  const m = sub(o, c), b = dot(m, d), cc = dot(m, m) - r * r, a = dot(d, d);
+  const disc = b * b - a * cc;
+  if (disc < 0) return Infinity;
+  const t = (-b - Math.sqrt(disc)) / a;
+  return t >= 0 && t <= 1 ? t : cc < 0 ? 0 : Infinity;
+};
+const inside = (p: V3, b: Box, pad = 0) => p[0] > b.min[0] - pad && p[0] < b.max[0] + pad && p[1] > b.min[1] - pad && p[1] < b.max[1] + pad && p[2] > b.min[2] - pad && p[2] < b.max[2] + pad;
+
+/** Fraction of the way from a to b that is clear (1 = nothing in between). */
+const clear = (a: V3, b: V3, W: WorldMeta, occ: Occ[], skip: Set<string>) => {
+  const d = sub(b, a);
+  let t = 1;
+  for (const c of W.colliders) t = Math.min(t, rayBox(a, d, c));
+  for (const o of occ) if (!skip.has(o.id)) t = Math.min(t, raySphere(a, d, o.c, o.r));
+  return t;
+};
+
+export type Solve = { a: PCam; b: PCam; vis: number; blur: number; box: number; az: number; note?: string; move?: string };
+
+/** PRO lens: wider and lower, the subject nearer (perspective + sky behind the heads), as in the genre's shots. */
+// v2.2: a wide lens close in (big heads, strong perspective), a ground-level low angle with the ground leading the eye,
+// a slightly higher wide — the animated-shorts camera, not a security camera.
+const LENS_PRO: Record<string, { fov: number; el: number }> = {
+  close: { fov: 60, el: -3 }, reaction: { fov: 56, el: -2 }, medium: { fov: 60, el: 3 }, low: { fov: 72, el: -22 },
+  wide: { fov: 64, el: 9 }, ots: { fov: 56, el: 2 },
+};
+const KIND: Record<string, { fov: number; el: number; offs: number[]; ext: (s: Subj) => number; aim: (s: Subj) => V3; blur: number }> = {
+  close: { fov: 38, el: 5, offs: [28, -28, 42, -42, 12, -12, 58, -58], ext: (s) => 1.0 * s.s, aim: (s) => add(headOf(s), [0, -0.17 * s.s, 0]), blur: 1.3 },
+  reaction: { fov: 36, el: 4, offs: [20, -20, 35, -35, 50, -50], ext: (s) => 0.8 * s.s, aim: (s) => add(headOf(s), [0, -0.12 * s.s, 0]), blur: 1.5 },
+  medium: { fov: 42, el: 10, offs: [38, -38, 52, -52, 24, -24, 66, -66, 0], ext: (s) => 1.75 * s.s, aim: (s) => add(s.p, [0, 0.85 * s.s, 0]), blur: 0.5 },
+  low: { fov: 44, el: -12, offs: [22, -22, 36, -36, 10, -10], ext: (s) => 2.1 * s.s, aim: (s) => add(s.p, [0, 1.0 * s.s, 0]), blur: 0.35 },
+  wide: { fov: 44, el: 14, offs: [0, 25, -25, 45, -45, 70, -70, 100, -100], ext: (s) => 2.4 * s.s, aim: (s) => add(s.p, [0, 0.75 * s.s, 0]), blur: 0 },
+  insert: { fov: 38, el: 30, offs: [0, 30, -30, 55, -55, 80, -80, 180], ext: (s) => Math.max(0.3, Math.max(...(s.size ?? [0.3, 0.3, 0.3])) * 2.3), aim: (s) => add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.5, 0]), blur: 1.8 },
+  cutaway: { fov: 36, el: 7, offs: [0, 12, -12, 24, -24], ext: (s) => Math.max(0.3, Math.max(...(s.size ?? [0.3, 0.3, 0.3])) * 2.1), aim: (s) => add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.48, 0]), blur: 1.6 },
+  top: { fov: 44, el: 62, offs: [0, 40, -40, 90, -90, 180], ext: (s) => (s.kind === "prop" ? Math.max(0.4, Math.max(...(s.size ?? [0.3, 0.3, 0.3])) * 2.6) : 1.6 * s.s), aim: (s) => (s.kind === "prop" ? add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.5, 0]) : add(s.p, [0, 0.5 * s.s, 0])), blur: 0.4 },
+  ground: { fov: 40, el: 2, offs: [0, 25, -25, 50, -50, 80, -80], ext: (s) => (s.kind === "prop" ? Math.max(0.5, (s.size?.[1] ?? 0.3) * 2.8) : 1.3 * s.s), aim: (s) => (s.kind === "prop" ? add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.4, 0]) : add(s.p, [0, 0.25 * s.s, 0])), blur: 1.0 },
+};
+
+export type SolveOpts = {
+  aspect: number;
+  /** "pro": the genre's wide lens, low and close (heroic, ground and sky in frame) */
+  lens?: "pro";
+  prevAz?: number;
+  prevId?: string;
+  side?: "left" | "right";
+  move?: string;
+  /** shot number + the previous shot's automatic move (for the automatic move rotation when `move` is not given) */
+  i?: number;
+  prevMove?: string;
+  /** person whose shoulder frames an "ots" shot */
+  over?: Subj;
+  /** a direction the subject must be seen from (cutaway: the open side of a vessel), world yaw */
+  fromYaw?: number;
+};
+
+/** Camera for one shot. `subs[0]` is the main subject; `occ` = everything else that can block the view. */
+export const solveShot = (kind: ShotKind, subs: Subj[], W: WorldMeta, occ: Occ[], o: SolveOpts): Solve => {
+  if (kind === "establish" || kind === "aerial") {
+    const v = W.views[kind] ?? W.views.establish ?? Object.values(W.views)[0];
+    return { a: v.a, b: v.b, vis: 1, blur: 0, box: 34, az: 0 };
+  }
+  if (kind === "ots" && o.over) return solveOts(subs[0], o.over, W, occ, o);
+  // a big thing (a building, a barn on fire) is framed whole, roof and all: aimed at its middle, with room above it
+  const tall = (q: Subj) => !!q.building && !!q.size && kind !== "insert" && kind !== "cutaway" && kind !== "top" && kind !== "ground";
+  const extOf = (q: Subj) => (q.kind === "prop" && q.size && kind !== "insert" && kind !== "cutaway" && kind !== "top" && kind !== "ground" ? Math.max(K.ext(q), Math.max(...q.size) * (tall(q) ? 2.3 : 1.45)) : K.ext(q));
+  // a long, low thing as the subject of a people-shot (an animal, a cart, someone lying down): aimed at its own middle
+  // and far enough back that its length fits the narrow frame — not framed like a standing person
+  const long = (q: Subj) => q.kind === "prop" && !!q.size && !q.building && Math.max(q.size[0], q.size[2]) >= 1.2 && kind !== "insert" && kind !== "cutaway" && kind !== "top" && kind !== "ground";
+  const K = (o.lens === "pro" ? { ...(KIND[kind] ?? KIND.medium), ...(LENS_PRO[kind] ?? {}) } : KIND[kind] ?? KIND.medium);
+  const main = subs[0];
+  const skip = new Set(subs.map((s) => s.id));
+  const hfov = (f: number) => Math.atan(Math.tan((f * D) / 2) * o.aspect);
+  // group centre / extent (wide shots frame everyone)
+  const aimOf = (q: Subj): V3 => (tall(q) ? add(q.p, [0, q.size![1] * 0.72, 0]) : long(q) ? add(q.p, [0, q.size![1] * 0.55, 0]) : K.aim(q));
+  const aim: V3 = subs.length > 1 && (kind === "wide" || kind === "medium")
+    ? (() => { const c = subs.map(aimOf).reduce((x, y) => add(x, y), [0, 0, 0] as V3); return [c[0] / subs.length, c[1] / subs.length, c[2] / subs.length]; })()
+    : aimOf(main);
+  const baseFace = main.face;
+  let best: (Solve & { score: number }) | null = null;
+  const dists = [1, 0.82, 1.2, 0.68];
+  const els = kind === "cutaway" ? [K.el, K.el + 5] : kind === "close" || kind === "reaction" ? [K.el, K.el + 9, K.el + 18] : [K.el, K.el + 9, K.el + 18, K.el - 5];
+  for (const dk of dists)
+    for (const el of els)
+      for (const off of K.offs) {
+        const A = baseFace + off * D;
+        // distance: vertical extent, and the lateral spread of the group across the view
+        const fov = K.fov;
+        let d = extOf(main) / (2 * Math.tan((fov * D) / 2));
+        if (subs.length > 1) {
+          const right: V3 = [Math.cos(A), 0, -Math.sin(A)];
+          const xs = subs.map((s) => dot(sub(s.p, aim), right));
+          const spread = Math.max(...xs) - Math.min(...xs) + 0.7;
+          d = Math.max(d, spread / 2 / Math.tan(hfov(fov)));
+          const ys = subs.map((s) => headOf(s)[1]);
+          d = Math.max(d, (Math.max(...ys) + 0.25) / (2 * Math.tan((fov * D) / 2)) * 1.25);
+        }
+        // a building fits the narrow frame sideways too
+        if (tall(main)) d = Math.max(d, (Math.max(main.size![0], main.size![2]) * 0.75) / Math.tan(hfov(fov)));
+        else if (long(main)) d = Math.max(d, (Math.max(main.size![0], main.size![2]) * 0.6) / Math.tan(hfov(fov)));
+        d *= dk;
+        const dir: V3 = [Math.cos(el * D) * Math.sin(A), Math.sin(el * D), Math.cos(el * D) * Math.cos(A)];
+        const pos = add(aim, dir, d);
+        if (kind === "low") pos[1] = Math.max(0.3, Math.min(pos[1], 0.55));
+        if (kind === "ground") pos[1] = 0.32;
+        // validity
+        if (pos[1] < 0.2) continue;
+        if (pos[0] < W.bounds.min[0] || pos[0] > W.bounds.max[0] || pos[2] < W.bounds.min[2] || pos[2] > W.bounds.max[2]) continue;
+        if (W.colliders.some((c) => inside(pos, c, 0.2))) continue;
+        if (occ.some((q) => !skip.has(q.id) && len(sub(pos, q.c)) < q.r + 0.3)) continue;
+        // never right on top of a person in the shot (a head filling the frame)
+        const minD = kind === "close" || kind === "reaction" ? 0.55 : kind === "insert" || kind === "cutaway" || kind === "top" || kind === "ground" ? 0.45 : kind === "wide" ? 2.0 : 1.4;
+        if (subs.some((q) => q.kind === "person" && len(sub(pos, headOf(q))) < minD && q !== main)) continue;
+        // visibility of the subjects (main counts most)
+        const pts = subs.flatMap((s, i) => (s.kind === "person" ? [[headOf(s), i], [chestOf(s), i]] : [[K.aim(s), i], [add(s.p, [0, (s.size?.[1] ?? 0.3) * 0.85, 0]), i]]) as [V3, number][]);
+        let vMain = 0, nMain = 0, vAll = 0;
+        for (const [q, i] of pts) {
+          const c = clear(pos, q, W, occ, new Set([subs[i].id])) >= 0.985 ? 1 : 0;
+          if (i === 0) { vMain += c; nMain++; }
+          vAll += c;
+        }
+        vMain /= nMain || 1;
+        vAll /= pts.length || 1;
+        // foreground clutter at the frame edges (something big right in front of the lens)
+        const fwd = nrm(sub(aim, pos)), rgt = nrm([fwd[2], 0, -fwd[0]]);
+        let clutter = 0;
+        for (const k of [-0.55, 0.55]) {
+          const edge = add(aim, rgt, Math.tan(hfov(fov)) * d * k);
+          const tt = clear(pos, edge, W, occ, skip);
+          if (tt < 0.55) clutter += 1;
+        }
+        // depth behind the subject: a ray past it should travel a while before meeting the world (not a wall
+        // right behind, not empty sky)
+        const far = add(aim, fwd, 45);
+        const hitT = clear(aim, far, W, [], skip);
+        const back = hitT < 1 ? Math.min(1, (hitT * 45) / 9) : 0.3;
+        // faces: the people face the camera (all of them in a group, the main one counts double)
+        const people = subs.filter((q) => q.kind === "person");
+        const faceOf = (q: Subj) => Math.cos(wrapA(Math.atan2(pos[0] - q.p[0], pos[2] - q.p[2]) - q.face));
+        const front = people.length ? (people.reduce((acc, q, i) => acc + faceOf(q) * (i === 0 ? 2 : 1), 0) / (people.length + 1)) : 1;
+        let score = 4 * vMain + 1.6 * vAll + (kind === "insert" || kind === "top" || kind === "cutaway" ? 0 : 1.2 * front) - 0.7 * clutter + 0.6 * back - (kind === "wide" || kind === "medium" || kind === "close" ? 1.3 : 0.3) * Math.max(0, 1 - dk) - 0.15 * Math.max(0, dk - 1) - 0.012 * Math.abs(el - K.el);
+        if (o.prevAz !== undefined && o.prevId === main.id && Math.abs(wrapA(A - o.prevAz)) < 18 * D) score -= 0.9;
+        if (o.side) {
+          // screen side of the camera relative to the subject's facing: left = camera on the subject's right
+          const wantSign = o.side === "left" ? 1 : -1;
+          if (Math.sign(off) === wantSign) score += 0.4;
+        }
+        if (o.fromYaw !== undefined) score += 2 * Math.cos(wrapA(A - o.fromYaw));
+        if (!best || score > best.score) {
+          const a: PCam = { pos, target: aim, fov };
+          best = { a, b: a, vis: vMain, blur: K.blur, box: Math.max(3, Math.min(30, d * 1.2 + 2)), az: A, score };
+        }
+      }
+  if (!best) {
+    // nothing valid: straight in front, close
+    const A = baseFace, d = extOf(main) / (2 * Math.tan((K.fov * D) / 2)) * 0.7;
+    const pos = add(aim, [Math.sin(A) * d, 0.3, Math.cos(A) * d]);
+    return { a: { pos, target: aim, fov: K.fov }, b: { pos, target: aim, fov: K.fov }, vis: 0, blur: K.blur, box: 6, az: A, note: "no clear camera position found" };
+  }
+  if (o.move) best.b = moved(best.a, o.move, W, o.lens === "pro" ? 2.2 : 1);
+  else { const m = autoMove(kind, best.a, subs, W, occ, o); best.b = m.b; best.move = m.move; }
+  if (o.lens === "pro") {
+    const i = o.i ?? 0;
+    // composition: one person sits on a third of the frame (sides alternate shot to shot, or the story's "side"),
+    // never dead centre; the frame keeps them whole (a 30 % shift of the half width)
+    if ((kind === "close" || kind === "medium" || kind === "low" || kind === "reaction") && subs.filter((q) => q.kind === "person").length === 1) {
+      const sd = o.side === "left" ? 1 : o.side === "right" ? -1 : i % 2 ? 1 : -1;
+      const shift = (c: PCam): PCam => { const f = nrm(sub(c.target, c.pos)), r = nrm([f[2], 0, -f[0]]), dd = len(sub(c.target, c.pos)); return { ...c, target: add(c.target, r, Math.tan(hfov(c.fov)) * dd * 0.3 * sd) }; };
+      best.a = shift(best.a); best.b = shift(best.b);
+    }
+    // a dutch tilt on two of every three close / low / reaction shots (the drama of the genre), alternating sides
+    if ((kind === "close" || kind === "low" || kind === "reaction") && i % 3 !== 1) {
+      const roll = (i % 2 ? 1 : -1) * (kind === "low" ? 0.12 : 0.08);
+      best.a = { ...best.a, roll }; best.b = { ...best.b, roll };
+    }
+  }
+  return best;
+};
+
+/** Automatic camera moves (used only when the story names no move): each shot kind has its own list, walked by the
+ *  shot number so neighbouring shots never move alike (and never repeat the previous shot's move). A move is taken
+ *  only if its path is clear: the lens stays out of the world's colliders and away from people / big props all the
+ *  way, and the main subject is still in clear view at the end; otherwise the next one is tried (push last). */
+const AUTO: Record<string, string[]> = {
+  close: ["push", "orbit", "pull", "orbit-", "drop", "push", "track"],
+  reaction: ["push", "orbit-", "pull", "orbit", "push", "drop"],
+  medium: ["orbit", "push", "track", "pull", "orbit-", "rise", "track-"],
+  low: ["rise", "push", "orbit", "pull", "orbit-"],
+  wide: ["pull", "orbit", "push", "track", "rise", "orbit-", "track-"],
+  ots: ["push", "track", "pull", "track-"],
+  insert: ["push", "orbit", "pull", "orbit-", "drop"],
+  cutaway: ["push", "pull", "push", "orbit"],
+  top: ["orbit", "push", "orbit-", "pull"],
+  ground: ["push", "track", "pull", "track-"],
+};
+export const autoMove = (kind: string, a: PCam, subs: Subj[], W: WorldMeta, occ: Occ[], o: { i?: number; prevMove?: string; lens?: "pro" }): { b: PCam; move: string } => {
+  const list = AUTO[kind] ?? AUTO.medium;
+  const mk = o.lens === "pro" ? 2.2 : 1;
+  const i = o.i ?? 0;
+  const skip = new Set(subs.map((s) => s.id));
+  const main = subs[0];
+  const ok = (b: PCam) => {
+    for (let k = 1; k <= 6; k++) {
+      const u = k / 6, p: V3 = [a.pos[0] + (b.pos[0] - a.pos[0]) * u, a.pos[1] + (b.pos[1] - a.pos[1]) * u, a.pos[2] + (b.pos[2] - a.pos[2]) * u];
+      if (p[1] < 0.2) return false;
+      if (W.colliders.some((c) => inside(p, c, 0.15))) return false;
+      if (occ.some((q) => !skip.has(q.id) && len(sub(p, q.c)) < q.r + 0.28)) return false;
+      if (subs.some((q) => q !== main && q.kind === "person" && len(sub(p, headOf(q))) < 0.5)) return false;
+    }
+    if (main) { const q = main.kind === "person" ? headOf(main) : chestOf(main); if (clear(b.pos, q, W, occ, new Set([main.id])) < 0.985) return false; }
+    return true;
+  };
+  for (let k = 0; k < list.length; k++) {
+    const mv = list[(i + k) % list.length];
+    if (mv === o.prevMove && k < list.length - 1) continue;
+    // PRO: the full move if its path is clear, else a gentler one, else the next move
+    for (const kk of mk > 1 ? [mk, 1.4] : [1]) { const b = moved(a, mv, W, kk); if (b !== a && ok(b)) return { b, move: mv }; }
+  }
+  return { b: moved(a, "push", W), move: "push" };
+};
+
+/** Over-the-shoulder: camera behind `over`'s shoulder looking at `subj`. */
+const solveOts = (subj: Subj, over: Subj, W: WorldMeta, occ: Occ[], o: SolveOpts): Solve => {
+  const target = add(headOf(subj), [0, -0.12 * subj.s, 0]);
+  const from = headOf(over);
+  const back = nrm([from[0] - target[0], 0, from[2] - target[2]]);
+  const side: V3 = [back[2], 0, -back[0]];
+  let best: Solve & { score: number } | null = null;
+  for (const sd of [1, -1])
+    for (const k of [0.75, 1.05, 0.55]) {
+      const pos = add(add(add(from, back, k), side, 0.42 * sd), [0, 0.16, 0]);
+      if (W.colliders.some((c) => inside(pos, c, 0.15))) continue;
+      const v = clear(pos, target, W, occ, new Set([subj.id]));
+      const score = (v >= 0.985 ? 4 : 0) + (o.side ? (o.side === "left" ? -sd : sd) * 0.3 : 0) - Math.abs(k - 0.75);
+      if (!best || score > best.score) best = { a: { pos, target, fov: 40 }, b: { pos, target, fov: 40 }, vis: v >= 0.985 ? 1 : 0, blur: 0.8, box: 6, az: Math.atan2(pos[0] - target[0], pos[2] - target[2]), score };
+    }
+  if (!best) return solveShot("medium", [subj], W, occ, { ...o, over: undefined });
+  if (o.move) best.b = moved(best.a, o.move, W, o.lens === "pro" ? 2.2 : 1);
+  else { const m = autoMove("ots", best.a, [subj, over], W, occ, o); best.b = m.b; best.move = m.move; }
+  return best;
+};
+
+/** The end key of a camera move. */
+/** `k`: how big the move is (1 = the classic gentle drift; PRO scenes use ≈ 2.2: a real push-in, a real arc). */
+export const moved = (a: PCam, move: string, W: WorldMeta, k = 1): PCam => {
+  const v = sub(a.target, a.pos), d = len(v);
+  let b: PCam = a;
+  // automatic-only variants: "orbit-" (the other way round), "track-" (to the left), "drop" (down, the opposite of rise)
+  if (move === "push") b = { ...a, pos: add(a.pos, v, Math.min(0.32, 0.09 * k)), fov: a.fov - 1 * k };
+  else if (move === "pull") b = { ...a, pos: add(a.pos, v, -0.12 * k), fov: a.fov + 1 * k };
+  else if (move === "orbit" || move === "orbit-") {
+    const sg = move === "orbit" ? 1 : -1, r = sub(a.pos, a.target), c = Math.cos(9 * k * D), s = Math.sin(9 * k * D * sg);
+    b = { ...a, pos: add(a.target, [r[0] * c + r[2] * s, r[1], -r[0] * s + r[2] * c]) };
+  } else if (move === "rise") b = { ...a, pos: add(a.pos, [0, d * 0.18 * k, 0]), target: add(a.target, [0, d * 0.05 * k, 0]) };
+  else if (move === "drop") b = { ...a, pos: add(a.pos, [0, -Math.min(d * 0.12 * k, Math.max(0, a.pos[1] - 0.35)), 0]), target: add(a.target, [0, -d * 0.03 * k, 0]) };
+  else if (move === "track" || move === "track-") { const sg = move === "track" ? 1 : -1, rgt = nrm([v[2], 0, -v[0]]); b = { ...a, pos: add(a.pos, rgt, d * 0.07 * k * sg), target: add(a.target, rgt, d * 0.07 * k * sg) }; }
+  if (W.colliders.some((c) => inside(b.pos, c, 0.1))) return a;
+  return b;
+};
+
+==== 18956 project/src/cerdik/Film.tsx
+// CERDIK film renderer: reads a compiled Plan (compile.ts) and draws it — the world, the people (pose from their
+// action keys, walking, holding props, talking), props (glow, cut open), effects, the camera move, dissolves and the
+// word captions. Every frame is a pure function of the plan and the frame number.
+
+import React, { useEffect, useMemo, useState } from "react";
+import { AbsoluteFill, continueRender, delayRender, Html5Audio, staticFile, useCurrentFrame, useVideoConfig, type CalculateMetadataFunction } from "remotion";
+import { Matrix4, Vector3 } from "three";
+import { ShotCanvas } from "../kits/cerdik/ShotCanvas.tsx";
+import { lightSet } from "../kits/cerdik/looks.ts";
+import { Rain } from "../kits/cerdik/rain.tsx";
+import { handheld, noise1, type Shot } from "../kits/bedah/cam.ts";
+import { fontsReady } from "../kits/bedah/fonts.ts";
+import { Frame } from "../kits/bedah/Overlay.tsx";
+import { chunkWords, WordCaption } from "../kits/cerdik/Caption.tsx";
+import { blinkAt, mouthAt, Toon } from "../kits/cerdik/Toon.tsx";
+import { mixPose, solve, type Pose } from "../kits/cerdik/rig.ts";
+import type { Look } from "../kits/cerdik/look.ts";
+import { PRO, loadPro } from "../pro/assets.ts";
+import { buildSet } from "../setb/build.ts";
+import { SetScene } from "../setb/SetScene.tsx";
+import { DustTrail, Motor, Pickup } from "../pro/vehicles.tsx";
+import { FX_LAYER } from "../kits/cerdik/Stage.tsx";
+
+/** Where a (possibly driving) vehicle is at t: eased start and stop, wheels roll with the distance. */
+const vehicleAt = (p: PProp, t: number) => {
+  const d = p.drive;
+  if (!d) return { pos: p.pos, yaw: p.yaw, roll: 0, moving: false, amp: 0 };
+  const u = Math.min(1, Math.max(0, (t - d.t0) / (d.t1 - d.t0)));
+  const k = u * u * (3 - 2 * u);
+  const pos: V3 = [d.from[0] + (p.pos[0] - d.from[0]) * k, d.from[1] + (p.pos[1] - d.from[1]) * k, d.from[2] + (p.pos[2] - d.from[2]) * k];
+  const dist = Math.hypot(p.pos[0] - d.from[0], p.pos[2] - d.from[2]) * k;
+  let dy = p.yaw - d.fromYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+  return { pos, yaw: d.fromYaw + dy * Math.min(1, k * 4), roll: dist, moving: u > 0 && u < 1, amp: Math.min(1, 6 * u * (1 - u)) };
+};
+import type { Expr } from "../kits/cerdik/face.ts";
+import { qaNoOverlay, Solid } from "../core/qa/scene-qa.tsx";
+import { actionPose, oneHanded, riderBase, runPose, walkPose } from "./actions.ts";
+import { propLib, type PropDef } from "./props/lib.ts";
+import { gaitLift, Prop } from "./props/Prop.tsx";
+import { PropFx } from "./fx3d.tsx";
+import { SCENES } from "./worlds/scenes.tsx";
+import { floorAt, WORLDS } from "./worlds/index.ts";
+import type { PActor, Plan, PProp, PShot, V3 } from "./types.ts";
+
+/** `frames`: render only these film frames (30 fps), one per composition frame — the stills sheet renders them all
+ *  from one loaded page instead of one page per still (a world with heavy procedural textures loads in seconds). */
+export type FilmProps = { plan: Plan; extraProps?: Record<string, PropDef>; frames?: number[] };
+export const cerdikMetadata: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.plan.duration * 60)) });
+export const cerdikMetadata30: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.plan.duration * 30)) });
+export const cerdikStillsMetadata: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, props.frames?.length ?? 1) });
+
+const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smoother = (x: number) => { const t = c01(x); return t * t * t * (t * (t * 6 - 15) + 10); };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const DISSOLVE = 0.5;
+
+// ------------------------------------------------------------------ a person at time t
+type Live = { pose: Pose; pos: V3; face: number; expr: Expr; flush: number; open: number };
+const liveActor = (a: PActor, t: number, LIB: Record<string, PropDef>, mount?: PProp): Live => {
+  let ki = 0;
+  for (let i = 0; i < a.keys.length; i++) if (t >= a.keys[i].t - 1e-4) ki = i;
+  // the action / expression / flush in force: the latest key that set each one
+  // flush (the head colour) eases from the value it showed to the new one over 0.4 s — never a one-frame colour pop
+  let doI = 0, expr = "neutral", flushTo = 0, flushFrom = 0, flushT = -1e9;
+  for (let i = 0; i <= ki; i++) {
+    if (a.keys[i].do) doI = i;
+    if (a.keys[i].expr) expr = a.keys[i].expr;
+    const f = a.keys[i].flush;
+    if (f >= 0 && f !== flushTo) {
+      flushFrom = i === 0 ? f : flushFrom + (flushTo - flushFrom) * smoother((a.keys[i].t - flushT) / 0.4);
+      flushTo = f;
+      flushT = a.keys[i].t;
+    }
+  }
+  const flush = flushFrom + (flushTo - flushFrom) * smoother((t - flushT) / 0.4);
+  const K = a.keys[doI];
+  const prop = a.hold ? LIB[propKindOf(a.hold)] : undefined;
+  const bs = (a.look as unknown as Look).build?.s ?? 1;
+  const opt = { to: K.to, prop, seed: a.seed, mount: mount && LIB[mount.kind] ? { def: LIB[mount.kind], k: mount.scale, s: bs } : undefined };
+  // "walk" / "run" are the path (mixed in below while the walk window runs): standing still otherwise — never march in place
+  const doOf = (d: string) => (d === "walk" || d === "run" ? "stand" : d);
+  // "climb" moves hand over hand only while the person travels (a climb window): holding on, still, otherwise
+  const sOf = (d: string, s0: number) => (d === "climb" ? (a.gait === "climb" && a.walk ? c01((t - a.walk[0]) / Math.max(0.1, a.walk[1] - a.walk[0])) * (a.walk[1] - a.walk[0]) : 0) : s0);
+  let pose = actionPose(doOf(K.do), sOf(K.do, t - K.t), t, opt);
+  // blend from the previous action over 0.25 s
+  if (doI > 0) {
+    const prevDo = a.keys.slice(0, doI).reverse().find((k) => k.do);
+    if (prevDo) {
+      const b = smoother((t - K.t) / 0.25);
+      if (b < 1) pose = mixPose(actionPose(doOf(prevDo.do), sOf(prevDo.do, t - prevDo.t), t, { ...opt, to: prevDo.to }), pose, b);
+    }
+  }
+  // walking: move along the path, legs cycling, facing the way; turn to the final facing at the end
+  let pos = a.p1, face = a.face1;
+  if (a.walk) {
+    const [w0, w1] = a.walk;
+    const k = c01((t - w0) / Math.max(0.1, w1 - w0));
+    const e = smoother(k);
+    pos = mix3(a.p0, a.p1, e);
+    // the walk pose fades out until w1 + 0.15 s: keep mixing it that long (cut at w1 + 0.05 s, half the stride snapped off)
+    const walking = t > w0 && t < w1 + 0.15;
+    // a run's stride is long and fast: it eases in and out over 0.35 s (0.2 s snapped a foot down in one frame)
+    const fade = a.gait === "run" ? 0.35 : 0.2;
+    const inW = c01((t - w0) / fade) * c01((w1 + 0.15 - t) / fade);
+    if (walking && a.gait !== "climb") {
+      // carrying something: the hands stay on it (no arm swing), only the legs walk
+      const wp = a.gait === "run" ? runPose((t - w0) * 2.6) : walkPose((t - w0) * 1.9);
+      pose = mixPose(pose, a.hold ? { ...wp, handL: pose.handL, handR: pose.handR, elbowOut: pose.elbowOut } : wp, inW);
+    }
+    const turn = smoother((t - w1) / 0.35);
+    face = t < w1 ? a.face0 : a.face0 + wrapA(a.face1 - a.face0) * turn;
+    if (t < w0) { pos = a.p0; face = a.face0; }
+  }
+  // riding: seated on the mount wherever it is right now (it may be driving / walking / bobbing)
+  if (mount && LIB[mount.kind]) {
+    const def = LIB[mount.kind], v = vehicleAt(mount, t), rb = riderBase(def, mount.scale, bs), c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
+    pos = [v.pos[0] + rb[0] * c + rb[2] * sn, v.pos[1] + rb[1] + gaitLift(def, t, v.amp, mount.scale), v.pos[2] - rb[0] * sn + rb[2] * c];
+    face = v.yaw;
+  }
+  return { pose, pos, face, expr: expr as Expr, flush, open: mouthAt(t, a.talk) };
+};
+// held props carry their kind in the plan's prop list; the renderer looks it up there
+let PROP_KINDS: Record<string, string> = {};
+const propKindOf = (id: string) => PROP_KINDS[id] ?? id;
+
+/** World matrix of a held prop: between the hands (or in the right hand for one-handed props). */
+const heldMatrix = (live: Live, look: Look, def: PropDef) => {
+  const j = solve(live.pose, look.build ?? {});
+  const g = def.grips ?? { L: [0.15, 0.1, 0] as V3, R: [-0.15, 0.1, 0] as V3 };
+  const one = oneHanded(def);
+  const local: V3 = one ? [j.wristR[0] - g.R[0], j.wristR[1] - g.R[1], j.wristR[2] - g.R[2]]
+    : [(j.wristL[0] - g.L[0] + j.wristR[0] - g.R[0]) / 2, (j.wristL[1] - g.L[1] + j.wristR[1] - g.R[1]) / 2, (j.wristL[2] - g.L[2] + j.wristR[2] - g.R[2]) / 2];
+  const c = Math.cos(live.face), s = Math.sin(live.face);
+  const world: V3 = [live.pos[0] + local[0] * c + local[2] * s, live.pos[1] + local[1], live.pos[2] - local[0] * s + local[2] * c];
+  return { pos: world, yaw: live.face };
+};
+
+/** A slow sideways + vertical sway of the lens position (the aim stays): parallax, so the set breathes in depth. */
+const sway = (cam: Shot, base: Shot, s: number, seed: number, amt: number): Shot => {
+  const dx = base.target[0] - base.pos[0], dz = base.target[2] - base.pos[2];
+  const d = Math.hypot(dx, base.target[1] - base.pos[1], dz), h = Math.hypot(dx, dz) || 1;
+  const side = noise1(s * 0.27, seed + 11) * amt * d, up = noise1(s * 0.23, seed + 17) * amt * d * 0.5;
+  return { ...cam, pos: [cam.pos[0] - (dz / h) * side, cam.pos[1] + up, cam.pos[2] + (dx / h) * side] };
+};
+
+// ------------------------------------------------------------------ one shot
+const ShotView: React.FC<{ plan: Plan; S: PShot; t: number; frame: number; LIB: Record<string, PropDef>; hd: boolean }> = ({ plan, S, t, frame, LIB, hd }) => {
+  const s = t - S.t0, d = Math.max(0.01, S.t1 - S.t0);
+  const k = smoother(s / d);
+  const base0: Shot = { pos: mix3(S.a.pos, S.b.pos, k), target: mix3(S.a.target, S.b.target, k), fov: mix(S.a.fov, S.b.fov, k), roll: mix(S.a.roll ?? 0, S.b.roll ?? 0, k) };
+  // tracking shot: the camera travels with the driving vehicle
+  const tr = S.track ? S.props.find((p) => p.id === S.track) : undefined;
+  const tOff: V3 = tr ? (() => { const a = vehicleAt(tr, S.t0).pos, b = vehicleAt(tr, t).pos; return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; })() : [0, 0, 0];
+  const base: Shot = tr ? { ...base0, pos: [base0.pos[0] + tOff[0], base0.pos[1] + tOff[1], base0.pos[2] + tOff[2]], target: [base0.target[0] + tOff[0], base0.target[1] + tOff[1], base0.target[2] + tOff[2]] } : base0;
+  const klasik = plan.look === "klasik";
+  const wideKind = S.kind === "establish" || S.kind === "aerial";
+  // HD: a touch more breathing on the aim plus a slow sideways sway of the lens (parallax), both seeded per shot;
+  // still small (≈0.4 % of the subject distance) so a reaction hold still reads as a hold
+  const cam0 = handheld(base, s, { drift: klasik ? (wideKind ? 0.0015 : 0.0032) : wideKind ? 0.0022 : 0.0042, seed: S.i + 1 });
+  const cam = klasik ? cam0 : sway(cam0, base, s, S.i + 1, wideKind ? 0.002 : 0.0035);
+  const dist = Math.hypot(base.pos[0] - base.target[0], base.pos[1] - base.target[1], base.pos[2] - base.target[2]);
+  const shot: Shot = { ...cam, focus: dist, blur: S.blur, shadowAt: [S.shadowAt[0] + tOff[0], S.shadowAt[1], S.shadowAt[2] + tOff[2]], shadowBox: S.shadowBox };
+  // the place of this shot (a story may move between several)
+  const sc = (S.scene ? plan.scenes?.[S.scene] : undefined) ?? { world: plan.world, set: plan.set, look: plan.look };
+  const built = useMemo(() => (sc.set ? buildSet(sc.set) : null), [sc.set]);
+  const Scene = SCENES[sc.world];
+  const lives = S.actors.map((a) => ({ a, live: liveActor(a, t, LIB, a.ride ? S.props.find((p) => p.id === a.ride) : undefined) }));
+  const avoid = lives.map((l) => l.live.pos).concat(S.props.filter((p) => LIB[p.kind]?.vehicle).map((p) => vehicleAt(p, t).pos));
+  const closeShot = S.kind === "close" || S.kind === "reaction";
+  const W = built ? built.meta : WORLDS[sc.world];
+  const rain = S.weather === "rain";
+  const { LOOKS, RAINY } = lightSet(sc.world === "jalan" || sc.set ? "pro" : plan.look);
+  const light = rain ? RAINY[S.time] ?? RAINY.day : LOOKS[S.time] ?? LOOKS.day;
+  const rainAt = useMemo<[number, number]>(() => [(S.a.pos[0] + S.a.target[0] * 2) / 3, (S.a.pos[2] + S.a.target[2] * 2) / 3], [S]);
+  const ground = useMemo(() => (x: number, z: number) => (W ? floorAt(W, x, z) : 0.012), [W]);
+  return (
+    <ShotCanvas shot={shot} look={light} frame={frame} t={t}>
+      {built ? <SetScene plan={built.plan} t={t} night={S.time === "night"} avoid={avoid} /> : <Scene t={t} time={S.time} avoid={avoid} />}
+      {rain && W && !W.indoor ? <Rain t={t} center={rainAt} eye={[S.a.pos, S.b.pos]} ground={ground} cover={W.colliders} /> : null}
+      <group key={S.i}>
+        {lives.map(({ a, live }) => {
+          const look = a.look as unknown as Look;
+          const toon = (
+            <Toon look={look} pose={live.pose} face={{ expr: live.expr, open: live.open, blink: blinkAt(t, a.seed) }} flush={live.flush} flushColor={a.flushColor}
+              pos={live.pos} rotY={live.face} faceRes={hd && closeShot ? 2048 : 1024} />
+          );
+          return a.extra ? <group key={a.id}>{toon}</group> : <Solid key={a.id} id={a.id} touch={[a.hold, a.ride].filter((x): x is string => !!x)}>{toon}</Solid>;
+        })}
+        {S.props.map((p) => {
+          const def = LIB[p.kind];
+          if (!def) return null;
+          if (def.vehicle) {
+            const v = vehicleAt(p, t);
+            const V = def.vehicle === "pickup" ? Pickup : Motor;
+            const rear = def.vehicle === "pickup" ? 1.25 : 0.62;
+            const at = (tt: number) => { const q = vehicleAt(p, tt); return { pos: [q.pos[0] - Math.sin(q.yaw) * rear, q.pos[1], q.pos[2] - Math.cos(q.yaw) * rear] as V3, yaw: q.yaw, moving: q.moving }; };
+            return <group key={p.id}>
+              <Solid id={p.id} kind="set" touch={["*"]}><V pos={v.pos} yaw={v.yaw} color={p.color ?? (def.vehicle === "pickup" ? "#f2f2ee" : "#c8262a")} roll={v.roll} lights={p.lights ?? S.time === "night"} {...(def.vehicle === "motor" ? { stand: !v.moving && !S.actors.some((a) => a.ride === p.id) } : {})} /></Solid>
+              {p.drive ? <DustTrail at={at} t={t} amount={S.time === "night" ? 0.12 : 0.3} width={def.vehicle === "pickup" ? 0.7 : 0.05} layer={FX_LAYER} /> : null}
+            </group>;
+          }
+          // "move": an animal walking, a cart rolling — it travels like a vehicle, at its own gait
+          const mv = p.drive && !p.held ? vehicleAt(p, t) : null;
+          let pos = mv ? mv.pos : p.pos, yaw = mv ? mv.yaw : p.yaw;
+          if (p.held) {
+            const h = lives.find((l) => l.a.id === p.held!.by);
+            if (!h) return null;
+            const m = heldMatrix(h.live, h.a.look as unknown as Look, def);
+            pos = m.pos; yaw = m.yaw;
+          }
+          const glows = S.fx.filter((f) => f.on === p.id && (f.kind === "glow" || f.kind === "chill"));
+          // eased in over 0.45 s and out over 0.4 s (the old 0.22 s linear ramp read as a pop on the strip)
+          const g = glows.reduce((acc, f) => Math.max(acc, smoother((t - f.t0) / 0.45) * smoother((f.t1 - t) / 0.4)), 0);
+          const gColor = glows.find((f) => f.kind === "chill") ? "#7fd0ff" : glows[0]?.color ?? "#ffc94a";
+          const big = Math.max(...def.size) > 0.6;
+          const node = <Prop kind={p.kind} def={def} pos={pos} yaw={yaw} scale={p.scale} cut={S.cut === p.id} cutYaw={S.cutYaw} glow={g} glowColor={gColor} t={t} fill={p.fill} moving={mv ? mv.amp : 0} />;
+          return big || p.held ? <Solid key={p.id} id={p.id} kind={big ? "set" : "prop"} touch={p.held ? [p.held.by] : ["*"]}>{node}</Solid> : <group key={p.id}>{node}</group>;
+        })}
+        {S.fx.filter((f) => f.kind !== "glow" && f.kind !== "cut").map((f, i) => {
+          const pr = S.props.find((p) => p.id === f.on);
+          const per = lives.find((l) => l.a.id === f.on);
+          if (!pr && !per && !f.pos) return null;
+          let pos: V3 = pr ? (pr.drive ? vehicleAt(pr, t).pos : pr.pos) : per ? per.live.pos : f.pos!, yaw = pr ? pr.yaw : per ? per.live.face : 0;
+          if (pr?.held) { const hh = lives.find((l) => l.a.id === pr.held!.by); if (hh) { const m = heldMatrix(hh.live, hh.a.look as unknown as Look, LIB[pr.kind]); pos = m.pos; yaw = m.yaw; } }
+          return <PropFx key={i} kind={f.kind} def={pr ? LIB[pr.kind] : undefined} pos={pos} yaw={yaw} scale={pr?.scale ?? 1} t={t} t0={f.t0} t1={f.t1} amount={f.amount} color={f.color} person={!pr && !!per} size={!pr && !per ? f.size ?? [1.2, 0, 1.2] : undefined} />;
+        })}
+      </group>
+    </ShotCanvas>
+  );
+};
+
+// ------------------------------------------------------------------ the film
+export const CerdikFilm: React.FC<FilmProps> = ({ plan, extraProps, frames }) => {
+  const at = useCurrentFrame();
+  const frame = frames?.length ? frames[Math.min(frames.length - 1, at)] : at;
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const [h] = useState(() => delayRender("fonts"));
+  const [ok, setOk] = useState(false);
+  const isPro = plan.look === "pro" || plan.world === "jalan" || !!plan.set || Object.values(plan.scenes ?? {}).some((s) => !!s.set || s.world === "jalan");
+  PRO.on = isPro;
+  useEffect(() => { Promise.all([fontsReady(), isPro ? loadPro() : null]).then(() => { setOk(true); continueRender(h); }); }, [h, isPro]);
+  const LIB = useMemo(() => propLib(extraProps), [extraProps]);
+  const chunks = useMemo(() => chunkWords(plan.words), [plan]);
+  PROP_KINDS = useMemo(() => Object.fromEntries(plan.shots.flatMap((S) => S.props.map((p) => [p.id, p.kind]))), [plan]);
+  if (!plan.shots.length) return <AbsoluteFill style={{ background: "#000" }} />;
+  let si = 0;
+  for (let i = 0; i < plan.shots.length; i++) if (t >= plan.shots[i].t0) si = i;
+  const S = plan.shots[si];
+  const prev = si > 0 ? plan.shots[si - 1] : null;
+  const fade = S.dissolve && prev ? c01((t - S.t0) / DISSOLVE) : 1;
+  const wide = width > height, LW = wide ? 1920 : 1080, LH = wide ? 1080 : 1920;
+  const hd = height >= 1500 || width >= 1500;
+  return (
+    <AbsoluteFill style={{ background: "#000" }}>
+      {ok && (
+        <>
+          <AbsoluteFill><ShotView plan={plan} S={S} t={t} frame={frame} LIB={LIB} hd={hd} /></AbsoluteFill>
+          {fade < 1 && prev ? <AbsoluteFill style={{ opacity: 1 - smoother(fade) }}><ShotView plan={plan} S={prev} t={Math.min(t, prev.t1 + DISSOLVE)} frame={frame} LIB={LIB} hd={hd} /></AbsoluteFill> : null}
+          {qaNoOverlay() ? null : (
+            <Frame scale={width / LW} w={LW} h={LH}>
+              <WordCaption t={t} chunks={chunks} y={wide ? 760 : 1170} size={wide ? 72 : 84} />
+            </Frame>
+          )}
+        </>
+      )}
+      {plan.audio && !frames ? <Html5Audio src={staticFile(plan.audio)} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+void Matrix4; void Vector3;
+
+==== 23560 project/src/cerdik/worlds/Jalan.tsx
+// World "jalan" picture (PRO; layout in jalan.meta.ts): asphalt road with markings, gravel shoulders, rice paddies
+// (green, flooded mirrors of the sky, ripening) on dykes, planted rice near the warung, power poles + wires, a warung
+// with snack strings and goods, plastic chairs, a parked pickup and motorbike, palms, houses, a volcano down the road,
+// and traffic that passes when no one stands in its lane.
+import React, { useMemo } from "react";
+import {
+  BufferGeometry, Color, ConeGeometry, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { boxUV, planeUV } from "../../kits/bedah/geo.tsx";
+import { flat, phDirect } from "../../kits/bedah/mats.ts";
+import { hash2 } from "../../kits/bedah/tex.ts";
+import { Banana, House, Palm, PowerLine, TreeLine, Trees, type TreeSpec } from "../../kits/bedah/props.tsx";
+import { Hills } from "../../kits/cerdik/backdrop.tsx";
+import { PhModel } from "../../pro/PhModel.tsx";
+import { Grass, type GrassRect } from "../../pro/Grass.tsx";
+import { Motor, Pickup } from "../../pro/vehicles.tsx";
+import { COUNTER, PAD, PICKUP_AT, POLES_X } from "./jalan.meta.ts";
+
+type V3 = [number, number, number];
+const R = Math.PI;
+const ROAD_W = 6.6, ROAD_Y = 0.04, LEN = 900;
+
+// ------------------------------------------------------------------ fields
+type Plot = { x0: number; x1: number; z0: number; z1: number; kind: "green" | "water" | "ripe"; planted: boolean };
+const plots: Plot[] = (() => {
+  const out: Plot[] = [];
+  const zs: number[] = [];
+  for (let z = -334; z <= 350; z += 12) zs.push(z); // dyke lines at z = 14 + 12k
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const a = 8.4 + i * 18, b = a + 18;
+      const x0 = side < 0 ? -b : a, x1 = side < 0 ? -a : b;
+      for (let j = 0; j < zs.length - 1; j++) {
+        const z0 = zs[j], z1 = zs[j + 1];
+        if (side > 0 && i < 1 && z1 > -14 && z0 < 6.5) continue; // warung yard
+        const h = hash2(i * 7 + (side > 0 ? 100 : 0), j * 13, 5);
+        const planted = (side < 0 && i === 0 && (z0 === 2 || z0 === 14)) || (side > 0 && i === 0 && z0 === 14);
+        out.push({ x0, x1, z0, z1, planted, kind: planted ? "green" : h < 0.24 ? "water" : h < 0.36 ? "ripe" : "green" });
+      }
+    }
+  }
+  return out;
+})();
+
+/** One rice clump: 7 bent blades fanned around the stem (two-sided triangles), vertex-coloured base → tip. */
+const tuftGeo = () => {
+  const pos: number[] = [], col: number[] = [];
+  const base = new Color("#3f6a22"), tip = new Color("#b6d65a");
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * R * 2 + i * 0.4, lean = 0.12 + (i % 3) * 0.07, h = 0.5 + (i % 4) * 0.06, w = 0.012;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const px = -dz * w, pz = dx * w;
+    const mid: V3 = [dx * lean * 0.45, h * 0.55, dz * lean * 0.45], top: V3 = [dx * lean, h, dz * lean];
+    const tri = (p: V3[], c: Color[]) => { p.forEach((v) => pos.push(...v)); c.forEach((k) => col.push(k.r, k.g, k.b)); };
+    const m = base.clone().lerp(tip, 0.55);
+    tri([[px, 0, pz], [-px, 0, -pz], [mid[0] + px * 0.7, mid[1], mid[2] + pz * 0.7]], [base, base, m]);
+    tri([[-px, 0, -pz], [mid[0] - px * 0.7, mid[1], mid[2] - pz * 0.7], [mid[0] + px * 0.7, mid[1], mid[2] + pz * 0.7]], [base, m, m]);
+    tri([[mid[0] + px * 0.7, mid[1], mid[2] + pz * 0.7], [mid[0] - px * 0.7, mid[1], mid[2] - pz * 0.7], top], [m, m, tip]);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+};
+
+const Rice: React.FC<{ plots: Plot[] }> = ({ plots: P }) => {
+  const mesh = useMemo(() => {
+    const spots: Matrix4[] = [];
+    const o = new Object3D();
+    for (const p of P) {
+      for (let x = p.x0 + 0.35; x < p.x1 - 0.3; x += 0.26) for (let z = p.z0 + 0.4; z < p.z1 - 0.35; z += 0.24) {
+        const h = hash2(Math.round(x * 50), Math.round(z * 50), 9);
+        o.position.set(x + (h - 0.5) * 0.06, 0.03, z + (hash2(Math.round(z * 31), 3, 2) - 0.5) * 0.05);
+        o.rotation.set(0, h * R * 2, 0);
+        o.scale.setScalar(0.85 + h * 0.35);
+        o.updateMatrix();
+        spots.push(o.matrix.clone());
+      }
+    }
+    const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide, envMapIntensity: 0.6 });
+    const im = new InstancedMesh(tuftGeo(), m, spots.length);
+    spots.forEach((mx, i) => im.setMatrixAt(i, mx));
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.frustumCulled = false;
+    return im;
+  }, [P]);
+  return <primitive object={mesh} />;
+};
+
+const Fields: React.FC = () => {
+  const mats = useMemo(() => ({
+    green: phDirect("leafy_grass", { tile: 2.4, color: "#bfe08a", gain: 1.0, bump: 0.6 }),
+    ripe: phDirect("leafy_grass", { tile: 2.4, color: "#efd27a", gain: 1.05, bump: 0.6 }),
+    mud: phDirect("brown_mud_dry", { tile: 1.6, color: "#8a7a62", bump: 0.6 }),
+    water: new MeshStandardMaterial({ color: "#5b6b55", roughness: 0.05, metalness: 0.1, envMapIntensity: 1.5 }),
+    dyke: phDirect("sparse_grass", { tile: 1.6, color: "#d8e8b0", bump: 1 }),
+  }), []);
+  // one merged mesh per kind, metre UVs (the photo tiles at its real size)
+  const inst = useMemo(() => (["green", "ripe", "water"] as const).map((k) => {
+    const parts = plots.filter((p) => p.kind === k).map((p) => {
+      const g = planeUV(p.x1 - p.x0, p.z1 - p.z0, p.x0 * 0.37, p.z0 * 0.21);
+      g.rotateX(-R / 2);
+      g.translate((p.x0 + p.x1) / 2, k === "water" ? 0.07 : 0.035, (p.z0 + p.z1) / 2);
+      return g;
+    });
+    const mesh = new Mesh(mergeGeometries(parts), mats[k]);
+    mesh.receiveShadow = true;
+    return mesh;
+  }), [mats]);
+  const dykes = useMemo(() => {
+    const list: [V3, V3][] = [];
+    const full = (x: number) => list.push([[x, 0, 8], [0.6, 0.17, 684]]);
+    full(-8.1);
+    list.push([[8.1, 0, (6.5 + 350) / 2], [0.6, 0.17, 350 - 6.5]]);
+    list.push([[8.1, 0, (-334 - 14) / 2], [0.6, 0.17, 320]]);
+    for (const side of [-1, 1]) for (let i = 1; i <= 9; i++) full(side * (8.4 + i * 18));
+    for (let z = -334; z <= 350; z += 12) for (const side of [-1, 1]) {
+      if (side > 0 && z > -14 && z < 6.5) continue;
+      list.push([[side * (8.4 + 81), 0, z], [162, 0.17, 0.6]]);
+    }
+    return list;
+  }, []);
+  return (
+    <group>
+      {inst.map((im, i) => <primitive key={i} object={im} />)}
+      {dykes.map(([p, s], i) => <mesh key={i} geometry={boxUV(s[0], s[1], s[2])} material={mats.dyke} position={[p[0], s[1] / 2, p[2]]} receiveShadow castShadow={s[2] < 50 && s[0] < 50} />)}
+      <mesh geometry={planeUV(400, LEN, 0, 0)} material={mats.mud} rotation={[-R / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow />
+      <Rice plots={plots.filter((p) => p.planted)} />
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ road
+const Road: React.FC = () => {
+  const mA = phDirect("asphalt_02", { tile: 3, color: "#b8b8b8", bump: 0.6 });
+  const mShoulder = phDirect("brown_mud_dry", { tile: 1.3, color: "#c8b8a0", bump: 0.8 });
+  const mLine = flat("#f2f0e8", 0.6);
+  const dashes = useMemo(() => {
+    const out: number[] = [];
+    for (let z = -LEN / 2; z < LEN / 2; z += 8) out.push(z);
+    return out;
+  }, []);
+  return (
+    <group>
+      <mesh geometry={boxUV(ROAD_W, 0.08, LEN)} material={mA} position={[0, 0, 0]} receiveShadow />
+      {[1, -1].map((s) => <mesh key={s} geometry={boxUV(4.4, 0.04, LEN)} material={mShoulder} position={[s * (ROAD_W / 2 + 2.2), 0, 0]} receiveShadow />)}
+      {[1, -1].map((s) => <mesh key={"e" + s} geometry={boxUV(0.12, 0.012, LEN)} material={mLine} position={[s * (ROAD_W / 2 - 0.25), ROAD_Y + 0.006, 0]} receiveShadow />)}
+      {dashes.map((z) => <mesh key={z} geometry={boxUV(0.12, 0.012, 3)} material={mLine} position={[0, ROAD_Y + 0.006, z]} receiveShadow />)}
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ warung
+const SNACK = ["#e8322b", "#f6c41a", "#2a7de1", "#1fa35a", "#f07b1d", "#9b3fd1", "#e94c8f"];
+const Warung: React.FC<{ night?: boolean }> = ({ night }) => {
+  const mPad = phDirect("concrete_floor_worn_001", { tile: 3, color: "#d8d4cc", bump: 0.6 });
+  const mWall = phDirect("white_plaster_02", { tile: 1.2, color: "#8fc9a4", bump: 0.7 });
+  const mWallSide = phDirect("white_plaster_02", { tile: 1.2, color: "#f0e6d0", bump: 0.7 });
+  const mZinc = phDirect("corrugated_iron", { tile: 1.12, color: "#c9ccc8", bump: 1.2, double: true, rough: 0.7, metalness: 0.5 });
+  const mPlank = phDirect("weathered_brown_planks", { tile: 1.8, color: "#ffe2c0", gain: 1.4 });
+  const mDark = phDirect("dark_wood", { tile: 2, gain: 1.3 });
+  const mPipe = flat("#2f6e8e", 0.45, { metalness: 0.4 });
+  const mSign = flat("#d62a24", 0.5);
+  const mGallon = useMemo(() => new MeshStandardMaterial({ color: "#9cc8ec", roughness: 0.08, metalness: 0, transparent: true, opacity: 0.72, envMapIntensity: 1.3 }), []);
+  const mSignRim = flat("#f4f1ea", 0.5);
+  const mGlass = useMemo(() => new MeshStandardMaterial({ color: "#a9c6d0", roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35, envMapIntensity: 1.4 }), []);
+  const X0 = 8.4, X1 = 14.4, Z0 = -5.4, Z1 = 5.4, H = 3.2;
+  const y0 = PAD.y;
+  const snackStrings = useMemo(() => {
+    const out: { z: number; c: string; n: number }[] = [];
+    for (let i = 0; i < 9; i++) out.push({ z: -1.7 + i * 0.42, c: SNACK[i % SNACK.length], n: 6 + (i % 3) });
+    return out;
+  }, []);
+  return (
+    <group>
+      <mesh geometry={boxUV(PAD.x1 - PAD.x0, PAD.y, PAD.z1 - PAD.z0)} material={mPad} position={[(PAD.x0 + PAD.x1) / 2, PAD.y / 2, 0]} receiveShadow castShadow />
+      {/* building shell: back + sides + front piers around the shutter bay, the open shop bay and a window */}
+      <group position={[0, y0, 0]}>
+        <mesh geometry={boxUV(0.2, H, Z1 - Z0)} material={mWall} position={[X1 - 0.1, H / 2, 0]} castShadow receiveShadow />
+        {[Z0, Z1].map((z) => <mesh key={z} geometry={boxUV(X1 - X0, H, 0.2)} material={mWallSide} position={[(X0 + X1) / 2, H / 2, z + (z < 0 ? 0.1 : -0.1)]} castShadow receiveShadow />)}
+        {/* front wall pieces (x = X0): [-5.4,-5.05] pier, shutter -5.05..-1.95, pier -1.95..-1.8, open -1.8..2.2, pier 2.2..2.6, window 2.6..4.8, pier 4.8..5.4 */}
+        {([[-5.4, -5.05], [-1.95, -1.8], [2.2, 2.6], [4.8, 5.4]] as [number, number][]).map(([a, b], i) => <mesh key={i} geometry={boxUV(0.22, H, b - a)} material={mWall} position={[X0 + 0.11, H / 2, (a + b) / 2]} castShadow receiveShadow />)}
+        <mesh geometry={boxUV(0.22, H - 2.42, 3.1)} material={mWall} position={[X0 + 0.11, 2.42 + (H - 2.42) / 2, -3.5]} castShadow receiveShadow />
+        <mesh geometry={boxUV(0.22, H - 2.3, 4.0)} material={mWall} position={[X0 + 0.11, 2.3 + (H - 2.3) / 2, 0.2]} castShadow receiveShadow />
+        <mesh geometry={boxUV(0.22, 0.9, 2.2)} material={mWall} position={[X0 + 0.11, 0.45, 3.7]} castShadow receiveShadow />
+        <mesh geometry={boxUV(0.22, H - 2.2, 2.2)} material={mWall} position={[X0 + 0.11, 2.2 + (H - 2.2) / 2, 3.7]} castShadow receiveShadow />
+        <mesh geometry={boxUV(0.04, 1.3, 2.2)} material={mGlass} position={[X0 + 0.1, 1.55, 3.7]} />
+        <mesh geometry={boxUV(0.08, 0.06, 2.2)} material={mDark} position={[X0 + 0.02, 1.55, 3.7]} />
+        <group position={[X0 + 0.05, 0, -3.5]}><PhModel id="rollershutter_door" node="rollershutter_door" pos={[0, 0, 0]} yaw={R / 2} h={2.4} /></group>
+        {/* floor inside + back shelves full of goods */}
+        <mesh geometry={boxUV(X1 - X0 - 0.3, 0.02, 4.0)} material={mPad} position={[(X0 + X1) / 2, 0.01, 0.2]} receiveShadow />
+        {[0.5, 1.05, 1.6, 2.1].map((y, k) => (
+          <group key={y}>
+            <mesh geometry={boxUV(0.45, 0.04, 3.8)} material={mPlank} position={[X1 - 0.5, y, 0.2]} castShadow receiveShadow />
+            {Array.from({ length: 14 }, (_, i) => {
+              const h = hash2(i, k, 4), w = 0.16 + h * 0.08, hh = 0.18 + hash2(k, i, 7) * 0.22;
+              return <mesh key={i} geometry={boxUV(0.22, hh, w)} material={flat(SNACK[(i + k * 3) % SNACK.length], 0.5)} position={[X1 - 0.52, y + 0.02 + hh / 2, -1.55 + i * 0.27]} castShadow />;
+            })}
+          </group>
+        ))}
+        {/* roof: corrugated sheet, slight fall to the back */}
+        <mesh geometry={planeUV(X1 - X0 + 0.6, Z1 - Z0 + 0.6)} material={mZinc} position={[(X0 + X1) / 2, H + 0.12, 0]} rotation={[-R / 2, 0.04, 0]} castShadow receiveShadow />
+        {/* awning over the terrace */}
+        <mesh geometry={planeUV(3.0, 10.6)} material={mZinc} position={[X0 - 1.42, 2.82, 0]} rotation={[-R / 2, -0.14, 0]} castShadow receiveShadow />
+        {[-4.95, 4.95].map((z) => <mesh key={z} position={[5.85, 1.37, z]} material={mPipe} castShadow><cylinderGeometry args={[0.045, 0.045, 2.74, 10]} /></mesh>)}
+        <mesh position={[5.85, 2.66, 0]} material={mPipe} rotation={[R / 2, 0, 0]} castShadow><cylinderGeometry args={[0.04, 0.04, 10, 8]} /></mesh>
+        {/* sign board (no text) */}
+        <mesh geometry={boxUV(0.06, 0.62, 4.6)} material={mSignRim} position={[X0 - 0.04, 2.72, 0.2]} castShadow />
+        <mesh geometry={boxUV(0.07, 0.5, 4.45)} material={mSign} position={[X0 - 0.06, 2.72, 0.2]} />
+        {/* snack strings hanging in the opening */}
+        {snackStrings.map((s, i) => Array.from({ length: s.n }, (_, j) => (
+          <mesh key={`${i}-${j}`} geometry={boxUV(0.015, 0.16, 0.12)} material={flat(j % 2 ? s.c : SNACK[(i + 3) % SNACK.length], 0.35)} position={[X0 - 0.12, 2.18 - j * 0.17, s.z]} rotation={[0, 0, ((i + j) % 3 - 1) * 0.04]} castShadow />
+        )))}
+        {/* counter */}
+        <group position={[COUNTER.x, 0, (COUNTER.z0 + COUNTER.z1) / 2]}>
+          <mesh geometry={boxUV(0.6, 0.05, COUNTER.z1 - COUNTER.z0 + 0.1)} material={mPlank} position={[0, COUNTER.top - 0.025, 0]} castShadow receiveShadow />
+          <mesh geometry={boxUV(0.05, COUNTER.top - 0.05, COUNTER.z1 - COUNTER.z0)} material={mDark} position={[-0.27, (COUNTER.top - 0.05) / 2, 0]} castShadow receiveShadow />
+          {[-1, 1].map((s) => <mesh key={s} geometry={boxUV(0.55, COUNTER.top - 0.05, 0.05)} material={mDark} position={[0, (COUNTER.top - 0.05) / 2, s * (COUNTER.z1 - COUNTER.z0) / 2]} castShadow />)}
+        </group>
+        <PhModel id="bananas" pos={[COUNTER.x + 0.12, COUNTER.top, -1.6]} yaw={0.4} s={0.9} />
+        {/* terrace: plastic chairs + low table, crates and jerrycans by the shutter */}
+        <PhModel id="plastic_monobloc_chair_01" pos={[6.55, 0, -5.0]} yaw={-0.4} />
+        <PhModel id="plastic_monobloc_chair_01" pos={[7.75, 0, -4.75]} yaw={-1.9} />
+        <mesh geometry={boxUV(0.6, 0.04, 0.6)} material={mPlank} position={[7.1, 0.55, -4.75]} castShadow receiveShadow />
+        {[[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].map(([dx, dz], i) => <mesh key={i} geometry={boxUV(0.04, 0.53, 0.04)} material={mDark} position={[7.1 + dx, 0.265, -4.75 + dz]} castShadow />)}
+        <PhModel id="plastic_crate_01" pos={[8.05, 0, -1.75]} yaw={0.1} s={1.4} />
+        <PhModel id="plastic_crate_01" pos={[8.05, 0.36, -1.75]} yaw={-0.08} s={1.4} />
+        <PhModel id="metal_jerrycan" pos={[8.1, 0, 2.55]} yaw={1.4} />
+        <PhModel id="wooden_crate_01" pos={[13.0, 0, 6.1]} yaw={0.2} />
+        <PhModel id="barrel_03" pos={[14.0, 0, -6.0]} yaw={0.4} />
+        {/* terrace dressing: water gallons by the shutter, picture posters (no text), a bird cage, potted plants */}
+        {([[8.05, -4.85, 0], [8.05, -4.45, 0], [8.05, -4.65, 0.47]] as V3[]).map(([x, z, y], i) => (
+          <group key={"g" + i} position={[x, y, z]}>
+            <mesh position={[0, 0.2, 0]} material={mGallon} castShadow><cylinderGeometry args={[0.13, 0.13, 0.4, 20]} /></mesh>
+            <mesh position={[0, 0.43, 0]} material={mGallon} castShadow><cylinderGeometry args={[0.05, 0.12, 0.06, 16]} /></mesh>
+            <mesh position={[0, 0.47, 0]} material={flat("#2b62c9", 0.5)}><cylinderGeometry args={[0.035, 0.035, 0.03, 12]} /></mesh>
+          </group>
+        ))}
+        {([[-5.2, 1.6, "#f2c230", "#d8402c"], [2.4, 1.7, "#2e8fd6", "#f4f1ea"], [4.95, 1.6, "#e8622c", "#2a9a5a"]] as [number, number, string, string][]).map(([z, y, a, b], i) => (
+          <group key={"p" + i} position={[X0 - 0.015, y, z + (z < 0 ? 0.18 : z > 4 ? 0.2 : 0.2)]}>
+            <mesh material={flat(a, 0.6)}><boxGeometry args={[0.01, 0.62, 0.3]} /></mesh>
+            <mesh position={[-0.008, 0.06, 0]} material={flat(b, 0.6)}><circleGeometry args={[0.1, 20]} /></mesh>
+          </group>
+        ))}
+        <group position={[7.15, 2.25, -3.6]}>
+          <mesh position={[0, 0.28, 0]} material={mDark}><cylinderGeometry args={[0.006, 0.006, 0.5, 6]} /></mesh>
+          <mesh material={flat("#c9a25a", 0.6)} castShadow><cylinderGeometry args={[0.16, 0.16, 0.34, 14, 1, true]} /></mesh>
+          <mesh position={[0, 0.2, 0]} material={flat("#8a6a3a", 0.6)} castShadow><sphereGeometry args={[0.16, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+          <mesh position={[0, -0.17, 0]} material={flat("#8a6a3a", 0.6)}><cylinderGeometry args={[0.17, 0.17, 0.02, 14]} /></mesh>
+        </group>
+        {([[6.15, 5.15], [6.15, -5.25]] as [number, number][]).map(([x, z], i) => (
+          <group key={"pl" + i} position={[x, 0, z]}>
+            <mesh position={[0, 0.16, 0]} material={flat("#b5552e", 0.85)} castShadow><cylinderGeometry args={[0.17, 0.13, 0.32, 16]} /></mesh>
+            {Array.from({ length: 7 }, (_, k) => <mesh key={k} position={[Math.cos(k * 0.9) * 0.08, 0.45, Math.sin(k * 0.9) * 0.08]} rotation={[Math.sin(k) * 0.5, k, Math.cos(k) * 0.5]} material={flat(k % 2 ? "#3f8a35" : "#2f7028", 0.7)} castShadow><coneGeometry args={[0.05, 0.5, 4]} /></mesh>)}
+          </group>
+        ))}
+      </group>
+      {night ? <><pointLight position={[7.4, 2.45, 0]} intensity={28} distance={12} decay={1.6} color="#ffd9a0" /><pointLight position={[11, 2.6, 0.2]} intensity={14} distance={8} decay={1.6} color="#fff0d0" /><mesh position={[7.6, 2.5, 0.2]}><boxGeometry args={[0.05, 0.05, 1.2]} /><meshBasicMaterial color={new Color("#fff4dc").multiplyScalar(5)} toneMapped={false} /></mesh></> : null}
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ far: volcano
+const Volcano: React.FC = () => {
+  const g = useMemo(() => {
+    const c = new ConeGeometry(1, 1, 96, 24, true);
+    const p = c.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const a = Math.atan2(z, x), t = y + 0.5; // 0 bottom → 1 top
+      const r = Math.hypot(x, z);
+      const flare = Math.pow(1 - t, 1.6) * 1.0 + 0.06; // concave flanks, flat cut summit
+      const ridge = 1 + 0.05 * Math.sin(a * 23) * (1 - t) + 0.03 * Math.sin(a * 57 + 1.3);
+      const k = r > 1e-4 ? (flare * ridge) / r : 0;
+      p.setXYZ(i, x * k, Math.min(y, 0.42), z * k);
+    }
+    c.computeVertexNormals();
+    return c;
+  }, []);
+  const m = useMemo(() => new MeshStandardMaterial({ color: "#6e8798", roughness: 1, fog: false, envMapIntensity: 0.3 }), []);
+  return <mesh geometry={g} material={m} position={[-60, 120, -1150]} scale={[620, 300, 520]} />;
+};
+
+// ------------------------------------------------------------------ the world
+const TREES: TreeSpec[] = [
+  { pos: [17, 0, -8], h: 9, r: 3.8, seed: 2 }, { pos: [19, 0, 8], h: 10, r: 4.2, seed: 3 }, { pos: [-12, 0, -22], h: 9.5, r: 3.8, seed: 4 },
+  { pos: [16, 0, -30], h: 8.5, r: 3.4, seed: 5 }, { pos: [-30, 0, 40], h: 11, r: 4.6, seed: 6 }, { pos: [34, 0, 55], h: 12, r: 5, seed: 7 },
+  { pos: [-40, 0, -60], h: 11, r: 4.4, seed: 8 }, { pos: [44, 0, -90], h: 12, r: 5, seed: 9 }, { pos: [-22, 0, -120], h: 10, r: 4.2, seed: 10 },
+];
+const PALMS: [number, number, number, number][] = [
+  [10.5, -13, 11, 0.8], [11.8, -15.5, 12.5, -0.6], [-10.6, -4, 11.5, -0.9], [-11.2, 22, 12, 0.7], [11.2, 26, 10.5, 1.0],
+  [-10.8, 48, 12, -0.8], [11.0, -42, 11, 0.9], [-11.0, -66, 12.5, 0.6], [10.8, -88, 11.5, -0.7], [-10.6, -110, 12, 0.8],
+  [11.2, -140, 12, -0.9], [-10.9, -170, 11, 0.7], [16.5, 6.5, 9.5, 0.5], [-26, 26.5, 10, -0.6], [27, -14.5, 11, 0.6],
+];
+
+// grass: road shoulders (outside the asphalt, around the warung pad and the parked pickup), the yard, the dyke tops
+const GRASS: GrassRect[] = [
+  { x0: -7.7, x1: -3.45, z0: -45, z1: 90 },
+  { x0: 3.45, x1: 5.9, z0: -45, z1: -12 }, { x0: 3.45, x1: 5.9, z0: -7, z1: 90 }, { x0: 5.9, x1: 7.7, z0: 6, z1: 90 }, { x0: 5.9, x1: 7.7, z0: -45, z1: -6 },
+  { x0: 14.6, x1: 22, z0: -14, z1: 6.4 }, { x0: 7.7, x1: 14.6, z0: -14, z1: -5.6 }, { x0: 7.7, x1: 14.6, z0: 5.6, z1: 6.4 },
+  { x0: -8.4, x1: -7.8, z0: -45, z1: 90, y: 0.17 }, { x0: 7.8, x1: 8.4, z0: 6.5, z1: 90, y: 0.17 }, { x0: -45, x1: -8.4, z0: 13.7, z1: 14.3, y: 0.17 },
+];
+
+export const Jalan: React.FC<{ t: number; night?: boolean; avoid: V3[] }> = ({ t, night, avoid }) => {
+  // traffic: a blue pickup north-bound on the west lane, a motorbike south-bound on the east lane — each only when
+  // nobody stands in its lane
+  const laneFree = (x: number) => !avoid.some((p) => Math.abs(p[0] - x) < 1.7);
+  const zA = -170 + ((t * 11) % 340), zB = 160 - ((t * 13 + 120) % 340);
+  const poles = useMemo(() => { const out: V3[] = []; for (let z = -270; z <= 270; z += 45) out.push([POLES_X, 0, z]); return out; }, []);
+  return (
+    <group>
+      <Fields />
+      <Grass rects={GRASS} density={22} patch={0.38} seed={4} t={t} />
+      <Road />
+      <Warung night={night} />
+      <PowerLine poles={poles} h={8} />
+      <Pickup pos={PICKUP_AT} yaw={R} color="#f4f3ee" load={<group><PhModel id="wooden_crate_01" pos={[0, 0, -0.4]} yaw={0.1} /><PhModel id="plastic_crate_01" pos={[0.35, 0, 0.5]} yaw={0.3} s={1.4} /></group>} />
+      <Motor pos={[6.8, PAD.y, 4.55]} yaw={0.5} color="#c8262a" />
+      {laneFree(-1.65) ? <Pickup pos={[-1.65, ROAD_Y, zA]} yaw={0} color="#2b67b8" roll={t * 11} lights={night} /> : null}
+      {laneFree(1.65) ? <Motor pos={[1.65, ROAD_Y, zB]} yaw={R} color="#1e1e22" roll={t * 13} stand={false} lights={night} /> : null}
+      <PhModel id="street_lamp_01" pos={[5.2, 0.02, 7.2]} yaw={-R / 2} />
+      {night ? <>
+        <mesh position={[5.2, 3.72, 7.2]}><sphereGeometry args={[0.16, 16, 12]} /><meshBasicMaterial color={new Color("#ffd8a0").multiplyScalar(6)} toneMapped={false} /></mesh>
+        <pointLight position={[5.2, 3.6, 7.2]} intensity={40} distance={18} decay={1.6} color="#ffcf8a" />
+      </> : null}
+      <PhModel id="shrub_02" pos={[15.5, 0, -12]} yaw={0.4} />
+      <PhModel id="shrub_02" pos={[5.3, 0, 9.6]} yaw={1.4} s={0.6} />
+      <PhModel id="boulder_01" pos={[-6.5, 0, -12]} yaw={0.8} s={0.5} />
+      <House pos={[22, 0, 32]} rotY={-R / 2} w={7} d={6} wall="#efd9a8" />
+      <House pos={[-20, 0, -38]} rotY={R / 2} w={6.5} d={5.5} wall="#cfe0e8" />
+      <House pos={[24, 0, -46]} rotY={-R / 2} w={7.5} d={6} wall="#f2c9b4" />
+      <Trees trees={TREES} />
+      {PALMS.map(([x, z, h, lean], i) => <Palm key={i} pos={[x, 0, z]} h={h} lean={lean} yaw={i * 1.3} seed={i + 2} />)}
+      {([[15.2, -4.5, 1.1], [15.6, 2.8, 1.0], [-9.6, -9.5, 1.2], [9.8, 11.5, 1.05]] as V3[]).map(([x, z, s], i) => <Banana key={i} pos={[x, 0, z]} s={s} yaw={i * 1.9} seed={i + 1} />)}
+      <TreeLine r0={170} r1={300} count={900} seed={3} />
+      <TreeLine r0={170} r1={300} count={900} seed={7} arc={[-0.05 * R, 1.05 * R]} ranges={false} />
+      <Hills noFar />
+      <Volcano />
+    </group>
+  );
+};
+
+==== 14 project/src/ciri.json
+{ "seed": 0 }
+
+==== 113 project/src/index.ts
+import { registerRoot } from "remotion";
+import { RemotionRoot } from "./Root.tsx";
+
+registerRoot(RemotionRoot);
+
+==== 22706 project/src/kits/bedah/props.tsx
+// Village dressing for BEDAH sets: neighbour houses, leafy trees, coconut palms, banana clumps, power poles with
+// sagging wires and a far tree line that hides the horizon. Everything is static and built once (memoised).
+
+import React, { useMemo } from "react";
+import {
+  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry,
+  InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, TubeGeometry, Vector3,
+} from "three";
+import { FX_LAYER, HAZE } from "../cerdik/Stage.tsx";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { boxUV } from "./geo.tsx";
+import { flat, mat } from "./mats.ts";
+import { fbm, hash2, leafCard, plaster, prng, tileSheet, wood } from "./tex.ts";
+import type { V3 } from "./cam.ts";
+
+// ------------------------------------------------------------------ house
+export type HouseSpec = { pos: V3; rotY?: number; w?: number; d?: number; h?: number; wall?: string; pitch?: number };
+
+/** Simple village house: plastered box, tiled gable roof with overhang, dark door and shuttered windows. */
+export const House: React.FC<HouseSpec> = ({ pos, rotY = 0, w = 7, d = 5.5, h = 3, wall = "#e4d2ad", pitch = 0.62 }) => {
+  const G = useMemo(() => {
+    const rise = (d / 2) * Math.tan(pitch);
+    const run = d / 2 + 0.7, drop = 0.7 * Math.tan(pitch);
+    const body = boxUV(w, h, d);
+    // both roof slopes as one mesh: ridge at y = rise, eaves at y = -drop, z = ±run (metre UVs: u along the ridge, v down the slope)
+    const sl = Math.hypot(run, rise + drop);
+    const hw = w / 2 + 0.5;
+    const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+    [1, -1].forEach((sd, k) => {
+      const ny = run / sl, nz = (sd * (rise + drop)) / sl;
+      pos.push(-hw, rise, 0, hw, rise, 0, hw, -drop, sd * run, -hw, -drop, sd * run);
+      uv.push(0, sl, 2 * hw, sl, 2 * hw, 0, 0, 0);
+      for (let i = 0; i < 4; i++) nor.push(0, ny, nz);
+      const o = k * 4;
+      if (sd > 0) idx.push(o, o + 3, o + 2, o, o + 2, o + 1);
+      else idx.push(o, o + 2, o + 3, o, o + 1, o + 2);
+    });
+    const roof = new BufferGeometry();
+    roof.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    roof.setAttribute("normal", new Float32BufferAttribute(nor, 3));
+    roof.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    roof.setIndex(idx);
+    // gable triangles
+    const tri = new BufferGeometry();
+    tri.setAttribute("position", new Float32BufferAttribute([
+      -w / 2, 0, d / 2, -w / 2, 0, -d / 2, -w / 2, rise, 0,
+      w / 2, 0, -d / 2, w / 2, 0, d / 2, w / 2, rise, 0,
+    ], 3));
+    tri.setAttribute("uv", new Float32BufferAttribute([0, 0, d, 0, d / 2, rise, 0, 0, d, 0, d / 2, rise], 2));
+    tri.computeVertexNormals();
+    return { body, roof, tri, rise };
+  }, [w, d, h, pitch]);
+  const mWall = mat("houseWall", plaster({ rough: 1.3 }), { repeat: [1 / 3, 1 / 3], color: wall, roughness: 0.95 });
+  const mRoof = mat("houseRoof", tileSheet(), { repeat: [1 / 2.4, 1 / 2.5], roughness: 0.88, bump: 1.4, double: true });
+  const mDark = flat("#2c211a", 0.8);
+  const mFrame = mat("houseWood", wood({ base: "#7a5232", dark: "#4a2f1c" }), { repeat: [1, 2], roughness: 0.8 });
+  const mDoor = mat("houseDoor", wood({ base: "#6a4428", dark: "#3e2616", rings: 14 }), { repeat: [1, 1.6], roughness: 0.7 });
+  // glass: dark, glossy — it mirrors the sky (the env light), which is what makes a window read as a window
+  const mGlass = flat("#1a2230", 0.12, { metalness: 0.2 });
+  const mPlinth = mat("housePlinth", plaster({ rough: 2 }), { repeat: [1 / 2, 1 / 2], color: "#8d867b", roughness: 0.97 });
+  const mSill = flat("#cfc6b6", 0.85);
+  const run = d / 2 + 0.7, drop = 0.7 * Math.tan(pitch), hw = w / 2 + 0.5;
+  // a window: wooden frame set into the wall, glass behind a cross bar, a plaster sill under it
+  const Win: React.FC<{ p: V3; ry?: number }> = ({ p, ry = 0 }) => (
+    <group position={p} rotation={[0, ry, 0]}>
+      <mesh material={mFrame} position={[0, 0, 0.03]} castShadow><boxGeometry args={[1.04, 1.19, 0.06]} /></mesh>
+      <mesh material={mGlass} position={[0, 0, 0.065]}><planeGeometry args={[0.86, 1.01]} /></mesh>
+      <mesh material={mFrame} position={[0, 0, 0.075]}><boxGeometry args={[0.05, 1.01, 0.02]} /></mesh>
+      <mesh material={mFrame} position={[0, 0.12, 0.075]}><boxGeometry args={[0.86, 0.05, 0.02]} /></mesh>
+      <mesh material={mSill} position={[0, -0.64, 0.08]} castShadow receiveShadow><boxGeometry args={[1.24, 0.08, 0.16]} /></mesh>
+    </group>
+  );
+  return (
+    <group position={pos} rotation={[0, rotY, 0]}>
+      <mesh geometry={G.body} material={mWall} position={[0, h / 2, 0]} castShadow receiveShadow />
+      <mesh geometry={G.tri} material={mWall} position={[0, h, 0]} castShadow receiveShadow />
+      <mesh geometry={G.roof} material={mRoof} position={[0, h + 0.05, 0]} castShadow receiveShadow />
+      {/* fascia boards along both eaves: the roof gets an edge instead of a paper-thin line */}
+      {[1, -1].map((sd) => (
+        <mesh key={sd} material={mFrame} position={[0, h + 0.05 - drop - 0.07, sd * (run - 0.02)]} castShadow receiveShadow><boxGeometry args={[2 * hw, 0.2, 0.05]} /></mesh>
+      ))}
+      {/* cement plinth: walls stand on something */}
+      <mesh material={mPlinth} position={[0, 0.22, 0]} receiveShadow castShadow><boxGeometry args={[w + 0.08, 0.44, d + 0.08]} /></mesh>
+      {/* door: frame + planked leaf on the front (+z) */}
+      <group position={[-w * 0.18, 1.08, d / 2]}>
+        <mesh material={mFrame} position={[0, 0, 0.03]} castShadow><boxGeometry args={[1.12, 2.24, 0.06]} /></mesh>
+        <mesh material={mDoor} position={[0, -0.03, 0.065]}><planeGeometry args={[0.94, 2.12]} /></mesh>
+        <mesh material={mDark} position={[0.34, -0.05, 0.075]}><boxGeometry args={[0.04, 0.12, 0.02]} /></mesh>
+      </group>
+      {[w * 0.2, -w * 0.38].map((x, i) => <Win key={i} p={[x, 1.6, d / 2]} />)}
+      {/* one window on each gable side */}
+      <Win p={[w / 2, 1.6, 0]} ry={Math.PI / 2} />
+      <Win p={[-w / 2, 1.6, 0]} ry={-Math.PI / 2} />
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ leafy tree
+const blobGeo = (() => {
+  let g: BufferGeometry | null = null;
+  return () => {
+    if (g) return g;
+    const ico = new IcosahedronGeometry(1, 3);
+    ico.deleteAttribute("normal");
+    ico.deleteAttribute("uv");
+    g = mergeVertices(ico, 1e-4);
+    const p = g.getAttribute("position") as BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 1 + 0.16 * Math.sin(x * 5.1 + y * 3.3) * Math.sin(z * 4.7 + x * 2.1) + 0.08 * Math.sin(y * 11 + z * 9);
+      p.setXYZ(i, x * n, y * n * 0.82, z * n);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+})();
+
+export type TreeSpec = { pos: V3; h?: number; r?: number; seed?: number; /** upright trunk (a prop painted / touched by people) */ straight?: boolean };
+
+/** All leafy trees of a set in three draw calls (trunks, canopy masses, leaf cards). */
+export const Trees: React.FC<{ trees: TreeSpec[] }> = ({ trees }) => {
+  const objs = useMemo(() => {
+    const mLeafBlob = new MeshStandardMaterial({ color: "#2a4a1c", roughness: 1, envMapIntensity: 0.25 }); // the shaded inside of the crown; × the per-instance colour (setHSL lightness is LINEAR, so 0.1 already reads as mid-olive)
+    const lc = leafCard("canopy");
+    const mCard = new MeshStandardMaterial({ map: lc.map, alphaTest: 0.4, alphaToCoverage: true, side: DoubleSide, roughness: 0.9 });
+    const mTrunk = mat("trunk", wood({ base: "#6b5038", dark: "#3d2c1e", rings: 22 }), { repeat: [2, 1], roughness: 0.95 });
+    const NC = 420; // dense enough that the masses read as shade between leaves, never as bare lumps
+    const nBlob = trees.length * 7, nCard = trees.length * NC;
+    const blobs = new InstancedMesh(blobGeo(), mLeafBlob, nBlob);
+    const cards = new InstancedMesh(new PlaneGeometry(1, 1), mCard, nCard);
+    const trunk = new InstancedMesh((() => { const c = new CylinderGeometry(0.72, 1, 1, 9); c.translate(0, 0.5, 0); return c; })(), mTrunk, trees.length * 3);
+    const o = new Object3D();
+    const col = new Color();
+    let bi = 0, ci = 0, ti = 0;
+    trees.forEach((t, k) => {
+      const rnd = prng((t.seed ?? k + 1) * 7919 + 13);
+      const h = t.h ?? 6, r = t.r ?? 2.6;
+      const [x, y, z] = t.pos;
+      // trunk + two boughs
+      { const rx = (rnd() - 0.5) * 0.12, ry = rnd() * 6, rz = (rnd() - 0.5) * 0.12; o.position.set(x, y, z); o.rotation.set(t.straight ? 0 : rx, ry, t.straight ? 0 : rz); } o.scale.set(0.2 * (h / 6), h * 0.62, 0.2 * (h / 6)); o.updateMatrix();
+      trunk.setMatrixAt(ti++, o.matrix);
+      for (let b = 0; b < 2; b++) {
+        o.position.set(x, y + h * 0.42, z); o.rotation.set(0.5 + rnd() * 0.3, rnd() * 6, 0.5 * (b ? 1 : -1)); o.scale.set(0.09 * (h / 6), h * 0.36, 0.09 * (h / 6)); o.updateMatrix();
+        trunk.setMatrixAt(ti++, o.matrix);
+      }
+      const centers: [number, number, number, number][] = [];
+      for (let b = 0; b < 7; b++) {
+        const a = rnd() * Math.PI * 2, rr = b === 0 ? 0 : r * (0.35 + rnd() * 0.4);
+        const c: V3 = [x + Math.cos(a) * rr, y + h * (0.66 + rnd() * 0.3) + (b === 0 ? h * 0.08 : 0), z + Math.sin(a) * rr];
+        const s = r * (b === 0 ? 0.62 : 0.36 + rnd() * 0.22);
+        centers.push([c[0], c[1], c[2], s]);
+        o.position.set(...c); o.rotation.set(rnd() * 3, rnd() * 6, rnd() * 3); o.scale.setScalar(s); o.updateMatrix();
+        blobs.setMatrixAt(bi, o.matrix);
+        col.setHSL(0.27 + rnd() * 0.04, 0.42 + rnd() * 0.1, 0.06 + rnd() * 0.03);
+        blobs.setColorAt(bi++, col);
+      }
+      for (let c = 0; c < NC; c++) {
+        const cc = centers[c % centers.length];
+        // on the surface of its mass (a little in and out), so every lump is clothed in leaves
+        const cy = rnd() * 1.75 - 0.75, e = Math.acos(cy), a = rnd() * Math.PI * 2, rr = cc[3] * (0.82 + rnd() * 0.32);
+        o.position.set(cc[0] + Math.sin(e) * Math.cos(a) * rr, cc[1] + Math.cos(e) * rr * 0.82, cc[2] + Math.sin(e) * Math.sin(a) * rr);
+        o.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
+        o.scale.setScalar(r * (0.26 + rnd() * 0.22));
+        o.updateMatrix();
+        cards.setMatrixAt(ci, o.matrix);
+        // self-shadow: leaves under the crown are darker and bluer than the sunlit top
+        const up = (cy + 0.75) / 1.75;
+        col.setHSL(0.25 + rnd() * 0.06 + (1 - up) * 0.02, 0.4 + rnd() * 0.14, 0.17 + up * 0.2 + rnd() * 0.12);
+        cards.setColorAt(ci++, col);
+      }
+    });
+    for (const m of [blobs, cards, trunk]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.frustumCulled = false; }
+    return { blobs, cards, trunk };
+  }, [JSON.stringify(trees)]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <primitive object={objs.trunk} />
+      <primitive object={objs.blobs} />
+      <primitive object={objs.cards} />
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ bent leaf strips (palm fronds, banana leaves)
+/** A leaf blade along +Z from the origin, length L, width W, arching down by `droop` and folded along its midrib. */
+const bladeGeo = (L: number, W: number, droop: number, fold = 0.25, seg = 8) => {
+  const g = new PlaneGeometry(W, L, 2, seg);
+  const p = g.getAttribute("position") as BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), t = p.getY(i) / L + 0.5; // 0 at the base … 1 at the tip
+    const y = Math.sin(t * Math.PI * 0.5) * L * 0.25 - t * t * L * droop - Math.abs(x) * fold;
+    const z = t * L * (1 - 0.18 * droop * t);
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+
+export type PalmSpec = { pos: V3; h?: number; lean?: number; yaw?: number; seed?: number };
+
+/** Coconut palm: bowed ringed trunk and a crown of arching fronds. */
+export const Palm: React.FC<PalmSpec> = ({ pos, h = 9, lean = 0.9, yaw = 0, seed = 1 }) => {
+  const G = useMemo(() => {
+    const curve = new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(lean * 0.25, h * 0.35, 0), new Vector3(lean * 0.7, h * 0.72, 0), new Vector3(lean, h, 0)]);
+    const trunk = new TubeGeometry(curve, 14, 0.16, 8);
+    const rnd = prng(seed * 977 + 5);
+    const fronds: { g: BufferGeometry; m: Matrix4 }[] = [];
+    const n = 15;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd() * 0.3;
+      const elev = 0.75 - (i % 3) * 0.42 - rnd() * 0.2; // some fronds up, some hanging
+      const L = 3.3 + rnd() * 0.9;
+      const g = bladeGeo(L, 1.25, 0.34 + (0.75 - elev) * 0.22, 0.18);
+      const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -elev));
+      fronds.push({ g, m: new Matrix4().compose(new Vector3(lean, h - 0.05, 0), q, new Vector3(1, 1, 1)) });
+    }
+    return { trunk, fronds };
+  }, [h, lean, seed]);
+  const mTrunk = mat("palmTrunk", wood({ base: "#8a7a66", dark: "#5c5044", rings: 30 }), { repeat: [3, 10], roughness: 0.95 });
+  const lf = leafCard("frond");
+  const mFrond = useMemo(() => new MeshStandardMaterial({ map: lf.map, alphaTest: 0.25, alphaToCoverage: true, side: DoubleSide, roughness: 0.75 }), [lf]);
+  return (
+    <group position={pos} rotation={[0, yaw, 0]}>
+      <mesh geometry={G.trunk} material={mTrunk} castShadow receiveShadow />
+      <mesh position={[lean, h, 0]} material={flat("#5a6b2c", 0.9)} castShadow><sphereGeometry args={[0.3, 10, 8]} /></mesh>
+      {G.fronds.map((f, i) => (
+        <mesh key={i} geometry={f.g} material={mFrond} matrix={f.m} matrixAutoUpdate={false} castShadow receiveShadow />
+      ))}
+    </group>
+  );
+};
+
+export type BananaSpec = { pos: V3; s?: number; yaw?: number; seed?: number };
+
+/** Banana plant: thick pseudostem and a fan of big torn leaves. */
+export const Banana: React.FC<BananaSpec> = ({ pos, s = 1, yaw = 0, seed = 1 }) => {
+  const G = useMemo(() => {
+    const rnd = prng(seed * 613 + 3);
+    const leaves: { g: BufferGeometry; m: Matrix4 }[] = [];
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd() * 0.5;
+      const elev = 1.15 - i * 0.14 - rnd() * 0.1;
+      const L = 1.7 + rnd() * 0.5;
+      const g = bladeGeo(L, 0.62, 0.42 + rnd() * 0.2, 0.1);
+      const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -elev));
+      leaves.push({ g, m: new Matrix4().compose(new Vector3(0, 1.55, 0), q, new Vector3(1, 1, 1)) });
+    }
+    const stem = new CylinderGeometry(0.075, 0.13, 1.6, 10);
+    stem.translate(0, 0.8, 0);
+    return { leaves, stem };
+  }, [seed]);
+  const lf = leafCard("banana");
+  const mLeaf = useMemo(() => new MeshStandardMaterial({ map: lf.map, alphaTest: 0.3, alphaToCoverage: true, side: DoubleSide, roughness: 0.55, color: "#e9f2d6" }), [lf]);
+  return (
+    <group position={pos} rotation={[0, yaw, 0]} scale={s}>
+      <mesh geometry={G.stem} material={flat("#8f9a4e", 0.7)} castShadow receiveShadow />
+      {G.leaves.map((f, i) => (
+        <mesh key={i} geometry={f.g} material={mLeaf} matrix={f.m} matrixAutoUpdate={false} castShadow receiveShadow />
+      ))}
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ power poles + wires
+/** Concrete poles in a row with a crossarm and three sagging wires between neighbours. */
+export const PowerLine: React.FC<{ poles: V3[]; h?: number }> = ({ poles, h = 7.5 }) => {
+  const G = useMemo(() => {
+    const wires: BufferGeometry[] = [];
+    for (let i = 0; i < poles.length - 1; i++) {
+      const a = new Vector3(...poles[i]), b = new Vector3(...poles[i + 1]);
+      const along = b.clone().sub(a).normalize();
+      const side = new Vector3(-along.z, 0, along.x);
+      for (const off of [-0.55, 0, 0.55]) {
+        const p0 = a.clone().addScaledVector(side, off).setY(a.y + h - 0.25), p1 = b.clone().addScaledVector(side, off).setY(b.y + h - 0.25);
+        const mid = p0.clone().add(p1).multiplyScalar(0.5);
+        mid.y -= p0.distanceTo(p1) * 0.035;
+        wires.push(new TubeGeometry(new CatmullRomCurve3([p0, mid, p1]), 16, 0.022, 5));
+      }
+    }
+    return { wires };
+  }, [JSON.stringify(poles), h]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mPole = mat("pole", plaster({ seed: 5 }), { repeat: [2, 1], color: "#d9d6cf", roughness: 0.9 });
+  const mWire = flat("#1c1c1e", 0.6);
+  return (
+    <group>
+      {poles.map((p, i) => {
+        const next = poles[Math.min(i + 1, poles.length - 1)], prev = poles[Math.max(i - 1, 0)];
+        const yaw = Math.atan2(next[0] - prev[0], next[2] - prev[2]);
+        return (
+          <group key={i} position={p} rotation={[0, yaw, 0]}>
+            <mesh position={[0, h / 2, 0]} material={mPole} castShadow receiveShadow><cylinderGeometry args={[0.09, 0.13, h, 10]} /></mesh>
+            <mesh position={[0, h - 0.3, 0]} material={flat("#6a6a6c", 0.7)} castShadow><boxGeometry args={[1.3, 0.07, 0.07]} /></mesh>
+          </group>
+        );
+      })}
+      {G.wires.map((g, i) => <mesh key={i} geometry={g} material={mWire} />)}
+    </group>
+  );
+};
+
+/** A rounder, gently lumpy crown for the far tree line (the lumpy blob read as faceted rock at 1:1 in HD). */
+const softBlobGeo = (() => {
+  let g: BufferGeometry | null = null;
+  return () => {
+    if (g) return g;
+    const ico = new IcosahedronGeometry(1, 4);
+    ico.deleteAttribute("normal");
+    ico.deleteAttribute("uv");
+    g = mergeVertices(ico, 1e-4);
+    const p = g.getAttribute("position") as BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 1 + 0.07 * Math.sin(x * 4.1 + y * 2.3) * Math.sin(z * 3.7 + x * 1.9) + 0.03 * Math.sin(y * 7 + z * 6);
+      p.setXYZ(i, x * n, y * n * 0.82, z * n);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+})();
+
+// ------------------------------------------------------------------ far tree line
+/** A ring of dark canopy masses far away: the horizon never shows as a bare line between grass and sky. */
+export const TreeLine: React.FC<{ r0?: number; r1?: number; count?: number; seed?: number; arc?: [number, number]; ranges?: boolean }> = ({ r0 = 90, r1 = 170, count = 900, seed = 3, arc = [Math.PI * 0.95, Math.PI * 2.05], ranges = true }) => {
+  const obj = useMemo(() => {
+    const m = new InstancedMesh(softBlobGeo(), new MeshStandardMaterial({ color: "#6f8a58", roughness: 1, envMapIntensity: 0.4 }), count);
+    const o = new Object3D();
+    const col = new Color();
+    for (let i = 0; i < count; i++) {
+      const a = arc[0] + (arc[1] - arc[0]) * ((i + hash2(i, 1, seed)) / count);
+      const r = r0 + (r1 - r0) * hash2(i, 2, seed);
+      // tree-sized crowns (3–6.5 m) standing on short trunks of shade: reads as a wood edge, not as faceted hills
+      const s = 2.2 + hash2(i, 3, seed) * 2.4;
+      o.position.set(Math.cos(a) * r, s * 0.5 + hash2(i, 8, seed) * 1.2, Math.sin(a) * r);
+      o.rotation.set(hash2(i, 9, seed) * 3, hash2(i, 4, seed) * 6, 0);
+      o.scale.set(s * 1.15, s * (0.8 + hash2(i, 5, seed) * 0.5), s * 1.15);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      col.setHSL(0.27 + hash2(i, 6, seed) * 0.05, 0.45, 0.06 + hash2(i, 7, seed) * 0.05); // lightness is linear (CERDIK: a brighter, storybook green than BEDAH's dusk wood)
+      m.setColorAt(i, col);
+    }
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.frustumCulled = false;
+    return m;
+  }, [r0, r1, count, seed, arc[0], arc[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <primitive object={obj} />
+      {ranges ? <Ranges /> : null}
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ distant ranges
+/**
+ * Two smooth mountain ridges far beyond the village (aerial perspective): their colour comes from the sky of the
+ * current look (Stage fills HAZE every frame), the nearer ridge darker, both melting into haze at their feet.
+ * Not fogged (they would vanish) — the haze is painted in.
+ */
+export const Ranges: React.FC = () => {
+  const objs = useMemo(() => {
+    const layer = (r: number, base: number, amp: number, freq: number, seed: number, near: number) => {
+      const N = 720, pos: number[] = [], hv: number[] = [], idx: number[] = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, a = u * Math.PI * 2;
+        // broad ridges + finer shoulders; tileable around the ring
+        const n = fbm(u, 0.5, freq, 5, seed, 1);
+        const h = base + amp * Math.pow(n, 1.6) * 2.2;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pos.push(x, -20, z, x, h, z);
+        hv.push(0, 1);
+        if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      }
+      const g = new BufferGeometry();
+      g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+      g.setAttribute("hv", new Float32BufferAttribute(hv, 1));
+      g.setIndex(idx);
+      const m = new ShaderMaterial({
+        uniforms: { uFar: { value: HAZE.far }, uNear: { value: HAZE.near }, uFoot: { value: HAZE.foot }, uNearK: { value: near } },
+        vertexShader: `attribute float hv; varying float vH; varying float vY; void main(){ vH = hv; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform vec3 uFar; uniform vec3 uNear; uniform vec3 uFoot; uniform float uNearK; varying float vH; varying float vY;
+          void main(){
+            vec3 body = mix(uFar, uNear, uNearK);
+            // the summit edge a touch lighter (sky light), the feet lost in haze
+            float foot = 1.0 - smoothstep(-6.0, 34.0, vY);
+            vec3 c = mix(body, uFoot, foot * 0.85);
+            c = mix(c, uFar * 1.06, smoothstep(0.85, 1.0, vH) * 0.15);
+            gl_FragColor = vec4(c, 1.0);
+            #include <colorspace_fragment>
+          }`,
+        depthWrite: true, fog: false,
+      });
+      return { g, m };
+    };
+    return [layer(640, 18, 70, 7, 101, 0), layer(420, 6, 34, 11, 202, 1)];
+  }, []);
+  return (
+    <>
+      {/* FX layer: the depth-based passes (AO) skip them — at 400–640 m GTAO reads a wall as fully occluded (black) */}
+      {objs.map((o, i) => <mesh key={i} geometry={o.g} material={o.m} frustumCulled={false} renderOrder={-5} onUpdate={(m) => m.layers.set(FX_LAYER)} />)}
+    </>
+  );
+};
+
+==== 23615 project/src/kits/cerdik/Stage.tsx
+// Stage — daylight, sky and the finishing chain of an CERDIK shot (forked from the BEDAH Stage).
+// CERDIK change: bloom only above a high threshold (glow highlights, lamps, sun glints) — sunlit white heads must
+// never bloom over the drawn faces.
+//
+// The look is "real building site on a clear day": one hard sun with crisp shadows, a blue sky bounce, a deep blue
+// sky dome with drifting cumulus, light aerial haze, contact shadows from ambient occlusion and a punchy grade.
+// Chain: MSAA scene → NaN guard → GTAO → (depth of field for inserts) → faint bloom → neutral tone map → SMAA →
+// grade (+ grain).
+// Render profile (src/core/render/kualitas.ts): "hemat" leaves out GTAO and the depth of field. SMAA goes BEFORE
+// the grade: the grade adds per-frame grain, which would flip SMAA's edge detection every frame (QA FLICKER).
+
+import React, { useLayoutEffect, useMemo } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import {
+  BackSide, Color, DirectionalLight, FogExp2, HalfFloatType, HemisphereLight, Mesh, NeutralToneMapping, Object3D,
+  PerspectiveCamera, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderTarget,
+} from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { BokehPass } from "three/examples/jsm/postprocessing/BokehPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import type { Shot, V3 } from "../bedah/cam.ts";
+import { PRO } from "../../pro/assets.ts";
+import { efekBerat, pasangSMAA } from "../../core/render/kualitas.ts";
+import { useSmaaSiap } from "../../core/render/smaaSiap.ts";
+
+/** Aerial-perspective colours for far scenery (ridges, hills), refreshed from the current look every frame. */
+export const HAZE = { far: new Color("#9fb6d4"), near: new Color("#7f9cba"), foot: new Color("#c9dcf0"), hill: new Color("#6f9a5a") };
+
+/** Render layer for rain and other see-through effects: the camera draws it, the depth-based passes (AO, DOF) skip it. */
+export const FX_LAYER = 1;
+
+export type Look = {
+  /** direction TOWARD the sun */
+  sun: { dir: V3; color: string; intensity: number };
+  hemi: { sky: string; ground: string; intensity: number };
+  fog: { color: string; density: number };
+  sky: { zenith: string; horizon: string; cover: number; cloud: string; shade: string; drift: number };
+  exposure: number;
+  bloom: number;
+  ao: number;
+  grade: { contrast: number; sat: number; vignette: number; grain: number; tint: string };
+  // ---- HD layer (all optional: the "klasik" looks leave them out and render exactly as v1.12)
+  /** second, shadowless light from behind the subject (dir = [right, up, back] in the camera's frame): the bright edge that lifts heads and props off the set */
+  rim?: { dir: V3; color: string; intensity: number };
+  /** image-based light from the frozen sky dome (reflections + soft sky bounce); 0 / absent = off */
+  env?: number;
+  /** colour of the sun's halo in the sky */
+  glow?: string;
+  /** split toning: RGB offsets added to the shadows / the highlights */
+  split?: { shadow: V3; high: V3 };
+  /** 0..1: a pale band between horizon and zenith (a real sky, never purple) */
+  skyMid?: number;
+  // ---- PRO layer: a real sky photo (Poly Haven HDRI id) for the background and the image-based light. The photo is
+  // turned so its sun sits at the azimuth of `sun.dir`; `skyGain` = background brightness, env = light strength.
+  hdri?: string;
+  skyGain?: number;
+};
+
+const C = (x: string) => new Color(x);
+const mixC = (a: string, b: string, t: number) => "#" + C(a).lerp(C(b), t).getHexString();
+const m = (a: number, b: number, t: number) => a + (b - a) * t;
+const m3 = (a: V3, b: V3, t: number): V3 => [m(a[0], b[0], t), m(a[1], b[1], t), m(a[2], b[2], t)];
+
+/** Blend two looks (weather changing inside a shot). */
+export const mixLook = (a: Look, b: Look, t: number): Look => {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  return {
+    sun: { dir: m3(a.sun.dir, b.sun.dir, t), color: mixC(a.sun.color, b.sun.color, t), intensity: m(a.sun.intensity, b.sun.intensity, t) },
+    hemi: { sky: mixC(a.hemi.sky, b.hemi.sky, t), ground: mixC(a.hemi.ground, b.hemi.ground, t), intensity: m(a.hemi.intensity, b.hemi.intensity, t) },
+    fog: { color: mixC(a.fog.color, b.fog.color, t), density: m(a.fog.density, b.fog.density, t) },
+    sky: {
+      zenith: mixC(a.sky.zenith, b.sky.zenith, t), horizon: mixC(a.sky.horizon, b.sky.horizon, t), cover: m(a.sky.cover, b.sky.cover, t),
+      cloud: mixC(a.sky.cloud, b.sky.cloud, t), shade: mixC(a.sky.shade, b.sky.shade, t), drift: m(a.sky.drift, b.sky.drift, t),
+    },
+    exposure: m(a.exposure, b.exposure, t),
+    bloom: m(a.bloom, b.bloom, t),
+    ao: m(a.ao, b.ao, t),
+    grade: {
+      contrast: m(a.grade.contrast, b.grade.contrast, t), sat: m(a.grade.sat, b.grade.sat, t), vignette: m(a.grade.vignette, b.grade.vignette, t),
+      grain: m(a.grade.grain, b.grade.grain, t), tint: mixC(a.grade.tint, b.grade.tint, t),
+    },
+    ...(a.env !== undefined || b.env !== undefined ? {
+      rim: { dir: m3(RIM(a).dir, RIM(b).dir, t), color: mixC(RIM(a).color, RIM(b).color, t), intensity: m(RIM(a).intensity, RIM(b).intensity, t) },
+      env: m(a.env ?? 0, b.env ?? 0, t),
+      glow: mixC(a.glow ?? GLOW, b.glow ?? GLOW, t),
+      split: { shadow: m3(SPLIT(a).shadow, SPLIT(b).shadow, t), high: m3(SPLIT(a).high, SPLIT(b).high, t) },
+      skyMid: m(a.skyMid ?? 0, b.skyMid ?? 0, t),
+    } : {}),
+  };
+};
+const NO_RIM = { dir: [0.5, 0.4, -0.7] as V3, color: "#ffffff", intensity: 0 };
+const NO_SPLIT = { shadow: [0, 0, 0] as V3, high: [0, 0, 0] as V3 };
+const GLOW = "#fff5e0";
+const RIM = (L: Look) => L.rim ?? NO_RIM;
+const SPLIT = (L: Look) => L.split ?? NO_SPLIT;
+
+/** Clear tropical late morning: the house look. */
+export const DAY: Look = {
+  sun: { dir: [-0.5, 0.78, 0.42], color: "#fff2dc", intensity: 3.1 },
+  hemi: { sky: "#e3e9f6", ground: "#b59877", intensity: 1.55 },
+  fog: { color: "#a9c8ee", density: 0.0045 },
+  sky: { zenith: "#05287e", horizon: "#6ea4e4", cover: 0.43, cloud: "#ffffff", shade: "#a3b4d0", drift: 1 },
+  exposure: 0.95,
+  bloom: 0.1,
+  ao: 1,
+  grade: { contrast: 0.24, sat: 1.04, vignette: 0.1, grain: 0.005, tint: "#ffffff" },
+};
+
+/** Rain: sun gone, grey ceiling, cool flat light. */
+export const RAIN: Look = {
+  sun: { dir: [-0.5, 0.78, 0.42], color: "#dfe6f0", intensity: 0.9 },
+  hemi: { sky: "#cfd8e4", ground: "#8d867c", intensity: 2.7 },
+  fog: { color: "#a3aebb", density: 0.012 },
+  sky: { zenith: "#66758a", horizon: "#a3afbe", cover: 0.98, cloud: "#b4bdc9", shade: "#6c7684", drift: 2.4 },
+  exposure: 1.0,
+  bloom: 0.05,
+  ao: 1,
+  grade: { contrast: 0.2, sat: 0.86, vignette: 0.2, grain: 0.005, tint: "#eef3ff" },
+};
+
+// ---------------------------------------------------------------- sky dome with cumulus
+const SkyShader = {
+  uniforms: {
+    uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uSunDir: { value: new Vector3(0, 1, 0) },
+    uCover: { value: 0.5 }, uCloud: { value: new Color() }, uShade: { value: new Color() }, uTime: { value: 0 }, uGlow: { value: new Color(GLOW) }, uMid: { value: 0 }, uHd: { value: 0 },
+  },
+  vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform float uCover; uniform vec3 uCloud; uniform vec3 uShade; uniform float uTime; uniform vec3 uGlow; uniform float uMid; uniform float uHd;
+    varying vec3 vDir;
+    float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
+    float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * vn(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }
+    // puffy: big soft masses with rounded billows carved on their edges
+    float dens(vec2 p){
+      float base = 0.58 * vn(p * vec2(0.5, 0.62)) + 0.30 * vn(p * 1.05 + 7.3) + 0.12 * vn(p * 2.3 + 3.1);
+      float bil = 0.0, a = 0.5; vec2 q = p * 2.6;
+      for (int i = 0; i < 4; i++){ bil += a * abs(2.0 * vn(q) - 1.0); q = q * 2.07 + vec2(3.7, 1.3); a *= 0.5; }
+      return base - bil * 0.24 + 0.07;
+    }
+    void main(){
+      vec3 d = normalize(vDir);
+      float h = max(d.y, 0.0);
+      float tz = 1.0 - exp(-h * 4.2);
+      vec3 c = mix(uHorizon, uZenith, tz);
+      // HD: three stops — horizon → pale cyan-white → deep zenith
+      vec3 mid = mix(uZenith, vec3(0.86, 0.93, 0.98), 0.62);
+      vec3 c3 = tz < 0.45 ? mix(uHorizon, mid, tz / 0.45) : mix(mid, uZenith, (tz - 0.45) / 0.55);
+      c = mix(c, c3, uMid);
+      // warm, bright haze band right at the horizon
+      c = mix(c, uHorizon * 1.08 + vec3(0.04, 0.03, 0.0), exp(-h * 14.0) * 0.7);
+      vec3 s = normalize(uSunDir);
+      float cs = max(dot(d, s), 0.0);
+      c += mix(vec3(1.0, 0.96, 0.88) * (0.10 * pow(cs, 8.0) + 0.5 * pow(cs, 200.0)), uGlow * (0.14 * pow(cs, 6.0) + 0.5 * pow(cs, 200.0)), uHd);
+      if (d.y > 0.0) {
+        vec2 p = d.xz / (d.y + 0.34) * 2.5 + vec2(uTime * 0.012, uTime * 0.004);
+        float n = dens(p);
+        float cov = 1.0 - uCover;
+        float a = smoothstep(cov, cov + 0.09, n);
+        if (a > 0.0) {
+          vec2 toSun = normalize(s.xz + vec2(1e-4)) * 0.3;
+          float lit = n - dens(p + toSun);
+          float light = clamp(0.7 + lit * 3.2, 0.0, 1.0);
+          // thick cores go grey underneath
+          float core = smoothstep(cov + 0.1, cov + 0.3, n);
+          vec3 cc = mix(uShade, uCloud, light) * mix(1.0, mix(0.8, 0.88, uHd), core);
+          // HD: cloud edges near the sun catch its colour
+          cc += uGlow * 0.3 * pow(cs, 4.0) * (1.0 - core) * uHd;
+          a *= smoothstep(0.015, 0.16, d.y);
+          c = mix(c, cc, a * 0.97);
+        }
+      }
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+};
+
+// ---------------------------------------------------------------- grade
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new Vector2(1080, 1920) }, uTint: { value: new Color("#fff") },
+    uContrast: { value: 0.2 }, uSat: { value: 1.1 }, uVignette: { value: 0.15 }, uGrain: { value: 0.01 },
+    uSplitLo: { value: new Vector3() }, uSplitHi: { value: new Vector3() },
+  },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform vec3 uTint;
+    uniform float uContrast; uniform float uSat; uniform float uVignette; uniform float uGrain; uniform vec3 uSplitLo; uniform vec3 uSplitHi; varying vec2 vUv;
+    float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      c.rgb *= uTint;
+      c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), uContrast);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, uSat);
+      c.rgb += uSplitLo * (1.0 - l) * (1.0 - l) + uSplitHi * l * l;
+      vec2 d = (vUv - 0.5) * vec2(1.0, 0.8);
+      c.rgb *= 1.0 - uVignette * smoothstep(0.3, 0.9, length(d));
+      c.rgb += (hash(vUv * uRes + uTime * 17.0) - 0.5) * uGrain;
+      gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0);
+    }`,
+};
+
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() { vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0); gl_FragColor = vec4(clamp(c.rgb, 0.0, 32.0), 1.0); }`,
+};
+
+export const Stage: React.FC<{ shot: Shot; look: Look; frame: number; t: number; children: React.ReactNode }> = ({ shot, look, frame, t, children }) => {
+  const { gl, scene, camera, size } = useThree();
+
+  const rig = useMemo(() => {
+    const target = new Object3D();
+    const sun = new DirectionalLight("#fff", 3);
+    sun.target = target;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.radius = 2.2;
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.03;
+    const hemi = new HemisphereLight("#fff", "#444", 1);
+    const sky = new Mesh(new SphereGeometry(1, 48, 24), new ShaderMaterial({ ...SkyShader, uniforms: Object.fromEntries(Object.entries(SkyShader.uniforms).map(([k, v]) => [k, { value: (v.value as { clone?: () => unknown }).clone ? (v.value as { clone: () => unknown }).clone() : v.value }])), side: BackSide, depthWrite: false, fog: false }));
+    sky.frustumCulled = false;
+    sky.renderOrder = -10;
+    const rimTarget = new Object3D();
+    const rim = new DirectionalLight("#fff", 0);
+    rim.target = rimTarget;
+    rim.castShadow = false;
+    // image-based light: the same sky, frozen (no cloud drift → no shimmer), baked into a PMREM only when the look changes
+    const envSky = new Mesh(sky.geometry, new ShaderMaterial({ ...SkyShader, uniforms: Object.fromEntries(Object.entries(SkyShader.uniforms).map(([k, v]) => [k, { value: (v.value as { clone?: () => unknown }).clone ? (v.value as { clone: () => unknown }).clone() : v.value }])), side: BackSide, depthWrite: false }));
+    envSky.scale.setScalar(50);
+    const envScene = new Scene();
+    envScene.add(envSky);
+    return { target, sun, hemi, sky, rim, rimTarget, envSky, envScene, env: { key: "", rt: null as WebGLRenderTarget | null, pm: null as PMREMGenerator | null }, photo: new Map<string, WebGLRenderTarget>() };
+  }, []);
+  useLayoutEffect(() => () => { rig.env.rt?.dispose(); rig.env.pm?.dispose(); rig.photo.forEach((r) => r.dispose()); }, [rig]);
+
+  const chain = useMemo(() => {
+    const w = size.width, h = size.height;
+    const rt = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 8 });
+    const composer = new EffectComposer(gl, rt);
+    composer.setPixelRatio(1);
+    composer.setSize(w, h);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new ShaderPass(SanitizeShader));
+    // "hemat" profile: no ambient occlusion, no depth of field (the two heaviest passes)
+    const berat = efekBerat();
+    const gtao = berat ? new GTAOPass(scene, camera, w, h) : null;
+    gtao?.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.0, scale: 1.15, samples: 16, distanceFallOff: 1.0, screenSpaceRadius: false });
+    gtao?.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+    const skipFx = <P extends { render: (...a: never[]) => void }>(pass: P) => {
+      const r = pass.render.bind(pass) as (...a: unknown[]) => void;
+      (pass as unknown as { render: (...a: unknown[]) => void }).render = (...a: unknown[]) => { camera.layers.disable(FX_LAYER); try { r(...a); } finally { camera.layers.enable(FX_LAYER); } };
+      return pass;
+    };
+    if (gtao) composer.addPass(skipFx(gtao));
+    const dof = berat ? new BokehPass(scene, camera, { focus: 10, aperture: 0.002, maxblur: 0.008 }) : null;
+    if (dof) composer.addPass(skipFx(dof));
+    const bloom = new UnrealBloomPass(new Vector2(w, h), 0.1, 0.6, 4.5);
+    // soft knee: a highlight crossing the threshold blooms in gradually (the default 0.01 knee popped the whole frame
+    // when a glow outline eased past it)
+    (bloom as unknown as { highPassUniforms: Record<string, { value: number }> }).highPassUniforms.smoothWidth.value = 2.5;
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    // smooth edges at 1× (the profile's replacement for the 1.5× HD draw) — before the grain of the grade
+    const smaa = pasangSMAA(composer, w, h);
+    const grade = new ShaderPass(GradeShader);
+    (grade.uniforms.uRes.value as Vector2).set(w, h);
+    composer.addPass(grade);
+    return { composer, gtao, dof, bloom, grade, smaa };
+  }, [gl, scene, camera, size.width, size.height]);
+  // SMAA's lookup textures load asynchronously: hold the frame until they are ready, then draw it again
+  useSmaaSiap(chain.smaa);
+
+  useLayoutEffect(() => {
+    const cam = camera as PerspectiveCamera;
+    cam.position.set(...shot.pos);
+    // roll about the view axis (a dutch tilt reads the same whichever way the camera looks)
+    {
+      const fx = shot.target[0] - shot.pos[0], fy = shot.target[1] - shot.pos[1], fz = shot.target[2] - shot.pos[2], fl = Math.hypot(fx, fy, fz) || 1;
+      const f = [fx / fl, fy / fl, fz / fl], rl = Math.hypot(f[2], f[0]) || 1, r = [-f[2] / rl, 0, f[0] / rl];
+      const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], ro = shot.roll ?? 0, c = Math.cos(ro), s = Math.sin(ro);
+      cam.up.set(u[0] * c + r[0] * s, u[1] * c + r[1] * s, u[2] * c + r[2] * s);
+    }
+    cam.lookAt(...shot.target);
+    cam.fov = shot.fov;
+    cam.near = 0.08;
+    cam.far = 1500;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    cam.layers.enable(FX_LAYER);
+    gl.toneMapping = NeutralToneMapping;
+    gl.shadowMap.autoUpdate = false;
+  }, [shot, camera, gl]);
+
+  useFrame(() => {
+    const L = look;
+    const at = shot.shadowAt ?? shot.target;
+    const box = shot.shadowBox ?? 12;
+    const dir = new Vector3(...L.sun.dir).normalize();
+    rig.target.position.set(...at);
+    rig.target.updateMatrixWorld();
+    rig.sun.position.set(at[0] + dir.x * 60, at[1] + dir.y * 60, at[2] + dir.z * 60);
+    rig.sun.color.set(L.sun.color);
+    rig.sun.intensity = L.sun.intensity;
+    const sc = rig.sun.shadow.camera;
+    sc.left = -box; sc.right = box; sc.top = box; sc.bottom = -box;
+    sc.near = 1;
+    sc.far = 140;
+    sc.updateProjectionMatrix();
+    rig.sun.updateMatrixWorld();
+    rig.hemi.color.set(L.hemi.sky);
+    rig.hemi.groundColor.set(L.hemi.ground);
+    rig.hemi.intensity = L.hemi.intensity;
+    // HD: rim from behind the subject (no shadows) and the sky as image-based light
+    const R = RIM(L);
+    // R.dir = [right, up, back] in the camera's frame: the rim always comes from behind the subject, whatever the angle
+    const fwd = new Vector3(at[0] - shot.pos[0], 0, at[2] - shot.pos[2]);
+    if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+    fwd.normalize();
+    const right = new Vector3(-fwd.z, 0, fwd.x);
+    const rd = right.multiplyScalar(R.dir[0]).add(new Vector3(0, R.dir[1], 0)).add(fwd.clone().multiplyScalar(R.dir[2])).normalize();
+    rig.rimTarget.position.set(...at);
+    rig.rimTarget.updateMatrixWorld();
+    rig.rim.position.set(at[0] + rd.x * 60, at[1] + rd.y * 60, at[2] + rd.z * 60);
+    rig.rim.color.set(R.color);
+    rig.rim.intensity = R.intensity;
+    rig.rim.visible = R.intensity > 0;
+    rig.rim.updateMatrixWorld();
+    const hd = L.env !== undefined;
+    const photo = L.hdri ? PRO.sky.get(L.hdri) : undefined;
+    if (photo) {
+      // turn the photo so its sun lands at the look's sun azimuth
+      const rot = Math.atan2(photo.sun.z, photo.sun.x) - Math.atan2(dir.z, dir.x);
+      let rt = rig.photo.get(L.hdri!);
+      if (!rt) { rig.env.pm ??= new PMREMGenerator(gl); rt = rig.env.pm.fromEquirectangular(photo.env); rig.photo.set(L.hdri!, rt); }
+      scene.environment = rt.texture;
+      scene.environmentIntensity = L.env ?? 1;
+      scene.environmentRotation.set(0, rot, 0);
+      scene.background = photo.bg;
+      scene.backgroundIntensity = L.skyGain ?? 1;
+      scene.backgroundRotation.set(0, rot, 0);
+      rig.sky.visible = false;
+    } else if ((L.env ?? 0) > 0) {
+      scene.background = null; rig.sky.visible = true;
+      const key = [(L.skyMid ?? 0).toFixed(2), L.sky.zenith, L.sky.horizon, L.sky.cloud, L.sky.shade, L.glow, L.sky.cover.toFixed(2), ...L.sun.dir.map((x) => x.toFixed(2))].join("|");
+      if (key !== rig.env.key) {
+        const eu = (rig.envSky.material as ShaderMaterial).uniforms;
+        eu.uZenith.value.set(L.sky.zenith); eu.uHorizon.value.set(L.sky.horizon); eu.uSunDir.value.copy(dir);
+        eu.uCover.value = L.sky.cover; eu.uCloud.value.set(L.sky.cloud); eu.uShade.value.set(L.sky.shade); eu.uGlow.value.set(L.glow ?? GLOW); eu.uMid.value = L.skyMid ?? 0; eu.uHd.value = 1; eu.uTime.value = 0;
+        rig.env.pm ??= new PMREMGenerator(gl);
+        const old = rig.env.rt;
+        rig.env.rt = rig.env.pm.fromScene(rig.envScene, 0, 0.1, 200);
+        old?.dispose();
+        rig.env.key = key;
+      }
+      scene.environment = rig.env.rt!.texture;
+      scene.environmentIntensity = L.env!;
+    } else { scene.environment = null; scene.background = null; rig.sky.visible = true; }
+    // aerial perspective for the far scenery: the sky's own colours
+    const zen = new Color(L.sky.zenith), hor = new Color(L.sky.horizon), fogC = new Color(L.fog.color);
+    HAZE.far.copy(hor).lerp(zen, 0.28).multiplyScalar(0.98);
+    HAZE.near.copy(hor).lerp(zen, 0.4).lerp(new Color("#6f9a86"), 0.3).multiplyScalar(0.9);
+    HAZE.foot.copy(fogC).lerp(hor, 0.5);
+
+    const fog = scene.fog as FogExp2 | null;
+    if (!fog) scene.fog = new FogExp2(L.fog.color, L.fog.density);
+    else { fog.color.set(L.fog.color); fog.density = L.fog.density; }
+
+    const cam = camera as PerspectiveCamera;
+    rig.sky.position.copy(cam.position);
+    rig.sky.scale.setScalar(cam.far * 0.9);
+    rig.sky.updateMatrixWorld();
+    const su = (rig.sky.material as ShaderMaterial).uniforms;
+    su.uZenith.value.set(L.sky.zenith);
+    su.uHorizon.value.set(L.sky.horizon);
+    su.uSunDir.value.copy(dir);
+    su.uCover.value = L.sky.cover;
+    su.uCloud.value.set(L.sky.cloud);
+    su.uShade.value.set(L.sky.shade);
+    su.uTime.value = t * L.sky.drift;
+    su.uGlow.value.set(L.glow ?? GLOW);
+    su.uMid.value = L.skyMid ?? 0;
+    su.uHd.value = hd ? 1 : 0;
+
+    gl.toneMappingExposure = L.exposure;
+    chain.bloom.strength = L.bloom;
+    if (chain.gtao) chain.gtao.blendIntensity = L.ao;
+    if (chain.dof) {
+      const du = chain.dof.uniforms as unknown as Record<string, { value: number }>;
+      const blur = shot.blur ?? 0;
+      chain.dof.enabled = blur > 0;
+      du.focus.value = shot.focus ?? 8;
+      du.aperture.value = blur * 0.0009;
+      du.maxblur.value = 0.012;
+    }
+    const g = chain.grade.uniforms;
+    g.uTime.value = frame % 997;
+    g.uTint.value.set(L.grade.tint);
+    g.uContrast.value = L.grade.contrast;
+    g.uSat.value = L.grade.sat;
+    g.uVignette.value = L.grade.vignette;
+    g.uGrain.value = L.grade.grain;
+    (g.uSplitLo.value as Vector3).set(...SPLIT(L).shadow);
+    (g.uSplitHi.value as Vector3).set(...SPLIT(L).high);
+    gl.shadowMap.needsUpdate = true;
+    chain.composer.render();
+  }, 1);
+
+  return (
+    <>
+      <primitive object={rig.target} />
+      <primitive object={rig.sun} />
+      <primitive object={rig.hemi} />
+      <primitive object={rig.rimTarget} />
+      <primitive object={rig.rim} />
+      <primitive object={rig.sky} />
+      {children}
+    </>
+  );
+};
+
+==== 21891 project/src/kits/cerdik/Toon.tsx
+// Toon — the CERDIK round-head stick figure.
+//   • head: a white sphere (hair painted on), a 2D cartoon face decal (face.ts), a thin ink outline (inverted hull)
+//   • torso: a rounded costume body (vest / collar / belt / sash painted on a canvas), outlined
+//   • limbs: thin black sticks with small black mitten hands and shoes (two-bone IK from rig.ts)
+//   • headgear: headband, peci, chief's crown, caping; extras: neckerchief, necklace, towel
+// Everything is a pure function of (look, pose, face) — one frame in, one picture out.
+
+import { PRO } from "../../pro/assets.ts";
+import React, { useEffect, useMemo } from "react";
+import {
+  BackSide, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Matrix4,
+  MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3, type Material,
+  type Texture,
+} from "three";
+import { faceTexture, hairTexture, PATCH, type FaceState } from "./face.ts";
+import { DIM, solve, type Joints, type Pose, type V3 } from "./rig.ts";
+
+import type { Costume, Look } from "./look.ts";
+export type { Costume, Look };
+
+const INK = "#121212";
+
+// ------------------------------------------------------------------ shared geometries / materials
+const UNIT = { sph: new SphereGeometry(1, 40, 28), cyl: new CylinderGeometry(1, 1, 1, 10, 1) };
+UNIT.cyl.translate(0, 0.5, 0);
+const mInk = new MeshStandardMaterial({ color: INK, roughness: 0.55 });
+const mLine = new MeshBasicMaterial({ color: INK, side: BackSide });
+const matCache = new Map<string, MeshStandardMaterial>();
+const flat = (c: string, r = 0.75) => {
+  const k = c + r;
+  let m = matCache.get(k);
+  if (!m) matCache.set(k, (m = new MeshStandardMaterial({ color: c, roughness: r })));
+  return m;
+};
+
+const Yv = new Vector3(0, 1, 0);
+/** Matrix for a unit +Y cylinder from a to b with radius r. */
+const stick = (a: V3, b: V3, r: number) => {
+  const A = new Vector3(...a), B = new Vector3(...b);
+  const d = B.clone().sub(A);
+  const L = d.length();
+  const q = new Quaternion().setFromUnitVectors(Yv, d.clone().normalize());
+  return new Matrix4().compose(A, q, new Vector3(r, L, r));
+};
+const basis = (p: V3, x: V3, y: V3, z: V3, s: V3 = [1, 1, 1]) => {
+  const m = new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z));
+  m.scale(new Vector3(...s));
+  m.setPosition(...p);
+  return m;
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+
+const M: React.FC<{ g: BufferGeometry; m: Matrix4; material: Material; shadow?: boolean; name?: string }> = ({ g, m, material, shadow = true, name }) => (
+  <mesh name={name ?? `${g.type}:${(material as MeshStandardMaterial).color?.getHexString?.() ?? ""}`} geometry={g} material={material} matrix={m} matrixAutoUpdate={false} castShadow={shadow} receiveShadow />
+);
+
+// ------------------------------------------------------------------ torso geometry (baked to size) + hull
+const torsoProfile = (n = 28) => {
+  const pts: Vector2[] = [];
+  for (let i = 0; i <= n; i++) {
+    const y = -1 + (2 * i) / n;
+    const p = 3.6;
+    let r = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y), p)), 1 / p);
+    r *= 1 - 0.07 * Math.max(0, y) + 0.03 * Math.max(0, -y);
+    pts.push(new Vector2(Math.max(1e-3, r), y));
+  }
+  return pts;
+};
+const bakeTorso = (half: V3, thick: number) => {
+  const g = new LatheGeometry(torsoProfile(), 40);
+  g.rotateY(Math.PI); // front (+z) at u = 0.5
+  g.computeVertexNormals();
+  const p = g.getAttribute("position");
+  const nn = g.getAttribute("normal");
+  const body = g.clone();
+  const bp = body.getAttribute("position");
+  const hull = g.clone();
+  const hp = hull.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * half[0], y = p.getY(i) * half[1], z = p.getZ(i) * half[2];
+    bp.setXYZ(i, x, y, z);
+    // normal of the scaled ellipsoid-ish surface
+    const n = nrm([nn.getX(i) / half[0], nn.getY(i) / half[1], nn.getZ(i) / half[2]]);
+    hp.setXYZ(i, x + n[0] * thick, y + n[1] * thick, z + n[2] * thick);
+  }
+  body.computeVertexNormals();
+  hull.computeVertexNormals();
+  g.dispose();
+  return { body, hull };
+};
+
+// ------------------------------------------------------------------ costume texture (u around, front at 0.5; v up)
+const costumeCache = new Map<string, CanvasTexture>();
+const costumeTexture = (c: Costume) => {
+  const key = JSON.stringify(c);
+  const hit = costumeCache.get(key);
+  if (hit) return hit;
+  const W = 1024, H = 512;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = c.base;
+  g.fillRect(0, 0, W, H);
+  // soft fabric shading: a few vertical folds
+  for (let i = 0; i < 9; i++) {
+    const x = ((i + 0.5) / 9) * W;
+    const grd = g.createLinearGradient(x - 40, 0, x + 40, 0);
+    grd.addColorStop(0, "rgba(0,0,0,0)");
+    grd.addColorStop(0.5, "rgba(0,0,0,0.05)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(x - 40, H * 0.15, 80, H * 0.85);
+  }
+  const fx = (u: number) => u * W; // u: 0.5 = front centre
+  const fy = (v: number) => (1 - v) * H; // v: 0 = bottom hem, 1 = top
+  if (c.stripes) {
+    g.fillStyle = c.stripes;
+    for (let k = 0; k < 7; k++) g.fillRect(0, fy(0.9 - k * 0.12), W, H * 0.05);
+  }
+  if (c.hem) {
+    g.fillStyle = c.hem;
+    g.fillRect(0, fy(0.2), W, fy(0.08) - fy(0.2));
+    g.strokeStyle = "rgba(255,255,255,0.85)";
+    g.lineWidth = 5;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 24) g.lineTo(x, fy((x / 24) % 2 ? 0.17 : 0.11));
+    g.stroke();
+  }
+  if (c.belt) {
+    g.fillStyle = c.belt;
+    g.fillRect(0, fy(0.27), W, fy(0.2) - fy(0.27));
+  }
+  if (c.vest) {
+    // two front panels from the side seams to a narrow opening at the front, V neck
+    g.fillStyle = c.vest;
+    const side = (s: -1 | 1) => {
+      g.beginPath();
+      g.moveTo(fx(0.5 + s * 0.035), fy(0.12));
+      g.lineTo(fx(0.5 + s * 0.035), fy(0.6));
+      g.lineTo(fx(0.5 + s * 0.12), fy(0.97));
+      g.lineTo(fx(0.5 + s * 0.5), fy(0.97));
+      g.lineTo(fx(0.5 + s * 0.5), fy(0.12));
+      g.closePath();
+      g.fill();
+      if (c.trim) {
+        g.strokeStyle = c.trim;
+        g.lineWidth = 9;
+        g.beginPath();
+        g.moveTo(fx(0.5 + s * 0.035), fy(0.12));
+        g.lineTo(fx(0.5 + s * 0.035), fy(0.6));
+        g.lineTo(fx(0.5 + s * 0.12), fy(0.97));
+        g.stroke();
+      }
+    };
+    side(-1);
+    side(1);
+  }
+  if (c.sash) {
+    g.fillStyle = c.sash;
+    g.beginPath();
+    g.moveTo(fx(0.33), fy(0.97));
+    g.lineTo(fx(0.42), fy(0.97));
+    g.lineTo(fx(0.7), fy(0.22));
+    g.lineTo(fx(0.61), fy(0.22));
+    g.closePath();
+    g.fill();
+  }
+  {
+    // top cap (shoulders / neckline): the outer garment colour all round
+    g.fillStyle = c.vest ?? c.base;
+    g.fillRect(0, 0, W, fy(0.95));
+  }
+  if (c.collar) {
+    g.fillStyle = c.collar;
+    g.beginPath();
+    g.moveTo(fx(0.4), fy(1));
+    g.lineTo(fx(0.5), fy(0.84));
+    g.lineTo(fx(0.6), fy(1));
+    g.closePath();
+    g.fill();
+  }
+  if (c.buttons) {
+    g.fillStyle = c.buttons;
+    for (const v of [0.72, 0.57, 0.42]) {
+      g.beginPath();
+      g.arc(fx(0.5), fy(v), 9, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  if (c.scarf) {
+    g.fillStyle = c.scarf;
+    g.beginPath();
+    g.moveTo(fx(0.38), fy(1));
+    g.lineTo(fx(0.62), fy(1));
+    g.lineTo(fx(0.5), fy(0.72));
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(0,0,0,0.25)";
+    g.lineWidth = 4;
+    g.stroke();
+  }
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  costumeCache.set(key, t);
+  return t;
+};
+
+// ------------------------------------------------------------------ headgear
+const Headgear: React.FC<{ hat: NonNullable<Look["hat"]>; j: Joints; thick: number }> = ({ hat, j, thick }) => {
+  const R = j.headR;
+  const G = useMemo(() => {
+    const band = new CylinderGeometry(R * 0.93, R * 0.97, R * 0.26, 40, 1, true);
+    const bandHull = new CylinderGeometry(R * 0.93 + thick, R * 0.97 + thick, R * 0.26 + thick, 40, 1, true);
+    const peci = new CylinderGeometry(R * 0.78, R * 0.86, R * 0.55, 40, 1);
+    const peciHull = new CylinderGeometry(R * 0.78 + thick, R * 0.86 + thick, R * 0.55 + thick * 2, 40, 1);
+    const leaf = new ConeGeometry(R * 0.13, R * 0.55, 4, 1);
+    const knot = new SphereGeometry(R * 0.11, 16, 12);
+    const tail = new CylinderGeometry(R * 0.05, R * 0.07, R * 0.5, 8, 1);
+    tail.translate(0, -R * 0.25, 0);
+    const caping = new ConeGeometry(R * 1.7, R * 0.75, 36, 1, true);
+    // kerudung: a shell round the head leaving the face open (back, crown-front, chin) + a drape to the shoulders
+    const W0 = 0.98, LAT_TOP = 0.5, LAT_BOT = 0.84; // face window: lon ±56°, lat −48° … +29°
+    const shell = (r: number) => [
+      new SphereGeometry(r, 40, 24, Math.PI / 2 + W0, Math.PI * 2 - 2 * W0, 0, Math.PI * 0.8),
+      new SphereGeometry(r, 24, 10, Math.PI / 2 - W0, 2 * W0, 0, Math.PI / 2 - LAT_TOP),
+      new SphereGeometry(r, 24, 10, Math.PI / 2 - W0, 2 * W0, Math.PI / 2 + LAT_BOT, Math.PI * 0.8 - (Math.PI / 2 + LAT_BOT)),
+    ];
+    const veil = shell(R * 1.05), veilHull = shell(R * 1.05 + thick);
+    const drape = new CylinderGeometry(R * 0.82, R * 1.18, R * 0.55, 32, 1, true);
+    const crown = new SphereGeometry(R * 1.03, 32, 12, 0, Math.PI * 2, 0, 1.05);
+    const crownHull = new SphereGeometry(R * 1.03 + thick, 32, 12, 0, Math.PI * 2, 0, 1.05);
+    const brim = new CylinderGeometry(R * 0.62, R * 0.62, R * 0.05, 28, 1, false, -Math.PI / 2, Math.PI);
+    const bun = new SphereGeometry(R * 0.36, 20, 14);
+    return { band, bandHull, peci, peciHull, leaf, knot, tail, caping, veil, veilHull, drape, crown, crownHull, brim, bun };
+  }, [R, thick]);
+  useEffect(() => () => Object.values(G).flat().forEach((g) => g.dispose()), [G]);
+  const at = (lift: number, fwd = 0) => add(add(j.head, j.headUp, lift * R), j.headFwd, fwd * R);
+  const B = (p: V3, s: V3 = [1, 1, 1]) => basis(p, j.headRight, j.headUp, j.headFwd, s);
+  const c1 = hat.color ?? "#c8352e", c2 = hat.color2 ?? "#e8b830";
+  if (hat.kind === "headband") {
+    return (
+      <group>
+        <M g={G.band} m={B(at(0.42))} material={flat(c1, 0.8)} />
+        <M g={G.bandHull} m={B(at(0.42))} material={mLine} shadow={false} />
+        <M g={G.knot} m={B(at(0.42, -0.96))} material={flat(c1, 0.8)} />
+        <M g={G.tail} m={basis(at(0.4, -1.0), j.headRight, nrm(add(j.headUp, j.headFwd, -0.6)), j.headFwd)} material={flat(c1, 0.8)} />
+      </group>
+    );
+  }
+  if (hat.kind === "peci") {
+    const p = at(0.74, -0.04);
+    return (
+      <group>
+        <M g={G.peci} m={B(p, [1, 1, 0.88])} material={flat(c1, 0.6)} />
+        <M g={G.peciHull} m={B(p, [1, 1, 0.88])} material={mLine} shadow={false} />
+      </group>
+    );
+  }
+  if (hat.kind === "crown") {
+    // Nias-style gold headdress: a band with one tall fern-like plume at the front and two short side plumes
+    const leaves = [-0.42, 0, 0.42];
+    return (
+      <group>
+        <M g={G.band} m={B(at(0.58), [1.0, 1.0, 1.0])} material={flat(c2, 0.35)} />
+        <M g={G.bandHull} m={B(at(0.58), [1.0, 1.0, 1.0])} material={mLine} shadow={false} />
+        {leaves.map((a, i) => {
+          const dir = nrm(add(add(j.headFwd, j.headRight, Math.sin(a) * 1.2), j.headUp, 0));
+          const base = add(add(j.head, j.headUp, R * 0.72), dir, R * 0.84);
+          const up = nrm(add(j.headUp, dir, 0.25));
+          const tall = i === 1 ? 1.55 : 0.8;
+          return <M key={i} g={G.leaf} m={basis(add(base, up, R * 0.22 * tall), nrm(cross(up, dir)), up, dir, [1.15, tall, 0.3])} material={flat(c2, 0.35)} />;
+        })}
+      </group>
+    );
+  }
+  if (hat.kind === "caping") return <M g={G.caping} m={B(at(1.0))} material={flat(c2, 0.8)} />;
+  if (hat.kind === "kerudung") {
+    const m = flat(hat.color ?? "#4f6fb8", 0.85);
+    return (
+      <group>
+        {G.veil.map((g, i) => <M key={i} g={g} m={B(j.head)} material={m} />)}
+        {G.veilHull.map((g, i) => <M key={"h" + i} g={g} m={B(j.head)} material={mLine} shadow={false} />)}
+        <M g={G.drape} m={basis(add(j.neck, j.up, 0.005), j.right, j.up, j.fwd)} material={m} />
+      </group>
+    );
+  }
+  if (hat.kind === "topi") {
+    const m = flat(hat.color ?? "#2e3f7a", 0.7);
+    return (
+      <group>
+        <M g={G.crown} m={B(add(j.head, j.headUp, R * 0.02))} material={m} />
+        <M g={G.crownHull} m={B(add(j.head, j.headUp, R * 0.02))} material={mLine} shadow={false} />
+        <M g={G.brim} m={basis(add(add(j.head, j.headUp, R * 0.5), j.headFwd, R * 0.62), j.headRight, nrm(add(j.headUp, j.headFwd, 0.18)), j.headFwd)} material={m} />
+      </group>
+    );
+  }
+  if (hat.kind === "blangkon") {
+    const m = flat(hat.color ?? "#6b3f22", 0.8);
+    return (
+      <group>
+        <M g={G.crown} m={B(add(j.head, j.headUp, R * 0.0), [1.02, 0.98, 1.02])} material={m} />
+        <M g={G.crownHull} m={B(add(j.head, j.headUp, R * 0.0), [1.02, 0.98, 1.02])} material={mLine} shadow={false} />
+        <M g={G.band} m={B(at(0.5), [1.04, 0.5, 1.04])} material={flat(hat.color2 ?? "#c9a24a", 0.6)} />
+        <M g={G.bun} m={B(add(add(j.head, j.headFwd, -R * 0.95), j.headUp, R * 0.1), [1, 0.8, 0.8])} material={m} />
+      </group>
+    );
+  }
+  return null;
+};
+
+// ------------------------------------------------------------------ the figure
+export type ToonProps = {
+  look: Look;
+  pose: Pose;
+  face: FaceState;
+  /** 0..1 face flush (laughing red, angry purple uses `flushColor`) */
+  flush?: number;
+  flushColor?: string;
+  pos?: V3;
+  rotY?: number;
+  /** texture size for the face decal (bigger for close-ups / finals) */
+  faceRes?: number;
+};
+
+export const Toon: React.FC<ToonProps> = ({ look, pose, face, flush = 0, flushColor = "#e24a3b", pos = [0, 0, 0], rotY = 0, faceRes = 1024 }) => {
+  const b = look.build ?? {};
+  const s = b.s ?? 1;
+  const j = solve(pose, b);
+  const thick = 0.0062 * s;
+  const R = j.headR;
+  const G = useMemo(() => {
+    const t = bakeTorso(j.torsoHalf, thick);
+    const decal = new SphereGeometry(R * 1.004, 64, 48, Math.PI / 2 - PATCH.lon, 2 * PATCH.lon, Math.PI / 2 - PATCH.lat, 2 * PATCH.lat);
+    const headHull = new SphereGeometry(R + thick, 40, 28);
+    const head = new SphereGeometry(R, 56, 40);
+    const shoe = new SphereGeometry(1, 20, 12);
+    const neck = new CylinderGeometry(0.75, 1, 1, 10, 1);
+    neck.translate(0, 0.5, 0);
+    const lace = new TorusGeometry(R * 0.62, R * 0.07, 10, 36);
+    const bun = new SphereGeometry(R * 0.36, 20, 14);
+    const bunHull = new SphereGeometry(R * 0.36 + thick, 20, 14);
+    // long garment: a flared tube from the hips to just below the knee (open at the bottom)
+    const sk = j.torsoHalf;
+    const skirt = new CylinderGeometry(sk[0] * 0.98, sk[0] * 1.32, 0.33 * s, 32, 1, true);
+    skirt.translate(0, -0.165 * s, 0);
+    const skirtHull = new CylinderGeometry(sk[0] * 0.98 + thick, sk[0] * 1.32 + thick, 0.33 * s, 32, 1, true);
+    skirtHull.translate(0, -0.165 * s, 0);
+    return { ...t, decal, headHull, head, shoe, neck, lace, bun, bunHull, skirt, skirtHull };
+  }, [j.torsoHalf[0], j.torsoHalf[1], j.torsoHalf[2], R, thick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => Object.values(G).forEach((g) => g.dispose()), [G]);
+
+  const mats = useMemo(() => {
+    const body = new MeshStandardMaterial({ map: costumeTexture(look.costume), roughness: 0.82 });
+    // PRO: woven cloth (CC0 linen normal + roughness) under the costume colours — matte fabric, not plastic
+    const cloth = PRO.on ? PRO.tex.get("rough_linen") : undefined;
+    if (cloth) {
+      const rp = (t: Texture) => { const c = t.clone(); c.repeat.set(7, 7); c.needsUpdate = true; return c; };
+      body.normalMap = rp(cloth.normalMap);
+      body.normalScale.set(0.55, 0.55);
+      body.roughnessMap = rp(cloth.arm);
+      body.roughness = 1;
+      body.envMapIntensity = 0.7;
+    }
+    const hairMap = hairTexture(look.hair ?? { color: "#2a1d16", style: "none" });
+    // the genre's heads read paper-white: a little self-light keeps them white in shade too
+    // matte (no specular): a glossy highlight turns the ink grey on the sunny side
+    const head = new MeshLambertMaterial({ map: hairMap, emissive: "#ffffff", emissiveMap: hairMap, emissiveIntensity: 0.16 });
+    const decal = new MeshLambertMaterial({ transparent: false, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const skirt = new MeshStandardMaterial({ color: look.costume.base, roughness: 0.85, side: 2 });
+    return { body, head, decal, skirt };
+  }, [look.costume, look.hair]);
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+
+  mats.decal.map = faceTexture(look.face ?? {}, face, faceRes);
+  mats.decal.needsUpdate = true;
+  const fl = Math.max(0, Math.min(1, flush));
+  mats.head.color.copy(new Color("#ffffff").lerp(new Color(flushColor), fl));
+  mats.head.emissive.copy(new Color("#ffffff").lerp(new Color(flushColor), fl));
+
+  const headM = basis(j.head, j.headRight, j.headUp, j.headFwd);
+  // torso: lathe axis = torso up
+  const torsoM = basis(j.torso, j.right, j.up, j.fwd);
+  const lr = DIM.limbR * s;
+
+  const foot = (ankle: V3, side: 1 | -1) => {
+    const yaw = (pose.splay ?? 0.2) * side;
+    const f: V3 = [Math.sin(yaw), 0, Math.cos(yaw)];
+    const rt = cross([0, 1, 0], f);
+    return basis(add(add(ankle, f, 0.035 * s), [0, 1, 0], -0.012 * s), rt, [0, 1, 0], f, [0.03 * s, 0.022 * s, 0.062 * s]);
+  };
+  const hand = (el: V3, wr: V3) => {
+    const d = nrm([wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]]);
+    const side = nrm(cross(d, [0, 1, 0.001]));
+    const up = nrm(cross(side, d));
+    return basis(add(wr, d, DIM.handR * s * 0.55), side, d, up, [DIM.handR * s * 0.95, DIM.handR * s * 1.15, DIM.handR * s * 0.75]);
+  };
+
+  return (
+    <group position={pos} rotation={[0, rotY, 0]}>
+      {/* torso + outline */}
+      <M g={G.body} m={torsoM} material={mats.body} />
+      <M g={G.hull} m={torsoM} material={mLine} shadow={false} />
+      {/* neck stick */}
+      <M g={G.neck} m={stick(add(j.neck, j.up, -0.03 * s), add(j.head, j.headUp, -R * 0.7), 0.011 * s)} material={mInk} />
+      {/* head */}
+      <M g={G.head} m={headM} material={mats.head} />
+      <M g={G.decal} m={headM} material={mats.decal} shadow={false} />
+      <M g={G.headHull} m={headM} material={mLine} shadow={false} />
+      {look.hat && look.hat.kind !== "none" ? <Headgear hat={look.hat} j={j} thick={thick} /> : null}
+      {look.hair?.style === "bun" && (!look.hat || look.hat.kind === "none") ? (
+        <group>
+          <M g={G.bun} m={basis(add(add(j.head, j.headFwd, -R * 0.78), j.headUp, R * 0.55), j.headRight, j.headUp, j.headFwd)} material={flat(look.hair.color, 0.7)} />
+          <M g={G.bunHull} m={basis(add(add(j.head, j.headFwd, -R * 0.78), j.headUp, R * 0.55), j.headRight, j.headUp, j.headFwd)} material={mLine} shadow={false} />
+        </group>
+      ) : null}
+      {look.costume.long ? (
+        <group>
+          <M g={G.skirt} m={basis(add(j.pelvis, j.up, -0.05 * s), [1, 0, 0], [0, 1, 0], [0, 0, 1])} material={mats.skirt} />
+          <M g={G.skirtHull} m={basis(add(j.pelvis, j.up, -0.05 * s), [1, 0, 0], [0, 1, 0], [0, 0, 1])} material={mLine} shadow={false} />
+        </group>
+      ) : null}
+      {look.necklace ? <M g={G.lace} m={basis(add(j.neck, j.up, -0.012 * s), j.right, j.fwd, nrm(cross(j.right, j.fwd)), [1, 1, 1])} material={flat(look.necklace, 0.35)} /> : null}
+      {/* arms */}
+      {([[j.shL, j.elbowL, j.wristL], [j.shR, j.elbowR, j.wristR]] as V3[][]).map(([sh, el, wr], i) => (
+        <group key={"a" + i}>
+          <M g={UNIT.cyl} m={stick(sh, el, lr)} material={mInk} />
+          <M g={UNIT.sph} m={basis(el, [1, 0, 0], [0, 1, 0], [0, 0, 1], [lr, lr, lr])} material={mInk} />
+          <M g={UNIT.cyl} m={stick(el, wr, lr)} material={mInk} />
+          <M g={UNIT.sph} m={hand(el, wr)} material={mInk} />
+        </group>
+      ))}
+      {/* legs */}
+      {([[j.hipL, j.kneeL, j.ankleL, 1], [j.hipR, j.kneeR, j.ankleR, -1]] as [V3, V3, V3, 1 | -1][]).map(([hp, kn, an, sd], i) => (
+        <group key={"l" + i}>
+          <M g={UNIT.cyl} m={stick(add(hp, j.up, 0.03 * s), kn, lr * 1.12)} material={mInk} />
+          <M g={UNIT.sph} m={basis(kn, [1, 0, 0], [0, 1, 0], [0, 0, 1], [lr * 1.12, lr * 1.12, lr * 1.12])} material={mInk} />
+          <M g={UNIT.cyl} m={stick(kn, an, lr * 1.12)} material={mInk} />
+          <M g={G.shoe} m={foot(an, sd)} material={mInk} />
+        </group>
+      ))}
+      {look.towel ? <M g={UNIT.sph} m={basis(add(add(j.shR, j.up, 0.01 * s), j.right, 0.03 * s), j.right, j.up, j.fwd, [0.05 * s, 0.02 * s, 0.1 * s])} material={flat(look.towel, 0.9)} /> : null}
+    </group>
+  );
+};
+
+/** Deterministic blink: closed for ~0.12 s every few seconds (seeded per character). */
+export const blinkAt = (t: number, seed = 1) => {
+  const period = 2.7 + (seed % 5) * 0.37;
+  const ph = (t + seed * 1.37) % period;
+  return ph < 0.06 ? 0.5 : ph < 0.13 ? 1 : ph < 0.18 ? 0.5 : 0;
+};
+
+/** Lip flap from word timings: open while a word is spoken, pulsing per syllable. */
+export const mouthAt = (t: number, words: { t0: number; t1: number; w: string }[]) => {
+  for (const w of words) {
+    if (t < w.t0 - 0.02 || t > w.t1 + 0.02) continue;
+    const syl = Math.max(1, (w.w.match(/[aiueo]/gi) ?? []).length);
+    const k = (t - w.t0) / Math.max(0.05, w.t1 - w.t0);
+    return 0.25 + 0.75 * Math.abs(Math.sin(Math.PI * k * syl));
+  }
+  return 0;
+};
+
+// keep Float32BufferAttribute referenced for tree-shaking safety in some bundlers
+void Float32BufferAttribute;
+
+==== 4679 project/src/setb/types.ts
+// Set builder — what a story writes instead of picking a fixed world: `"set": { ... }` in story.json.
+// The author (the buyer's AI) gives the outline; the builder lays it out, names the places, dresses it (clutter,
+// plants, wires, details) and varies it per film by `seed`. Pure data (node runs the layout for the cameras).
+
+export type V3 = [number, number, number];
+
+export type Layout = "jalan" | "lapangan" | "gang" | "tepi-air" | "halaman" | "ruangan" | "alam" | "gua";
+export type BType = "rumah" | "rumah-kayu" | "ruko" | "warung" | "toko" | "kantor" | "sekolah" | "masjid" | "gudang" | "pos" | "bengkel" | "klinik" | "kantor-polisi" | "stasiun" | "lumbung";
+export type Ground = "aspal" | "tanah" | "rumput" | "paving" | "pasir" | "beton" | "ubin" | "kayu" | "batu";
+export type Around = "sawah" | "kota" | "kampung" | "hutan" | "pantai" | "pegunungan" | "kebun";
+export type Nature = "kelapa" | "pohon" | "pisang" | "semak" | "rumput" | "bunga" | "bambu";
+
+export type BuildingSpec = {
+  /** name used for places: "<id>" = at its door facing out, "<id>-depan" = in front of it facing it, "<id>-samping" */
+  id: string;
+  type: BType;
+  /** which side of the street / square it stands on (jalan: kiri | kanan; lapangan: belakang | kiri | kanan; …) */
+  side?: "kiri" | "kanan" | "belakang" | "depan";
+  /** the building the story is about: placed at the centre of the set, facing the camera side */
+  hero?: boolean;
+  floors?: number;
+  /** wall colour (hex) — otherwise a believable colour from the seed */
+  color?: string;
+  /** colour of the blank sign board / awning (no text is ever drawn) */
+  accent?: string;
+  /** "baru" (fresh paint) | "kusam" (faded, stained) */
+  condition?: "baru" | "kusam";
+};
+
+export type FurnitureSpec = { id?: string; kind: string; n?: number; along?: "dinding-belakang" | "dinding-kiri" | "dinding-kanan" | "tengah" | "jendela" };
+
+export type RoomSpec = {
+  /** width (x) × depth (z) × height in metres; defaults 7 × 6 × 3 */
+  w?: number; d?: number; h?: number;
+  wall?: string;
+  floor?: Ground;
+  /** windows on the back wall (0–4) and a door on the left wall */
+  windows?: number;
+  door?: boolean;
+  furniture?: FurnitureSpec[];
+};
+
+export type SetSpec = {
+  layout: Layout;
+  /** variation: the same outline with another seed gives another arrangement, palette and dressing */
+  seed?: number;
+  ground?: Ground;
+  around?: Around;
+  buildings?: BuildingSpec[];
+  room?: RoomSpec;
+  nature?: Nature[];
+  /** extra dressing scattered near a place: { "kind": "<prop or model>", "n": 3, "near": "<place>" } */
+  dress?: { kind: string; n?: number; near?: string }[];
+  /** layout tepi-air: your own boats instead of the default four — `color` hex, `x` / `z` metres (pier runs along z = -3, x -22…-4); `id` gives a place `<id>` (beside it on the pier / shore, facing it) */
+  boats?: { id?: string; color?: string; x?: number; z?: number }[];
+  /** a bigger set for crowds / vehicles: "kecil" | "sedang" (default) | "besar" */
+  size?: "kecil" | "sedang" | "besar";
+  /** "dulu" = a story in the past (history, legends): no power poles, wires, traffic, AC units or parked motorbikes,
+   *  dirt roads, thatched wooden roofs. Default "kini". */
+  era?: "kini" | "dulu";
+  /** layout gua: the cave chamber in metres (defaults 14 × 11 × 5.5) and how many torches burn on its walls (default 3) */
+  cave?: { w?: number; d?: number; h?: number; torches?: number };
+};
+
+/** A placed building (the renderer draws it; the director uses footprint, door and places). */
+export type PBuilding = BuildingSpec & {
+  pos: V3; yaw: number; w: number; d: number; floors: number; floorH: number; color: string; accent: string;
+  roof: "limas" | "pelana" | "datar" | "seng" | "kubah"; wall: "plester" | "bata" | "kayu" | "bambu"; seed: number;
+  /** squeezed in a gang: no terrace, no parked motorbike */
+  tight?: boolean;
+};
+export type PItem = { kind: string; pos: V3; yaw: number; s?: number; color?: string; seed?: number };
+export type SetPlan = {
+  spec: SetSpec;
+  seed: number;
+  layout: Layout;
+  ground: Ground;
+  around: Around;
+  /** walkable street / square / floor area */
+  area: { x0: number; x1: number; z0: number; z1: number };
+  buildings: PBuilding[];
+  items: PItem[];
+  /** grass patches */
+  grass: { x0: number; x1: number; z0: number; z1: number }[];
+  room?: Required<Pick<RoomSpec, "w" | "d" | "h">> & RoomSpec;
+  water?: { x0: number; x1: number; z0: number; z1: number };
+  road?: { x0: number; x1: number; z0: number; z1: number };
+  /** layout gua: the rock chamber (a squashed dome) whose mouth opens on the left (−x) */
+  cave?: { w: number; d: number; h: number };
+  old?: boolean;
+};

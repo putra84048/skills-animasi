@@ -1,0 +1,568 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 983 project/package.json
+{
+  "name": "kreatorlab-palung-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kreatorlab Motion 3D PALUNG project (Remotion + React Three Fiber): story.json (+ optional voice-over) -> deep-sea mystery dive film, 9:16.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "check-env": "node scripts/check-env.mjs",
+    "make": "node scripts/make.mjs",
+    "smoke": "node scripts/make.mjs mariana --stills"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/cli": "4.0.539",
+    "@remotion/three": "4.0.539",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.539",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.539",
+    "@remotion/renderer": "4.0.539",
+    "@types/react": "19.2.7",
+    "@types/three": "0.186.0",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "zod": "4.6.7"
+  }
+}
+
+==== 442 project/remotion.config.ts
+import { Config } from "@remotion/cli/config";
+Config.setVideoImageFormat("jpeg");
+Config.setJpegQuality(95);
+Config.setOverwriteOutput(true);
+// GPU-backed ANGLE on macOS / Windows, software "swangle" on Linux (Claude chat); KREATORLAB_GL overrides.
+type GL = Parameters<typeof Config.setChromiumOpenGlRenderer>[0];
+Config.setChromiumOpenGlRenderer((process.env.KREATORLAB_GL || (process.platform === "linux" ? "swangle" : "angle")) as GL);
+
+==== 1227 project/scripts/stills.mjs
+// usage: node scripts/stills.mjs Comp scale f1 f2 ... -> out/st/q_<f>.jpg + out/st/qsheet.jpg
+import { bundle } from "@remotion/bundler";
+import { renderStill, selectComposition } from "@remotion/renderer";
+import { execSync } from "child_process";
+import fs from "fs";
+import path from "path";
+const [comp, scale, ...frames] = process.argv.slice(2);
+fs.rmSync("out/st", { recursive: true, force: true }); fs.mkdirSync("out/st", { recursive: true });
+const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
+const composition = await selectComposition({ serveUrl, id: comp });
+const t0 = Date.now();
+for (const f of frames) {
+  await renderStill({ serveUrl, composition, frame: +f, output: `out/st/q_${String(f).padStart(4, "0")}.jpg`, scale: +scale, imageFormat: "jpeg", jpegQuality: 92, chromiumOptions: { gl: "angle" },
+    onBrowserLog: (l) => { if (l.type === "error") console.log("BROWSER", l.text.slice(0, 300)); } });
+  console.log("frame", f, ((Date.now() - t0) / 1000).toFixed(1) + "s");
+}
+const cols = Math.min(frames.length, 5);
+execSync(`ffmpeg -v error -y -pattern_type glob -i 'out/st/q_*.jpg' -vf "tile=${cols}x${Math.ceil(frames.length / cols)}:padding=4" -frames:v 1 out/st/qsheet.jpg`);
+
+==== 1413 project/src/Film.tsx
+import React, { useEffect, useState } from "react";
+import { AbsoluteFill, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { ThreeCanvas } from "@remotion/three";
+import { Scene, FOV } from "./Scene";
+import { Overlay } from "./Overlay";
+
+const useFonts = () => {
+  const [h] = useState(() => delayRender("fonts"));
+  useEffect(() => {
+    const fonts = [
+      // one font (Baloo 2, OFL — shared with TIPIKAL / KOTAK in the skill)
+      new FontFace("Baloo", `url(${staticFile("fonts/Baloo2-Var.ttf")})`, { weight: "400 800" }),
+    ];
+    Promise.all(fonts.map((f) => f.load())).then((ls) => { ls.forEach((f) => document.fonts.add(f)); return document.fonts.ready; }).then(() => continueRender(h));
+  }, [h]);
+};
+
+export const Film: React.FC<{ samples: number; overlay?: boolean }> = ({ samples, overlay = true }) => {
+  useFonts();
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  return (
+    <AbsoluteFill style={{ background: "#01070c" }}>
+      <ThreeCanvas width={width} height={height} linear={false} flat
+        gl={{ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
+        camera={{ fov: FOV, position: [0, 0, 10], near: 0.05, far: 260 }}>
+        <Scene frame={frame} samples={samples} />
+      </ThreeCanvas>
+      {overlay ? <Overlay /> : null}
+    </AbsoluteFill>
+  );
+};
+
+==== 7033 project/src/globe.ts
+// Stylised globe set (flat explainer-globe grammar): flat-shaded navy ocean, olive land, white Antarctica,
+// pulsing markers, rings spreading over the sphere, great-circle arc. Lives far from the sea set.
+import * as THREE from "three";
+// Natural Earth 110 m land (public domain), outer rings only, ½° steps, delta-encoded "x,y dx,dy …" (×2 degrees)
+import LAND from "./palung/land.json";
+import { PLAN, clamp, lerp, smooth, cubicOut } from "./timeline";
+
+export const GLOBE_O = new THREE.Vector3(10000, 0, 0);
+export const GR = 10;
+const D2R = Math.PI / 180;
+// matches three.js SphereGeometry UVs + an equirectangular canvas
+export const ll = (lat: number, lon: number, r = GR) => {
+  const phi = (lon + 180) * D2R, la = lat * D2R;
+  return new THREE.Vector3(-Math.cos(phi) * Math.cos(la) * r, Math.sin(la) * r, Math.sin(phi) * Math.cos(la) * r);
+};
+
+const landTexture = () => {
+  const W = 4096, H = 2048;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#1d4c80"; g.fillRect(0, 0, W, H);
+  // faint latitude bands (depth feel, flat)
+  for (let i = 0; i < 18; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,0.012)" : "rgba(0,0,0,0.02)"; g.fillRect(0, (i / 18) * H, W, H / 18); }
+  const rings = (LAND as string[]).map((r) => { let x = 0, y = 0; return r.split(" ").map((p, i) => { const [a, b] = p.split(",").map(Number); if (i) { x += a; y += b; } else { x = a; y = b; } return [x / 2, y / 2]; }); });
+  for (const ring of rings) {
+    const ant = ring.every(([, lat]) => lat < -55);
+    g.fillStyle = ant ? "#e9f1f4" : "#7f9b5f";
+    g.beginPath(); ring.forEach(([lon, lat], i) => { const x = ((lon + 180) / 360) * W, y = ((90 - lat) / 180) * H; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.fill();
+    g.strokeStyle = ant ? "#cfdde3" : "#6d8752"; g.lineWidth = 3; g.stroke();
+  }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
+};
+
+const glow = (color: string) => new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, depthWrite: false });
+const ringGeo = new THREE.RingGeometry(0.965, 1, 128);
+
+export const buildGlobe = () => {
+  const g = new THREE.Group(); g.position.copy(GLOBE_O);
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(GR, 160, 96), new THREE.MeshStandardMaterial({ map: landTexture(), roughness: 0.82, metalness: 0 }));
+  g.add(earth);
+  // thin atmosphere rim (subtle)
+  const rimMat = new THREE.ShaderMaterial({
+    uniforms: {}, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 5.0); gl_FragColor = vec4(vec3(0.35,0.65,1.0)*f*0.55, 1.0); }`,
+  });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(GR * 1.035, 96, 48), rimMat));
+
+  // markers live on the surface, oriented to the normal (all from the plan: points, extra dots, arcs)
+  const onSurf = <O extends THREE.Object3D>(o: O, lat: number, lon: number, lift = 0.03): O => { const n = ll(lat, lon, 1); o.position.copy(n.clone().multiplyScalar(GR * (1 + lift))); o.lookAt(n.clone().multiplyScalar(GR * 3)); g.add(o); return o; };
+  const dot = (color: string, r: number) => new THREE.Mesh(new THREE.CircleGeometry(r, 40), glow(color));
+  const marks = PLAN.globe.points.map((p) => ({
+    p,
+    dot: onSurf(dot(p.color, 0.28), p.lat, p.lon),
+    halo: onSurf(new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 48), glow(p.color)), p.lat, p.lon, 0.032),
+    rings: p.rings ? [0, 1, 2, 3].map(() => onSurf(new THREE.Mesh(ringGeo, glow(p.color)), p.lat, p.lon, 0.035)) : [],
+    extra: p.extra.map(([la, lo]) => ({ d: onSurf(dot(p.color, 0.22), la, lo), h: onSurf(new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 48), glow(p.color)), la, lo, 0.032) })),
+  }));
+  // great-circle arcs, lifted above the surface, drawn on their word
+  const arcs = PLAN.globe.arcs.map((a) => {
+    const A = ll(a.from[0], a.from[1], 1), B = ll(a.to[0], a.to[1], 1);
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 96; i++) { const u = i / 96; const p = A.clone().lerp(B, u).normalize(); pts.push(p.multiplyScalar(GR * (1.02 + Math.sin(u * Math.PI) * 0.16))); }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.07, 10);
+    const m = new THREE.Mesh(geo, glow("#ffffff")); g.add(m);
+    return { a, m, geo, n: geo.index!.count };
+  });
+
+  const pose = (t: number) => {
+    for (const k of marks) {
+      const { p } = k, on = t > p.t - 0.25 && t < p.t1 + 0.3, pk = cubicOut((t - p.t + 0.2) / 0.35);
+      k.dot.visible = on; k.dot.scale.setScalar(Math.max(0.001, pk * (1 + 0.2 * Math.sin(t * 6))));
+      const hu = clamp((t - p.t) / 0.8); k.halo.visible = on && hu < 1; k.halo.scale.setScalar(0.5 + hu * 2.2); (k.halo.material as THREE.MeshBasicMaterial).opacity = (1 - hu) * 0.9;
+      k.rings.forEach((r, i) => { const u = ((t - p.t - i * 0.55) % 2.2) / 2.2; const v = on && t > p.t + i * 0.55; r.visible = v; r.scale.setScalar(0.4 + cubicOut(u) * 5.2); (r.material as THREE.MeshBasicMaterial).opacity = v ? (1 - u) * 0.7 : 0; });
+      k.extra.forEach((e, i) => { const ek = cubicOut((t - p.t - (i + 1) * 0.18) / 0.35); e.d.visible = on; e.d.scale.setScalar(Math.max(0.001, ek * (1 + 0.1 * Math.sin(t * 5 + i)))); const u = clamp((t - p.t - (i + 1) * 0.18) / 0.8); e.h.visible = on && u < 1; e.h.scale.setScalar(0.5 + u * 2.2); (e.h.material as THREE.MeshBasicMaterial).opacity = (1 - u) * 0.9; });
+    }
+    for (const a of arcs) { const k = clamp((t - a.a.t + 0.35) / 0.7); a.m.visible = k > 0 && t < a.a.t1 + 0.3; a.geo.setDrawRange(0, Math.floor((a.n * cubicOut(k)) / 6) * 6); }
+    earth.rotation.y = 0;
+  };
+  return { g, pose };
+};
+
+// camera around the globe: keys from the plan (aimed between the points shown so far), eased between keys
+export const globeCam = (t: number) => {
+  const K = PLAN.globe.cam.length ? PLAN.globe.cam : [{ t: 0, lat: 0, lon: 110, dist: 36 }];
+  let i = 0; while (i < K.length - 2 && t > K[i + 1].t) i++;
+  const k0 = K[i], k1 = K[Math.min(i + 1, K.length - 1)];
+  const u = k1.t > k0.t ? smooth(k0.t, k1.t, t) : 1;
+  // never across a cut: a key at a new globe segment start is jumped to, not flown to
+  const jump = PLAN.cuts.some((c) => c > k0.t + 0.05 && c <= k1.t + 0.01 && Math.abs(c - k1.t) < 0.05);
+  const w = jump ? (t >= k1.t ? 1 : 0) : u;
+  const lat = lerp(k0.lat, k1.lat, w), lon = lerp(k0.lon, k1.lon, w), dist = lerp(k0.dist, k1.dist, w);
+  const n = ll(lat, lon, 1);
+  const pos = GLOBE_O.clone().addScaledVector(n, dist).add(new THREE.Vector3(0, 1.5, 0)).add(new THREE.Vector3(Math.sin(t * 0.4) * 0.4, Math.sin(t * 0.33) * 0.3, 0));
+  const tgt = GLOBE_O.clone().addScaledVector(n, GR * 0.25);
+  return { pos, tgt };
+};
+
+==== 5343 project/src/ice.ts
+// Antarctic iceberg seen from below the surface: cracks grow on "retak", a chunk breaks off on "pecah".
+import * as THREE from "three";
+import { PLAN, clamp, lerp, smooth, cubicOut, hash, ih, segOf } from "./timeline";
+const RETAK = PLAN.ice.crack ?? 1e9, PECAH = PLAN.ice.brk ?? 1e9;
+
+export const ICE_O = new THREE.Vector3(-10000, 0, 0); // surface at ICE_O.y
+export const CHUNK0 = new THREE.Vector3(10.5, -6.5, 3.5);
+const vn = (x: number, y: number, z: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
+const smoothNoise = (p: THREE.Vector3, f: number) => {
+  const x = p.x * f, y = p.y * f, z = p.z * f; const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const u = x - xi, v = y - yi, w = z - zi; const s = (k: number) => k * k * (3 - 2 * k);
+  let acc = 0;
+  for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 2; dy++) for (let dz = 0; dz < 2; dz++) acc += vn(xi + dx, yi + dy, zi + dz) * (dx ? s(u) : 1 - s(u)) * (dy ? s(v) : 1 - s(v)) * (dz ? s(w) : 1 - s(w));
+  return acc;
+};
+const berg = (sx: number, sy: number, sz: number, seed: number, flatTop = true) => {
+  const geo = new THREE.IcosahedronGeometry(1, 6);
+  const p = geo.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = smoothNoise(v.clone().addScalar(seed), 1.6) * 0.32 + smoothNoise(v.clone().addScalar(seed * 2), 4) * 0.12 + smoothNoise(v.clone().addScalar(seed * 3), 9) * 0.04;
+    const facet = Math.round((1 + n - 0.24) * 6) / 6; // faceted, stylised
+    v.multiplyScalar(lerp(1 + n - 0.24, facet, 0.55));
+    let y = v.y * sy; if (flatTop && y > 0) y *= 0.35;
+    p.setXYZ(i, v.x * sx, y, v.z * sz);
+  }
+  geo.computeVertexNormals();
+  return geo;
+};
+
+export const buildIce = () => {
+  const g = new THREE.Group(); g.position.copy(ICE_O);
+  const iceMat = new THREE.MeshPhysicalMaterial({ color: "#e6f8ff", roughness: 0.25, metalness: 0, clearcoat: 0.6, sheen: 0.6, sheenColor: new THREE.Color("#b5eeff"), emissive: new THREE.Color("#4fb3d6"), emissiveIntensity: 0.22, flatShading: true });
+  const main = new THREE.Mesh(berg(15, 11, 11, 3.1), iceMat); main.position.set(0, -0.3, 0); g.add(main);
+  const chunkGeo = berg(4.6, 6, 4.2, 7.7, false);
+  const chunk = new THREE.Mesh(chunkGeo, iceMat); g.add(chunk);
+  const CH0 = CHUNK0.clone();
+  // cracks: glowing tubes along the joint between berg and chunk
+  const crackMat = new THREE.MeshBasicMaterial({ color: "#e6fbff", toneMapped: false });
+  const cracks: { m: THREE.Mesh; geo: THREE.TubeGeometry; n: number; d: number }[] = [];
+  for (let k = 0; k < 5; k++) {
+    const pts: THREE.Vector3[] = []; let p = CH0.clone().add(new THREE.Vector3(-3.2, 3.5 - k * 1.6, (hash(k) - 0.5) * 6));
+    for (let i = 0; i < 9; i++) { pts.push(p.clone()); p = p.clone().add(new THREE.Vector3(0.5 + hash(k * 9 + i) * 0.6, -0.9 + hash(k * 3 + i) * 0.8, (hash(k * 5 + i) - 0.5) * 1.4)); }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.07, 6);
+    const m = new THREE.Mesh(geo, crackMat); g.add(m); cracks.push({ m, geo, n: geo.index!.count, d: k * 0.09 });
+  }
+  // bubbles burst from the break
+  const NB = 260;
+  const bGeo = new THREE.BufferGeometry();
+  bGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NB * 3), 3));
+  const bubbles = new THREE.Points(bGeo, new THREE.PointsMaterial({ color: "#e9fbff", size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+  bubbles.frustumCulled = false; g.add(bubbles);
+
+  const pose = (t: number) => {
+    // cracks grow on "retak"
+    cracks.forEach((c) => { const u = cubicOut((t - RETAK + 0.15 - c.d) / 0.55); c.m.visible = u > 0 && t < PECAH + 0.6; c.geo.setDrawRange(0, Math.floor((c.n * u) / 3) * 3); });
+    // chunk breaks off on "pecah": tilts away and sinks
+    const fall = Math.max(0, t - PECAH);
+    const tilt = smooth(RETAK, PECAH, t) * 0.04 + (1 - Math.exp(-fall * 1.4)) * 0.9;
+    chunk.position.copy(CH0).add(new THREE.Vector3(fall * 1.6, -fall * fall * 1.4 - fall * 0.6, fall * 0.4));
+    chunk.rotation.set(tilt * 0.4, 0, -tilt);
+    const shake = t > RETAK && t < PECAH ? Math.sin(t * 70) * 0.03 : 0;
+    main.position.set(shake, -0.3, 0);
+    const bp = bGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < NB; i++) {
+      const born = PECAH + ih(i, 1) * 0.9, age = t - born;
+      if (age < 0) { bp.setXYZ(i, 0, -999, 0); continue; }
+      const o = CH0.clone().add(new THREE.Vector3((ih(i, 2) - 0.5) * 6, (ih(i, 3) - 0.5) * 5, (ih(i, 4) - 0.5) * 5));
+      bp.setXYZ(i, o.x + Math.sin(age * 4 + i) * 0.2, o.y + age * (2 + ih(i, 5) * 3), o.z + Math.cos(age * 3 + i) * 0.2);
+    }
+    bp.needsUpdate = true;
+  };
+  return { g, pose, chunkPos: () => CH0.clone().add(ICE_O) };
+};
+
+export const iceCam = (t: number) => {
+  const sg = segOf("ice", t);
+  const u = smooth(sg.a, Math.min(sg.b, sg.a + 8), t);
+  const shake = t > PECAH ? Math.exp(-(t - PECAH) * 2.5) * 0.25 : 0;
+  const pos = ICE_O.clone().add(new THREE.Vector3(lerp(-8, 4, u) + Math.sin(t * 40) * shake, lerp(-17, -14, u) + Math.cos(t * 37) * shake, lerp(64, 56, u)));
+  const tgt = ICE_O.clone().add(new THREE.Vector3(lerp(2, 5, u), lerp(-3, -5, u), 0));
+  return { pos, tgt };
+};
+
+==== 108 project/src/index.ts
+import { registerRoot } from "remotion";
+import { RemotionRoot } from "./Root";
+registerRoot(RemotionRoot);
+
+==== 647 project/src/Root.tsx
+import React from "react";
+import { Composition } from "remotion";
+import { Film } from "./Film";
+import { DURATION, FPS } from "./timeline";
+const N = Math.round(DURATION * FPS);
+export const RemotionRoot: React.FC = () => (
+  <>
+    <Composition id="Film" component={Film} durationInFrames={N} fps={FPS} width={1080} height={1920} defaultProps={{ samples: 24 }} />
+    <Composition id="Look" component={Film} durationInFrames={N} fps={FPS} width={1080} height={1920} defaultProps={{ samples: 4 }} />
+    <Composition id="Draft" component={Film} durationInFrames={N} fps={FPS} width={1080} height={1920} defaultProps={{ samples: 1 }} />
+  </>
+);
+
+==== 2916 project/src/timeline.ts
+// PALUNG film timeline — everything comes from the planner (src/palung/plan.ts) run on the current story
+// (src/generated/current.json, written by scripts/make.mjs: story.json + VO words in film time).
+import CUR from "./generated/current.json";
+import { planStory, type Plan, type Story, type Word } from "./palung/plan";
+
+export const FPS = 60;
+export const PLAN: Plan = planStory((CUR as { story: Story }).story, (CUR as { words: Word[] }).words);
+export const DURATION = PLAN.duration;
+
+export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+export const smooth = (a: number, b: number, t: number) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); };
+export const expoOut = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(x)));
+export const cubicOut = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
+export const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+export const ih = (i: number, k: number) => { let x = (Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(k + 7, 0x85ebca6b)) >>> 0; x ^= x >>> 16; x = Math.imul(x, 0x7feb352d) >>> 0; x ^= x >>> 15; x = Math.imul(x, 0x846ca68b) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+
+export const T = { fade0: DURATION - 0.7, end: DURATION };
+
+export type Mode = "sea" | "globe" | "ice";
+export const SEGS = PLAN.segs;
+export const modeAt = (t: number) => SEGS.find((s) => t >= s.a && t < s.b) ?? SEGS[SEGS.length - 1];
+// dip through navy around every cut (0 = clear, 1 = fully dipped)
+export const dipAt = (t: number) => { let d = 0; for (const a of PLAN.cuts) d = Math.max(d, 1 - smooth(0.0, 0.22, Math.abs(t - a))); return d; };
+// the ice / globe segment that contains t (or the nearest one), for cameras that live in one world
+export const segOf = (mode: Mode, t: number) => { const ss = SEGS.filter((s) => s.mode === mode); return ss.find((s) => t >= s.a - 0.5 && t < s.b + 0.5) ?? ss[0] ?? { a: 0, b: DURATION, mode, scene: 0 }; };
+
+// ---- depth (metres)
+const DK = PLAN.depthKeys;
+export const depthAt = (t: number) => { const i = clamp(Math.floor(t / 0.25), 0, DK.length - 2); const [a, da] = DK[i], [b, db] = DK[i + 1]; return lerp(da, db, clamp((t - a) / (b - a))); };
+export const darkAt = (t: number) => { const d = depthAt(t); return clamp(0.42 * smooth(0, 260, d) + 0.58 * smooth(120, 1050, d)); };
+
+// ---- captions + titles
+export const CHUNKS = PLAN.captions;
+export const TITLES = PLAN.titles;
+export const BOOMS = PLAN.booms;
+// camera shake envelope for the sea / ice cameras (decays after each boom)
+export const boomAt = (t: number, where: "sea" | "ice") => { let k = 0; for (const b of BOOMS) if (b.where === where && t > b.t) k = Math.max(k, Math.exp(-(t - b.t) * 2.2) * smooth(b.t, b.t + 0.06, t)); return k; };
+export const LAMPS = PLAN.lampsAt;
+
+==== 2610 project/src/whale.ts
+// Stylised blue whale (forward = +z): long tapered body, pale throat grooves, flippers, small dorsal, flukes.
+import * as THREE from "three";
+
+export const buildWhale = () => {
+  const g = new THREE.Group();
+  const top = new THREE.MeshPhysicalMaterial({ color: "#6a91b0", roughness: 0.5, clearcoat: 0.3, sheen: 0.4, sheenColor: new THREE.Color("#a8c8dc") });
+  const belly = new THREE.MeshStandardMaterial({ color: "#b9cbd4", roughness: 0.7 });
+  // body: lathe profile along z
+  const prof: THREE.Vector2[] = [];
+  for (let i = 0; i <= 40; i++) { const u = i / 40; const r = 1.25 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.55)), 0.85) * (1 - 0.55 * Math.pow(u, 3)) + 0.05; prof.push(new THREE.Vector2(r, (u - 0.3) * 15)); }
+  const bodyGeo = new THREE.LatheGeometry(prof, 48); bodyGeo.rotateX(-Math.PI / 2); bodyGeo.scale(1, 0.78, 1);
+  const body = new THREE.Mesh(bodyGeo, top); g.add(body);
+  // throat grooves: pale strip under the head
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), belly);
+  throat.scale.set(1.05, 0.8, 3.4); throat.position.set(0, -0.05, 3.2); g.add(throat);
+  for (let k = -4; k <= 4; k++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 4.2), new THREE.MeshStandardMaterial({ color: "#8fa6b2" })); l.position.set(k * 0.17, -0.86 + Math.abs(k) * 0.04, 3.1); g.add(l); }
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshStandardMaterial({ color: "#0c0f12", roughness: 0.2 }));
+  for (const sx of [-1, 1]) { const e = eye.clone(); e.position.set(sx * 0.92, -0.15, 4.0); g.add(e); }
+  const fl = new THREE.SphereGeometry(1, 20, 12);
+  const flippers = [-1, 1].map((sx) => { const p = new THREE.Group(); p.position.set(sx * 0.95, -0.55, 2.2); const m = new THREE.Mesh(fl, top); m.scale.set(1.5, 0.08, 0.38); m.position.set(sx * 1.2, 0, -0.3); m.rotation.y = sx * 0.35; p.add(m); g.add(p); return p; });
+  const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 12), top); dorsal.position.set(0, 0.7, -6.6); dorsal.rotation.x = -0.6; g.add(dorsal);
+  const tail = new THREE.Group(); tail.position.set(0, 0, -10.4); g.add(tail);
+  for (const sx of [-1, 1]) { const f = new THREE.Mesh(fl, top); f.scale.set(1.7, 0.07, 0.6); f.position.set(sx * 1.5, 0, -0.35); f.rotation.y = -sx * 0.35; tail.add(f); }
+  const pose = (t: number) => {
+    tail.rotation.x = Math.sin(t * 1.6) * 0.28;
+    body.rotation.x = Math.sin(t * 1.6 + 1.2) * 0.02;
+    flippers.forEach((p, i) => (p.rotation.z = (i ? -1 : 1) * (0.25 + Math.sin(t * 0.9) * 0.08)));
+  };
+  return { g, pose };
+};
+
+==== 3186 project/stories/bloop/story.json
+{
+  "judul": "Bloop",
+  "vo": "vo.mp3",
+  "naskah": "Tahun seribu sembilan ratus sembilan puluh tujuh, mikrofon bawah laut di Samudra Pasifik merekam sebuah suara. Suaranya sangat rendah... dan sangat keras. Saking kerasnya, suara ini tertangkap sensor yang jaraknya lebih dari lima ribu kilometer. Para ilmuwan menamainya: Bloop. Masalahnya, suara ini terlalu keras untuk seekor paus. Jadi... apa yang ada di bawah sana? Monster laut yang belum pernah kita temukan? Bertahun-tahun, tidak ada yang bisa menjawab. Sampai para ilmuwan mendengar suara yang mirip... dari Antartika. Ternyata, itu suara gunung es raksasa yang retak dan pecah. Bukan monster. Tapi sebagian besar laut dalam belum pernah kita lihat langsung. Jadi, suara apa lagi yang belum kita dengar?",
+  "kunci": ["1997", "rendah", "keras", "5.000", "km", "Bloop", "paus", "Monster", "Antartika", "gunung", "es", "retak", "pecah", "dengar", "Bertahun-tahun"],
+  "kedalaman_akhir": 4000,
+  "adegan": [
+    { "dunia": "laut", "kedalaman": 720, "skala": "monas",
+      "peristiwa": [
+        { "saat": "Tahun", "judul": { "teks": "1997", "sub": "Samudra Pasifik" } },
+        { "saat": "keras", "dentum": true } ] },
+    { "mulai": "Saking kerasnya", "dunia": "bumi",
+      "titik": [
+        { "nama": "Sumber suara", "lat": -50, "lon": -100, "warna": "oranye", "gelombang": true },
+        { "nama": "Sensor", "lat": 0, "lon": -95, "warna": "tosca", "saat": "sensor", "tambahan": [[8, -110], [-8, -125]] } ],
+      "peristiwa": [ { "saat": "lima", "judul": { "teks": "5.000 km", "sub": "jarak antar sensor" }, "garis": ["Sumber suara", "Sensor"] } ] },
+    { "mulai": "Para ilmuwan menamainya", "dunia": "laut", "kedalaman": 900, "lampu": "menyala",
+      "peristiwa": [ { "saat": "Bloop", "judul": { "teks": "Bloop", "sub": "nama suara misterius itu", "warna": "oranye", "gaya": "gelombang" } } ] },
+    { "mulai": "Masalahnya", "dunia": "laut", "kedalaman": 1650, "makhluk": { "jenis": "paus", "label": "Paus biru" } },
+    { "mulai": "apa yang ada", "dunia": "laut", "kedalaman": 2600, "makhluk": { "jenis": "monster" },
+      "peristiwa": [ { "saat": "Monster laut", "judul": { "teks": "Monster laut?", "sub": "dugaan banyak orang", "warna": "oranye" } } ] },
+    { "mulai": "Bertahun-tahun", "dunia": "laut", "kedalaman": 2900, "judul": { "gaya": "tahun", "dari": 1997, "ke": 2005, "sub": "belum terjawab" } },
+    { "mulai": "Sampai para ilmuwan", "dunia": "bumi",
+      "titik": [ { "nama": "Antartika", "lat": -63, "lon": -60, "warna": "merah", "saat": "Antartika", "gelombang": true } ] },
+    { "mulai": "Ternyata", "dunia": "es",
+      "peristiwa": [
+        { "saat": "gunung es", "judul": { "teks": "Gempa es", "sub": "gunung es retak & pecah", "warna": "es" } },
+        { "saat": "retak", "es": "retak" },
+        { "saat": "pecah", "es": "pecah", "dentum": true },
+        { "saat": "Bukan monster", "judul": { "teks": "Monster", "sub": "bukan monster", "warna": "oranye", "gaya": "coret" } } ] },
+    { "mulai": "Tapi, sebagian besar", "dunia": "laut", "kedalaman": 4000,
+      "peristiwa": [ { "saat": "suara apa lagi", "judul": { "teks": "???", "sub": "suara berikutnya", "warna": "oranye" } } ] }
+  ]
+}
+
+==== 3032 project/stories/mariana/story.json
+{
+ "judul": "Palung Mariana",
+ "naskah": "Ini titik terdalam di Bumi: Palung Mariana, di Samudra Pasifik. Kita turun. Di kedalaman seratus tiga puluh dua meter, Monas sudah tenggelam seluruhnya. Delapan ratus meter, Burj Khalifa pun hilang. Cahaya matahari habis. Di sini hidup cumi raksasa, matanya sebesar piring. Makin dalam, makhluknya menyala sendiri. Tekanan air di dasar lebih dari seribu kali tekanan di daratan. Kalau Gunung Everest dimasukkan ke sini, puncaknya masih dua kilometer di bawah permukaan. Tahun seribu sembilan ratus enam puluh, dua orang pertama sampai ke dasarnya. Kedalamannya hampir sebelas ribu meter. Jadi, apa lagi yang menunggu di bawah sana?",
+ "kunci": [
+  "terdalam",
+  "Mariana",
+  "Monas",
+  "Burj",
+  "Khalifa",
+  "cumi",
+  "raksasa",
+  "menyala",
+  "seribu",
+  "Everest",
+  "sebelas"
+ ],
+ "kedalaman_akhir": 10935,
+ "musik": "misteri",
+ "adegan": [
+  {
+   "dunia": "bumi",
+   "titik": [
+    {
+     "nama": "Palung Mariana",
+     "lat": 11.35,
+     "lon": 142.2,
+     "warna": "oranye",
+     "gelombang": true
+    }
+   ],
+   "peristiwa": [
+    {
+     "saat": "terdalam",
+     "judul": {
+      "teks": "Titik terdalam",
+      "sub": "di Bumi"
+     }
+    }
+   ]
+  },
+  {
+   "mulai": "Kita turun",
+   "dunia": "laut",
+   "kedalaman": 1000,
+   "skala": [
+    "monas",
+    "menara"
+   ],
+   "peristiwa": [
+    {
+     "saat": "Cahaya matahari",
+     "judul": {
+      "teks": "Zona gelap",
+      "sub": "cahaya matahari habis",
+      "warna": "tosca"
+     }
+    }
+   ]
+  },
+  {
+   "mulai": "Di sini hidup",
+   "dunia": "laut",
+   "kedalaman": 1600,
+   "makhluk": {
+    "jenis": "cumi",
+    "label": "Cumi raksasa"
+   }
+  },
+  {
+   "mulai": "Makin dalam",
+   "dunia": "laut",
+   "kedalaman": 4000,
+   "lampu": "menyala",
+   "makhluk": {
+    "jenis": "ubur",
+    "label": "Menyala sendiri"
+   }
+  },
+  {
+   "mulai": "Tekanan air",
+   "dunia": "laut",
+   "kedalaman": 7000,
+   "peristiwa": [
+    {
+     "saat": "seribu kali",
+     "judul": {
+      "teks": "1.000×",
+      "sub": "tekanan di daratan",
+      "warna": "oranye"
+     },
+     "dentum": true
+    }
+   ]
+  },
+  {
+   "mulai": "Kalau Gunung Everest",
+   "dunia": "laut",
+   "kedalaman": 9000,
+   "peristiwa": [
+    {
+     "saat": "Everest",
+     "judul": {
+      "teks": "Everest",
+      "sub": "8.849 m · puncaknya masih 2 km di bawah air"
+     }
+    }
+   ],
+   "skala": "everest"
+  },
+  {
+   "mulai": "Tahun seribu",
+   "dunia": "laut",
+   "kedalaman": 10200,
+   "peristiwa": [
+    {
+     "saat": "Tahun",
+     "judul": {
+      "teks": "1960",
+      "sub": "dua orang pertama sampai ke dasar"
+     }
+    }
+   ]
+  },
+  {
+   "mulai": "Kedalamannya",
+   "dunia": "laut",
+   "kedalaman": 10935,
+   "peristiwa": [
+    {
+     "saat": "sebelas ribu",
+     "judul": {
+      "teks": "10.935 m",
+      "sub": "Challenger Deep",
+      "warna": "oranye"
+     }
+    },
+    {
+     "saat": "apa lagi",
+     "judul": {
+      "teks": "???",
+      "sub": "masih banyak yang belum kita lihat",
+      "warna": "oranye"
+     }
+    }
+   ],
+   "dasar": true
+  }
+ ]
+}

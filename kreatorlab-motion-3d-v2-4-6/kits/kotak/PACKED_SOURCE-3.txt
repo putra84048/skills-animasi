@@ -1,0 +1,1741 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 30192 project/scripts/lib/sfx-engine.mjs
+// Kreatorlab sound engine (classic and light styles): one sound plan → a stereo 48 kHz bed = music + room ambience + SFX.
+// Everything is synthesised (no samples, nothing to license). The SFX recipes were tuned against a reference set made with
+// ElevenLabs sound effects: envelope (attack, decay to −20/−40 dB), spectral centroid and band balance of each kind
+// (whoosh ≈ 350 Hz soft / ≈ 1,4 kHz fast; pop = 3,6 kHz click + 1 kHz body; metal impact = inharmonic 0,7–2,5 kHz
+// partials; soft impact = 55 Hz thud; bell = 2,1 kHz + a 5,5 kHz cluster…). A buyer's own ElevenLabs effects can replace
+// any cue (library in ~/.kreatorlab/sfx, see scripts/sound.mjs). Deterministic: the same plan gives the same file.
+//   import { renderPlan, writeWav, KINDS, MOODS, PLACES } from "./sfx-engine.mjs"
+
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+export const KINDS = ["whoosh", "whoosh-fast", "pop", "click", "tick", "impact-hard", "impact-soft", "blade", "riser", "thump", "boom", "ding", "slide", "sparkle", "rain"];
+export const MOODS = ["penasaran", "tegang", "kagum", "tenang", "ceria", "hangat", "misteri"];
+export const PLACES = ["ruangan", "dapur", "teras", "luar", "jalan", "alam", "studio"];
+
+const SR = 48000;
+const TAU = Math.PI * 2;
+const db = (d) => 10 ** (d / 20);
+const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/** Seeded random (Park–Miller), 0…1. */
+const rng = (seed) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** RBJ biquad with per-call coefficient updates (for sweeps). */
+class Biquad {
+  constructor() { this.x1 = this.x2 = this.y1 = this.y2 = 0; this.set("lp", 1000, 0.7); }
+  set(type, f, q) {
+    const w = (TAU * clamp(f, 10, SR * 0.45)) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; } // band-pass, 0 dB peak
+    a0 = 1 + a; a1 = -2 * c; a2 = 1 - a;
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+}
+/** Pink-ish noise (Kellet) and brown noise from one seeded source. */
+const noises = (r) => {
+  let b0 = 0, b1 = 0, b2 = 0, br = 0;
+  return {
+    white: () => r() * 2 - 1,
+    pink: () => { const w = r() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return (b0 + b1 + b2 + w * 0.1848) * 0.18; },
+    brown: () => { br = (br + (r() * 2 - 1) * 0.02) * 0.998; return br * 3.2; },
+  };
+};
+
+// ------------------------------------------------------------------------------------------------ the mix buffer
+class Mix {
+  constructor(seconds) { this.n = Math.ceil(seconds * SR); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
+  /** equal-power pan, −1 … 1 */
+  add(i, v, pan = 0) { if (i < 0 || i >= this.n) return; const a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4); this.L[i] += v * Math.cos(a); this.R[i] += v * Math.sin(a); }
+}
+
+// ------------------------------------------------------------------------------------------------ SFX recipes
+// Each recipe writes one event at t0 (seconds). g = linear gain, r = seeded random for small per-hit variation.
+const env = (t, attack, tau) => (t < attack ? (t / attack) ** 1.5 : Math.exp(-(t - attack) / tau));
+/** 40 ms fade at the end of a recipe's window, so no event is ever cut off with a click. */
+const tail = (j, n) => Math.min(1, (n - j) / (0.04 * SR));
+
+const RECIPES = {
+  /** Soft pass-by: ≈0,23 s swell, centre 500 → 360 → 330 Hz, sub layer, panned across. */
+  whoosh(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lp = new Biquad().set("lp", 1400, 0.7), sub = new Biquad().set("lp", 150, 0.7);
+    const A = o.dur ? o.dur * 0.4 : 0.23, T = A + 0.9, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? -0.6;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 500 - 140 * (t / A) : 360 - 30 * Math.min(1, (t - A) / 0.5), 0.75);
+      const e = env(t, A, 0.15), x = lp.run(bp.run(N.pink())) * 2.4 + sub.run(N.brown()) * 0.16;
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 + (-2 * p0) * Math.min(1, t / T));
+    }
+  },
+  /** Fast swipe: 0,09 s attack, centre 1,6 → 1,4 → 0,8 kHz, a little air on the peak. */
+  "whoosh-fast"(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lo = new Biquad().set("bp", 320, 0.8), air = new Biquad().set("hp", 3200, 0.7);
+    const A = 0.09, T = 0.75, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? 0.5;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 1600 - 200 * (t / A) : 1400 * Math.exp(-(t - A) / 0.35) + 600, 0.9);
+      const e = env(t, A, 0.075 + 0.1 * sm(0.15, 0.5, t)), w = N.pink();
+      const x = bp.run(w) * 1.0 + lo.run(N.pink()) * 1.9 + air.run(N.white()) * 0.07 * Math.exp(-Math.abs(t - A) / 0.05);
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 - 2 * p0 * Math.min(1, t / 0.4));
+    }
+  },
+  /** Bubbly pop: a 3,6 kHz bright ring + a 1 kHz body that drops in pitch. */
+  pop(m, t0, g, r, o) {
+    const f1 = (o.f ?? 950) * (0.96 + r() * 0.08), f2 = 3600 * (0.97 + r() * 0.06), N = noises(r), bp = new Biquad().set("bp", f2, 10), s0 = Math.floor(t0 * SR);
+    let ph1 = 0, ph2 = 0;
+    for (let j = 0; j < 0.4 * SR; j++) {
+      const t = j / SR; ph1 += (TAU * f1 * (1 + 0.25 * Math.exp(-t / 0.008))) / SR; ph2 += (TAU * f2) / SR;
+      const a = Math.min(1, t / 0.0012);
+      const x = Math.sin(ph1) * Math.exp(-t / 0.04) * 0.55 + (Math.sin(ph2) * 0.6 + bp.run(N.white()) * 2.2) * Math.exp(-t / 0.075);
+      m.add(s0 + j, x * a * g, o.pan ?? 0);
+    }
+  },
+  /** UI tap: tiny click + 1,2 kHz tone. */
+  click(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2500, 0.7), f = (o.f ?? 1200) * (0.97 + r() * 0.06), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 0.12 * SR; j++) { const t = j / SR; m.add(s0 + j, (hp.run(N.white()) * Math.exp(-t / 0.002) * 0.9 + Math.sin(TAU * f * t) * Math.exp(-t / 0.015) * 0.5) * g, o.pan ?? 0); }
+  },
+  /** Clock tick: crisp click + wooden body modes (281 / 516 Hz) and two short high partials. */
+  tick(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1500, 0.7), s0 = Math.floor(t0 * SR), d = 0.97 + r() * 0.06;
+    const modes = [[281, 0.4, 0.025], [516, 0.35, 0.02], [1688, 0.8, 0.012], [4523, 0.75, 0.007]];
+    for (let j = 0; j < 0.25 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.003) * 2.6;
+      for (const [f, a, tau] of modes) x += Math.sin(TAU * f * d * t) * a * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0005) * g, o.pan ?? 0);
+    }
+  },
+  /** Hard hit on metal: a bright transient + inharmonic partials 0,7–2,5 kHz (−20 dB in ≈0,16 s) + a short low body. */
+  "impact-hard"(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), body = new Biquad().set("lp", 220, 0.8), s0 = Math.floor(t0 * SR), d = 0.95 + r() * 0.1;
+    const parts = [[727, 0.4, 0.12], [1008, 0.5, 0.1], [1641, 0.65, 0.085], [2016, 1.0, 0.08], [2484, 0.9, 0.07], [3150, 0.75, 0.055], [4210, 0.6, 0.045], [5630, 0.45, 0.035]];
+    for (let j = 0; j < 0.9 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.007) * 2.2 + body.run(N.white()) * Math.exp(-t / 0.03) * 1.6;
+      for (const [f, a, tau] of parts) x += Math.sin(TAU * f * d * t + f) * a * 0.42 * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0004) * g, o.pan ?? 0);
+    }
+  },
+  /** Soft landing: a 75 → 48 Hz thud (−20 dB in ≈0,26 s), faint 160–470 Hz knock, a muffled noise puff. */
+  "impact-soft"(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 320, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.0 * SR; j++) {
+      const t = j / SR; ph += (TAU * (48 + 27 * Math.exp(-t / 0.05))) / SR;
+      let x = Math.sin(ph) * Math.exp(-t / 0.115) * 1.0 + lp.run(N.white()) * Math.exp(-t / 0.03) * 1.2;
+      for (const [f, a] of [[164, 0.16], [211, 0.12], [281, 0.08]]) x += Math.sin(TAU * f * t) * a * Math.exp(-t / 0.07);
+      m.add(s0 + j, x * Math.min(1, t / 0.008) * g, o.pan ?? 0);
+    }
+  },
+  /** Blade through hard plastic: a scraping 3–8 kHz band with resonances at 3,6 / 5,5 / 6,8 kHz. */
+  blade(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2800, 0.7), top = new Biquad().set("lp", 7500, 0.7), rs = [3600, 5500, 6800].map((f) => new Biquad().set("bp", f * (0.97 + r() * 0.06), 6));
+    const T = o.dur ?? 0.16, s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < (T + 0.25) * SR; j++) {
+      const t = j / SR, w = N.white(), scrape = 0.6 + 0.4 * Math.sin(TAU * (55 + 25 * Math.sin(t * 9)) * t);
+      const e = t < 0.015 ? t / 0.015 : t < T ? 1 - 0.3 * (t / T) : 0.7 * Math.exp(-(t - T) / 0.03);
+      const x = top.run(hp.run(w) * 0.6 + rs.reduce((s, b) => s + b.run(w), 0) * 1.6);
+      m.add(s0 + j, x * e * scrape * g * tail(j, (T + 0.25) * SR), o.pan ?? 0);
+    }
+  },
+  /** Tension riser: a 900 → 1450 Hz noise band and a rising tone, swelling to t0 + dur, then cut. */
+  riser(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 1.6, s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < T * SR; j++) {
+      const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 900 * (1450 / 900) ** u, 3);
+      ph += (TAU * (450 * 1.6 ** u)) / SR;
+      const e = u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      m.add(s0 + j, (bp.run(N.white()) * 2.4 + Math.sin(ph) * 0.18) * e * g, (o.pan ?? 0) + 0.3 * Math.sin(u * 6));
+    }
+  },
+  /** Low thump: 60 → 40 Hz, long tail (−40 dB at ≈1,2 s). */
+  thump(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 200, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.6 * SR; j++) {
+      const t = j / SR; ph += (TAU * (40 + 20 * Math.exp(-t / 0.06))) / SR;
+      const x = (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * (0.75 * Math.exp(-t / 0.12) + 0.25 * Math.exp(-t / 0.35)) + lp.run(N.white()) * Math.exp(-t / 0.02) * 0.8;
+      m.add(s0 + j, x * Math.min(1, t / 0.004) * g * tail(j, 1.6 * SR), o.pan ?? 0);
+    }
+  },
+  /** Big low hit: thump + a sub rumble for the end card or a reveal. */
+  boom(m, t0, g, r, o) {
+    RECIPES.thump(m, t0, g, r, o);
+    const N = noises(r), lp = new Biquad().set("lp", 110, 0.7), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 2.4 * SR; j++) { const t = j / SR; m.add(s0 + j, (lp.run(N.white()) * 3 + Math.sin(TAU * 34 * t) * 0.5) * Math.exp(-t / 0.6) * Math.min(1, t / 0.01) * g * 0.8 * tail(j, 2.4 * SR), o.pan ?? 0); }
+  },
+  /** Small bell: 2,1 kHz fundamental (−20 dB in ≈0,43 s) + a 5,25–5,7 kHz cluster. */
+  ding(m, t0, g, r, o) {
+    const f = (o.f ?? 2109) * (0.99 + r() * 0.02), s0 = Math.floor(t0 * SR);
+    const parts = [[1, 1, 0.19], [2.49, 0.18, 0.07], [2.61, 0.16, 0.075], [2.7, 0.14, 0.065], [0.5, 0.12, 0.25]];
+    for (let j = 0; j < 1.2 * SR; j++) { const t = j / SR; let x = 0; for (const [k, a, tau] of parts) x += Math.sin(TAU * f * k * t) * a * Math.exp(-t / tau); m.add(s0 + j, x * Math.min(1, t / 0.002) * g * 0.6, o.pan ?? 0); }
+  },
+  /** A card or paper sliding in: an airy swish, then a small tap when it lands. */
+  slide(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 0.32, s0 = Math.floor((t0 - T) * SR);
+    for (let j = 0; j < T * SR; j++) { const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 7000 - 4000 * u, 1.2); m.add(s0 + j, bp.run(N.white()) * Math.sin(Math.PI * u) ** 1.5 * 0.4 * g, (o.pan ?? 0) - 0.4 + 0.8 * u); }
+    RECIPES["impact-soft"](m, t0, g * 0.45, r, { ...o, pan: o.pan ?? 0 });
+    RECIPES.click(m, t0, g * 0.25, r, o);
+  },
+  /** Rain from t0 for `dur` s (fades in 1 s, out 1,2 s): a bright hiss, a soft low body and the odd close drop, two
+   *  decorrelated sides. Not from the reference set; for a shot where it starts to rain. */
+  rain(m, t0, g, r, o) {
+    const T = o.dur ?? 4, s0 = Math.floor(t0 * SR), n = Math.floor((T + 1.2) * SR);
+    for (const side of [-0.7, 0.7]) {
+      const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), lp = new Biquad().set("lp", 7000, 0.7), body = new Biquad().set("lp", 700, 0.7), drop = new Biquad().set("bp", 3200, 4);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR, e = sm(0, 1, t) * (1 - sm(T, T + 1.2, t));
+        const d = r() < 0.0006 ? (r() * 2 - 1) * 6 : 0;
+        const x = lp.run(hp.run(N.white())) * 0.5 + body.run(N.pink()) * 0.9 + drop.run(d) * 0.6;
+        m.add(s0 + j, x * e * g, side);
+      }
+    }
+  },
+  /** Light shimmer: a few staggered high pings. */
+  sparkle(m, t0, g, r, o) { for (let k = 0; k < 7; k++) RECIPES.ding(m, t0 + k * 0.045 + r() * 0.03, g * (0.55 - k * 0.05), r, { f: 2600 + r() * 2600, pan: (r() * 2 - 1) * 0.6 }); },
+};
+
+// ------------------------------------------------------------------------------------------------ ambience
+const AMBIENCE = {
+  ruangan: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -60 },
+  dapur: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -50 },
+  teras: { room: -52, breeze: -47, birds: 0.22, traffic: -52, hum: -99 },
+  luar: { room: -54, breeze: -45, birds: 0.18, traffic: -47, hum: -99 },
+  jalan: { room: -54, breeze: -50, birds: 0.05, traffic: -41, hum: -99 },
+  alam: { room: -56, breeze: -43, birds: 0.45, traffic: -99, hum: -99 },
+  studio: { room: -58, breeze: -99, birds: 0, traffic: -99, hum: -99 },
+};
+const ambience = (m, place, seconds, r) => {
+  const a = AMBIENCE[place] ?? AMBIENCE.ruangan, N = noises(r);
+  const roomLp = new Biquad().set("lp", 260, 0.7), br = new Biquad().set("bp", 700, 0.6), tr = new Biquad().set("lp", 140, 0.7);
+  for (let i = 0; i < m.n; i++) {
+    const t = i / SR, fade = sm(0, 0.6, t) * (1 - sm(seconds - 0.8, seconds, t));
+    let l = roomLp.run(N.brown()) * db(a.room) * 3;
+    if (a.breeze > -90) l += br.run(N.pink()) * db(a.breeze) * 3 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1));
+    if (a.traffic > -90) l += tr.run(N.brown()) * db(a.traffic) * 3 * (0.6 + 0.4 * Math.sin(t * 0.21 + 2));
+    if (a.hum > -90) l += (Math.sin(TAU * 50 * t) + 0.5 * Math.sin(TAU * 100 * t)) * db(a.hum);
+    m.L[i] += l * fade; m.R[i] += l * fade * (0.92 + 0.08 * Math.sin(t * 0.5));
+  }
+  // birds: short FM chirps in phrases of 2–4 every few seconds
+  if (a.birds > 0) for (let t = 1 + r() * 2; t < seconds - 1; t += 2.2 + r() * 4 / (a.birds * 4 + 0.2)) {
+    const pan = r() * 1.6 - 0.8, base = 2800 + r() * 1800, n = 2 + Math.floor(r() * 3), g = db(-40) * a.birds * 2.4 * (0.5 + r() * 0.5);
+    for (let k = 0; k < n; k++) { const t1 = t + k * (0.09 + r() * 0.06), d = 0.04 + r() * 0.08, s0 = Math.floor(t1 * SR); let ph = 0;
+      for (let j = 0; j < d * SR; j++) { const u = j / (d * SR); ph += (TAU * base * (1 + 0.35 * Math.sin(Math.PI * u) + 0.08 * Math.sin(TAU * 38 * j / SR))) / SR; m.add(s0 + j, Math.sin(ph) * Math.sin(Math.PI * u) ** 2 * g, pan); } }
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ music beds
+// chords (MIDI), tempo, and which layers play. Quiet by design: the VO sits on top and ducks it further.
+const SCORES = {
+  penasaran: { chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bpm: 96, arp: true, pulse: false, shimmer: false },
+  tegang: { chords: [[50, 53, 57], [46, 50, 53], [50, 53, 57], [48, 52, 55]], bpm: 110, arp: false, pulse: true, shimmer: false },
+  kagum: { chords: [[48, 55, 62, 64], [53, 60, 67, 69], [57, 60, 64, 67], [55, 62, 67, 71]], bpm: 72, arp: false, pulse: false, shimmer: true },
+  tenang: { chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bpm: 76, arp: true, pulse: false, shimmer: false },
+  ceria: { chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bpm: 112, arp: true, pulse: false, shimmer: false },
+  hangat: { chords: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]], bpm: 84, arp: true, pulse: false, shimmer: false },
+  misteri: { chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], bpm: 70, arp: false, pulse: false, shimmer: true },
+};
+const pluck = (m, t0, f, g, pan, r, len = 0.9) => { // Karplus–Strong
+  const P = Math.max(2, Math.round(SR / f)), buf = Float32Array.from({ length: P }, () => r() * 2 - 1); let idx = 0; const s0 = Math.floor(t0 * SR);
+  for (let j = 0; j < len * SR; j++) { const a = buf[idx], b = buf[(idx + 1) % P]; buf[idx] = (a + b) * 0.4985; idx = (idx + 1) % P; m.add(s0 + j, a * g * Math.min(1, j / 60), pan); }
+};
+/** A soft mallet (marimba-like): the fundamental + the 3,9× and 10× bar partials that die fast. */
+const mallet = (m, t0, f, g, pan) => {
+  const s0 = Math.floor(t0 * SR), n = Math.floor(0.9 * SR);
+  for (let j = 0; j < n; j++) { const t = j / SR; m.add(s0 + j, (Math.sin(TAU * f * t) * Math.exp(-t / 0.26) + 0.35 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / 0.045) + 0.1 * Math.sin(TAU * f * 10.2 * t) * Math.exp(-t / 0.012)) * g * Math.min(1, j / 40) * tail(j, n), pan); }
+};
+// which eighth notes of a bar the mallet melody plays, per mood (1 = a note); it carries the mid band (0,5–2 kHz) that the
+// pad leaves out, so a film without a narrator does not sound dull
+const MELODY = { penasaran: [1, 0, 0, 1, 0, 0, 1, 0], tegang: [1, 1, 0, 1, 1, 0, 1, 0], kagum: [1, 0, 0, 0, 1, 0, 0, 0], tenang: [1, 0, 0, 0, 0, 1, 0, 0], ceria: [1, 0, 1, 1, 0, 1, 0, 1], hangat: [1, 0, 0, 1, 0, 0, 1, 0], misteri: [1, 0, 0, 0, 0, 0, 1, 0] };
+const music = (m, segs, seconds, r, level) => {
+  // the pad stays out of the voice band: low-passed at 1,3 kHz (speech lives at 0,3–4 kHz, the VO ducks the rest)
+  const lp = [new Biquad().set("lp", 1300, 0.7), new Biquad().set("lp", 1300, 0.7)];
+  const pad = new Float32Array(m.n);
+  segs.forEach((s, k) => {
+    const sc = SCORES[s.mood] ?? SCORES.penasaran, a = s.t, b = segs[k + 1]?.t ?? seconds, B = 60 / sc.bpm, bar = 4 * B;
+    const gate = (t) => sm(a - 0.8, a + 0.8, t) * (1 - sm(b - 0.8, b + 0.8, t)) * sm(0, 1.5, t) * (1 - sm(seconds - 1.5, seconds, t));
+    // pad: detuned sines on the chord, slow swell per bar
+    for (let i = Math.max(0, Math.floor((a - 0.8) * SR)); i < Math.min(m.n, Math.ceil((b + 0.8) * SR)); i++) {
+      const t = i / SR, g = gate(t); if (g < 1e-4) continue;
+      const ch = sc.chords[Math.floor(Math.max(0, t - a) / bar) % sc.chords.length], within = (Math.max(0, t - a) % bar) / bar;
+      let x = 0; for (const n of ch) { const f = mtof(n); x += Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 1.004 * t + 1); }
+      x += 0.45 * Math.sin(TAU * mtof(ch[0] - 12) * t);
+      pad[i] += x * g * (0.75 + 0.25 * Math.sin(Math.PI * within)) * 0.017;
+      if (sc.shimmer) pad[i] += Math.sin(TAU * mtof(ch[ch.length - 1] + 12) * t) * g * 0.012 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    }
+    for (let t = a; t < b; t += B / 2) {
+      const g = gate(t); if (g < 0.05) continue;
+      const step = Math.round((t - a) / (B / 2)), ch = sc.chords[Math.floor((t - a) / bar) % sc.chords.length];
+      if (sc.arp && step % 2 === 0) pluck(m, t, mtof(ch[(step / 2) % ch.length] + 12), 0.04 * g * level, (step % 4 ? 0.3 : -0.3), r, 0.8);
+      if (sc.pulse) pluck(m, t, mtof(ch[0] - 12), (step % 2 ? 0.035 : 0.055) * g * level, 0, r, 0.35);
+      const mel = MELODY[s.mood] ?? MELODY.penasaran;
+      if (mel[step % 8]) { // a chord tone two octaves up, now and then the next scale step for a little line
+        const n = ch[Math.floor(r() * ch.length)] + 24 + (r() < 0.25 ? 2 : 0);
+        mallet(m, t, mtof(n), (step % 8 === 0 ? 0.075 : 0.058) * g * level * (0.85 + r() * 0.3), (r() * 2 - 1) * 0.45);
+      }
+    }
+  });
+  for (let i = 0; i < m.n; i++) { const x = pad[i] * level; m.L[i] += lp[0].run(x); m.R[i] += lp[1].run(x * 0.96); }
+};
+
+// ------------------------------------------------------------------------------------------------ the plan
+/** Default level per kind (dBFS peak-ish before the VO is mixed on top). */
+const LEVEL = { whoosh: -15, "whoosh-fast": -14, pop: -17, click: -20, tick: -19, "impact-hard": -10, "impact-soft": -11, blade: -14, riser: -16, thump: -12, boom: -11, ding: -16, slide: -18, sparkle: -20, rain: -24 };
+
+/**
+ * plan: { duration, place?, music?: [{ t, mood }], musicLevel?: dB, cues: [{ t, kind, g?: dB, pan?, dur?, f?, prompt? }], seed? }
+ * samples(cue) → Float32Array (mono, 48 kHz) or null: a buyer's ElevenLabs effect that replaces the synthesised one.
+ * Returns { L, R, sr, used: { synth, sample } }.
+ */
+export const renderPlan = (plan, { samples } = {}) => {
+  const seconds = plan.duration + 0.4, m = new Mix(seconds), seed = plan.seed ?? 1;
+  ambience(m, plan.place ?? "ruangan", seconds, rng(seed * 7 + 3));
+  const segs = (plan.music?.length ? plan.music : [{ t: 0, mood: "penasaran" }]).slice().sort((a, b) => a.t - b.t);
+  if (plan.music !== null) music(m, segs, seconds, rng(seed * 11 + 5), db(plan.musicLevel ?? 0));
+  const used = { synth: 0, sample: 0 };
+  plan.cues.slice().sort((a, b) => a.t - b.t).forEach((c, k) => {
+    const g = db((LEVEL[c.kind] ?? -16) + (c.g ?? 0));
+    const s = samples?.(c);
+    if (s) { // a real recorded / generated effect: peak-normalised to the kind's level
+      let pk = 1e-6; for (const v of s) pk = Math.max(pk, Math.abs(v));
+      const s0 = Math.floor(c.t * SR) - (c.kind.startsWith("whoosh") || c.kind === "riser" || c.kind === "slide" ? Math.floor(Math.min(s.length, 0.3 * SR)) : 0);
+      for (let j = 0; j < s.length; j++) m.add(s0 + j, (s[j] / pk) * g, c.pan ?? 0);
+      used.sample++;
+      return;
+    }
+    const rec = RECIPES[c.kind];
+    if (!rec) throw new Error(`unknown sound cue kind "${c.kind}" (use one of: ${KINDS.join(", ")})`);
+    rec(m, c.t, g, rng(seed * 1000 + k * 17 + 1), c);
+    used.synth++;
+  });
+  // gentle safety limiter
+  for (let i = 0; i < m.n; i++) { m.L[i] = Math.tanh(m.L[i] * 1.1) / 1.1; m.R[i] = Math.tanh(m.R[i] * 1.1) / 1.1; }
+  return { L: m.L, R: m.R, sr: SR, used };
+};
+
+// ------------------------------------------------------------------------------------------------ directed styles
+// The directed styles (BEDAH, CERDIK, NEGERI, …) keep their own engines and scores; their common effects (whoosh, pop,
+// ding, tick, thud, riser, sparkle, boom) are swapped for the tuned recipes above AT THE SAME LOUDNESS: the style's own
+// effect is drawn once, measured (K-weighted, loudest 100 ms), taken out again, and the recipe is written at that level.
+// So the balance each style was mixed with stays, only the sound itself changes. Deterministic like the rest.
+
+// ITU-R BS.1770 K-weighting at 48 kHz (shelf + RLB high-pass): b0 b1 b2 a1 a2
+const KW = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+const kLevel = (chs, from = 0, to = chs[0].length) => {
+  const w = Math.round(0.1 * SR), e = new Float64Array(Math.max(0, to - from));
+  for (const x of chs) {
+    const st = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = from; i < to; i++) {
+      let v = x[i];
+      for (let k = 0; k < 2; k++) { const [b0, b1, b2, a1, a2] = KW[k], s = st[k]; const y = b0 * v + b1 * s[0] + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = y; v = y; }
+      e[i - from] += v * v;
+    }
+  }
+  let run = 0, best = 0;
+  for (let i = 0; i < e.length; i++) { run += e[i]; if (i >= w) run -= e[i - w]; if (run > best) best = run; }
+  return Math.sqrt(best / w);
+};
+
+/** A MIDI note moved by octaves to the one closest to `hz` (keeps a style's key, lands near the reference pitch). */
+export const nearOctave = (midi, hz) => { const ref = 69 + 12 * Math.log2(hz / 440); return mtof(midi + 12 * Math.round((ref - midi) / 12)); };
+
+/**
+ * Swap one of a style's own effects for the tuned recipe(s), at the loudness the style's effect had.
+ *   targets  [{ L, R, g? }]: the buffers the style's effect writes into; the first is measured, the recipe goes into every
+ *            one with its g (a reverb send keeps its share). Arrays of the same length.
+ *   cues     { t, kind, g?, pan?, dur?, f? } or a list (a composite: their own level offsets kept, the whole matched)
+ *   old      () => void: draws the style's effect into the targets (it is measured, then removed). Calling it keeps the
+ *            style's random sequence exactly as before, so everything after it sounds the same.
+ *   o        { wrap? (a looping film: indices wrap around), after? (s the effect may last after t, default 4), seed? }
+ * Returns the gain applied (0 when the style's effect was silent).
+ */
+export const swapCue = (targets, cues, old, o = {}) => {
+  const list = (Array.isArray(cues) ? cues : [cues]).filter((c) => RECIPES[c.kind]);
+  const n = targets[0].L.length;
+  if (!list.length) { old(); return 0; }
+  const t0 = Math.min(...list.map((c) => c.t)), t1 = Math.max(...list.map((c) => c.t));
+  const a = Math.floor((t0 - 3) * SR), len = Math.max(1, Math.ceil((t1 + (o.after ?? 4)) * SR) - a);
+  const idx = o.wrap ? (j) => (((a + j) % n) + n) % n : (j) => a + j;
+  const ok = o.wrap ? () => true : (i) => i >= 0 && i < n;
+  const snap = targets.map((tg) => { const l = new Float32Array(len), r = new Float32Array(len); for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { l[j] = tg.L[i]; r[j] = tg.R[i]; } } return [l, r]; });
+  old();
+  const d = [new Float32Array(len), new Float32Array(len)];
+  let first = -1, last = -1;
+  for (let j = 0; j < len; j++) { const i = idx(j); if (!ok(i)) continue; d[0][j] = targets[0].L[i] - snap[0][0][j]; d[1][j] = targets[0].R[i] - snap[0][1][j]; if (d[0][j] || d[1][j]) { if (first < 0) first = j; last = j; } }
+  targets.forEach((tg, k) => { for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { tg.L[i] = snap[k][0][j]; tg.R[i] = snap[k][1][j]; } } });
+  if (first < 0) return 0;
+  if (last > len - 0.05 * SR && !swapCue.warned) { swapCue.warned = true; console.warn(`swapCue: the effect at ${t0.toFixed(2)} s runs past its window (pass a longer \`after\`)`); }
+  const want = kLevel(d, first, last + 1);
+  const m = { n: len, L: new Float32Array(len), R: new Float32Array(len), add: Mix.prototype.add };
+  list.forEach((c, k) => RECIPES[c.kind](m, c.t - a / SR, db(c.g ?? 0), rng((o.seed ?? Math.round(c.t * 1000)) + k * 17 + 1), c));
+  let m0 = 0, m1 = len - 1; while (m0 < len && !m.L[m0] && !m.R[m0]) m0++; while (m1 > m0 && !m.L[m1] && !m.R[m1]) m1--;
+  const have = m0 < len ? kLevel([m.L, m.R], m0, m1 + 1) : 0;
+  if (!(want > 1e-7 && have > 1e-9)) return 0;
+  const s = want / have;
+  targets.forEach((tg) => { const g = s * (tg.g ?? 1); for (let j = m0; j <= m1; j++) { const i = idx(j); if (ok(i)) { tg.L[i] += m.L[j] * g; tg.R[i] += m.R[j] * g; } } });
+  return s;
+};
+
+/** ffmpeg volume (dB) that brings a voice-over to −16 LUFS before a style mixes it, so a quiet phone recording and a loud
+ *  generated voice sit the same way over the music. 0 when it cannot be measured. */
+export const voGainDb = (file, target = -16) => lufsGainDb(file, target);
+/** dB that brings any audio file to `target` LUFS integrated (−12 … +18; 0 when it cannot be measured). */
+export const lufsGainDb = (file, target) => {
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const I = Number((r.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+) LUFS/) ?? [])[1]);
+    return Number.isFinite(I) && I > -70 ? clamp(target - I, -12, 18) : 0;
+  } catch { return 0; }
+};
+
+/**
+ * Master a mix into a video: the audio brought to `target` LUFS, a true-peak limiter at 192 kHz, AAC; the delivered
+ * file is measured and, when the encoder pushed a peak over `tpMax` (square-wave music can add 2 dB), encoded again with
+ * a lower ceiling. Video stream copied. Returns { lufs, tp }.
+ */
+export const masterInto = (video, audio, out, { dur, target = -14, tpMax = -1, bitrate = "256k" } = {}) => {
+  const gain = lufsGainDb(audio, target);
+  let ceiling = 0.79, meas = { lufs: NaN, tp: NaN };
+  for (let k = 0; k < 4; k++) {
+    const r = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-i", audio, "-filter_complex",
+      `[1:a]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(4)}:level=false:attack=2:release=80,aresample=48000[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", ...(dur ? ["-t", dur.toFixed(3)] : []), out], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`master failed: ${(r.stderr ?? "").slice(-400)}`);
+    const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    meas = { lufs: Number((e.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+)/) ?? [])[1]), tp: Number((e.match(/True peak:\s*\n\s*Peak:\s+(-?[\d.]+)/) ?? [])[1]) };
+    if (!(meas.tp > tpMax)) break;
+    ceiling *= 10 ** ((tpMax - 0.3 - meas.tp) / 20);
+  }
+  return meas;
+};
+
+export const writeWav = (file, L, R, sr = SR) => {
+  const n = L.length, buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { buf.writeInt16LE(Math.round(clamp(L[i], -1, 1) * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(clamp(R[i], -1, 1) * 32767), 46 + i * 4); }
+  fs.writeFileSync(file, buf);
+};
+
+==== 1301 project/scripts/stills.mjs
+// usage: node scripts/stills.mjs Comp scale f1 f2 ... -> out/st/q_<f>.jpg + out/st/qsheet.jpg
+import { bundle } from "@remotion/bundler";
+import { renderStill, selectComposition } from "@remotion/renderer";
+import { execSync } from "child_process";
+import fs from "fs";
+import path from "path";
+const [comp, scale, ...frames] = process.argv.slice(2);
+fs.rmSync("out/st", { recursive: true, force: true }); fs.mkdirSync("out/st", { recursive: true });
+const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
+const composition = await selectComposition({ serveUrl, id: comp });
+const t0 = Date.now();
+for (const f of frames) {
+  await renderStill({ serveUrl, composition, frame: +f, output: `out/st/q_${String(f).padStart(4, "0")}.jpg`, scale: +scale, imageFormat: "jpeg", jpegQuality: 92, chromiumOptions: { gl: process.env.KREATORLAB_GL || (process.platform === "linux" ? "swangle" : "angle") },
+    onBrowserLog: (l) => { if (l.type === "error") console.log("BROWSER", l.text.slice(0, 300)); } });
+  console.log("frame", f, ((Date.now() - t0) / 1000).toFixed(1) + "s");
+}
+const cols = Math.min(frames.length, 5);
+execSync(`ffmpeg -v error -y -pattern_type glob -i 'out/st/q_*.jpg' -vf "tile=${cols}x${Math.ceil(frames.length / cols)}:padding=4" -frames:v 1 out/st/qsheet.jpg`);
+
+==== 35584 project/src/kotak/avatar.ts
+// KOTAK avatar v3 — our own blocky toy figure (no platform assets, faces, names or logos; never dressed up as any
+// existing game's avatar or another channel's mascot).
+// A tall blocky toy figure about 4 heads high: a rounded-column head (a soft squircle with a flat-ish top, ≈ 27 % of
+// the figure, narrower than the shoulders) with a bold drawn face, hair as chunky sculpted pieces that follow the
+// head, hats that can carry the buyer's own letter, an upright block torso, straight block arms from square
+// shoulders ending in block mitts, two long block legs on flat block feet; light toy-plastic bevels. Five body types.
+// Joints: root (feet on the ground), body (bob / lean), head, two arms, two legs — the same rig as the classic figure
+// ("tampilan": "klasik" → avatarKlasik.ts), so every pose, seat, grip and effect works on both.
+// Every material carries a saturation uniform per part so the colour can drain (luntur) top → bottom.
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { faceTex, FW, FH, FU, EX, EY, type FaceBase, type Expr } from "./face";
+import { topTex, sleeveTex, bottomTex, shade, type Top, type Bottom } from "./cloth";
+import { klasik, pop, sinema } from "./gaya";
+import { buildAvatarKisah } from "./avatarKisah";
+import { buildAvatarKlasik } from "./avatarKlasik";
+
+export type BodyType = "dewasa" | "wanita" | "anak" | "gemuk" | "lansia";
+export type Hair = "cepak" | "belah" | "acak" | "panjang" | "kuncir" | "cepol" | "keriting" | "botak_samping" | "jabrik" | "bob" | "botak" | "hijab";
+export type Hat = "topi" | "peci" | "caping" | "helm" | "topi_polisi" | "kupluk" | "baret" | "topi_tinggi" | "mahkota" | "helm_proyek" | "topi_koki";
+export type Acc = "kacamata" | "kacamata_kotak" | "kacamata_hitam" | "tas" | "headphone" | "kalung" | "masker" | "jam" | "gelang";
+export type Look = {
+  body?: BodyType; skin: string; face: FaceBase;
+  hair: Hair; hairColor: string; hat?: Hat; hatColor?: string; hatMark?: { text: string; color?: string }; hatBack?: boolean; sock?: string;
+  top: Top; bottom: Bottom; shoe?: string; acc?: Acc[];
+};
+export const HAIRS: Hair[] = ["cepak", "belah", "acak", "jabrik", "bob", "panjang", "kuncir", "cepol", "keriting", "botak_samping", "botak", "hijab"];
+export const HATS: Hat[] = ["topi", "kupluk", "peci", "caping", "helm", "topi_polisi", "baret", "topi_tinggi", "mahkota", "helm_proyek", "topi_koki"];
+
+// tw th td: torso · aw al: arm · lw ll: leg · hs: head scale (head = 2.6 × 2.1 × 2.32 at hs 1).
+// A tall blocky toy figure, about 4 heads high: dewasa = legs 1.95 + torso 1.9 + head 1.45 → the head is ≈ 27 %.
+export const BODY: Record<BodyType, { tw: number; th: number; td: number; aw: number; al: number; lw: number; ll: number; hs: number }> = {
+  dewasa: { tw: 2.05, th: 1.9, td: 1.05, aw: 0.86, al: 1.9, lw: 0.98, ll: 1.95, hs: 0.69 },
+  wanita: { tw: 1.85, th: 1.85, td: 0.98, aw: 0.76, al: 1.85, lw: 0.9, ll: 2.0, hs: 0.68 },
+  anak: { tw: 1.7, th: 1.5, td: 0.92, aw: 0.74, al: 1.5, lw: 0.82, ll: 1.35, hs: 0.7 },
+  gemuk: { tw: 2.55, th: 2.0, td: 1.45, aw: 0.95, al: 1.9, lw: 1.15, ll: 1.85, hs: 0.72 },
+  lansia: { tw: 2.0, th: 1.85, td: 1.05, aw: 0.84, al: 1.85, lw: 0.95, ll: 1.85, hs: 0.69 },
+};
+
+type Sat = { value: number };
+const plastic = (color: string, sat: Sat, map?: THREE.Texture | null, o: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, map: map ?? null, roughness: 0.42, metalness: 0, clearcoat: 0.42, clearcoatRoughness: 0.32, sheen: 0.1, ...o });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSat = sat;
+    sh.fragmentShader = "uniform float uSat;\n" + sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  { float l = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor.rgb = mix(vec3(l) * 0.92, gl_FragColor.rgb, uSat); }");
+  };
+  m.customProgramCacheKey = () => "kotakSat";
+  return m;
+};
+const RB = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 4, Math.max(0.005, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)));
+const flared = (wT: number, dT: number, wB: number, dB: number, h: number) => {
+  const g = new RoundedBoxGeometry(1, h, 1, 3, 0.12); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = (y + h / 2) / h; p.setX(i, p.getX(i) * (wB + (wT - wB) * k)); p.setZ(i, p.getZ(i) * (dB + (dT - dB) * k)); }
+  g.computeVertexNormals(); return g;
+};
+const qFrom = (d: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+const hsh = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const sstep = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+
+// ---------------------------------------------------------------- the head shape and everything that follows it
+// Cross-section: a squircle |x/ax|^N + |z/az|^N = 1; the top and bottom edges are rounded by rr. Hair, hats, masks
+// and the face are all cut from offsets of this one surface, so they fit every head size.
+const N = 2.9;
+const headKit = (Rx: number, Rz: number, H: number, rr: number) => {
+  const prof = (y: number, R: number) => { const yy = Math.min(H, Math.max(0, y)); const d = yy < rr ? rr - yy : yy > H - rr ? yy - (H - rr) : 0; return R - rr + Math.sqrt(Math.max(0, rr * rr - d * d)); };
+  type Opt = { e: number; straight?: boolean; lift?: number; liftFrom?: number };
+  const axes = (y: number, o: Opt) => (o.straight ? [Rx + o.e, Rz + o.e] : [prof(y, Rx) + o.e, prof(y, Rz) + o.e]);
+  const yOut = (y: number, o: Opt) => (o.straight ? y : y + o.e * sstep(H - rr, H, y) + (o.lift ?? 0) * sstep(o.liftFrom ?? H - rr, H, y));
+  const at = (phi: number, y: number, o: Opt) => { const [ax, az] = axes(y, o), s = Math.sin(phi), c = Math.cos(phi); const rho = Math.pow(Math.pow(Math.abs(s) / ax, N) + Math.pow(Math.abs(c) / az, N), -1 / N); return new THREE.Vector3(rho * s, yOut(y, o), rho * c); };
+  // depth of the surface at (x, y) on the front
+  const zAt = (x: number, y: number, o: Opt) => { const [ax, az] = axes(y, o); return az * Math.pow(Math.max(1e-4, 1 - Math.pow(Math.min(0.999, Math.abs(x) / ax), N)), 1 / N); };
+  // a chunky piece of shell: the outer surface at offset e between lo(phi) and hi(phi), with every open edge folded
+  // back to the head (a rim), so it reads as a solid sculpted piece from any angle. closeTop: the piece covers the crown.
+  const shell = (o: Opt & { lo: (a: number) => number; hi?: (a: number) => number; phi0?: number; phiLen?: number; cols?: number; rows?: number; closeTop?: boolean }) => {
+    const full = o.phiLen === undefined || o.phiLen >= Math.PI * 2 - 1e-6, phi0 = o.phi0 ?? 0, phiLen = full ? Math.PI * 2 : o.phiLen!;
+    const C = o.cols ?? (full ? 72 : Math.max(8, Math.round(phiLen * 14))), R = o.rows ?? 12;
+    const i0 = full ? 0 : -1, i1 = full ? C : C + 1, j0 = -1, j1 = o.closeTop ? R : R + 1;
+    const pos: number[] = [], idx: number[] = []; const W = i1 - i0 + 1;
+    const inner: Opt = { ...o, e: -0.04, lift: 0 };
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const ic = Math.min(C, Math.max(0, i)), jc = Math.min(R, Math.max(0, j)); const phi = phi0 + (phiLen * ic) / C;
+      const a = ((phi + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; // angle from the front, −π … π
+      const lo = o.lo(a), hi = o.hi ? o.hi(a) : H; const y = lo + ((hi - lo) * jc) / R;
+      const edge = i < 0 || i > C || j < 0 || j > R; const p = at(phi, y, edge ? inner : o); pos.push(p.x, p.y, p.z);
+    }
+    const id = (i: number, j: number) => (j - j0) * W + (i - i0);
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1); idx.push(a, b, c, b, d, c); }
+    if (o.closeTop) { const top = at(0, H, o); const k = pos.length / 3; pos.push(0, top.y + 0.0005, 0); for (let i = i0; i < i1; i++) idx.push(id(i, R), id(i + 1, R), k); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    if (full) { const n = g.attributes.normal as THREE.BufferAttribute; for (let j = j0; j <= j1; j++) { const a = id(0, j), b = id(C, j); const v = new THREE.Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); } }
+    return g;
+  };
+  // the bare head: closed top and bottom
+  const skull = () => {
+    const C = 72, R = 28, pos: number[] = [], idx: number[] = [], o: Opt = { e: 0 };
+    for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) { const p = at((i / C) * Math.PI * 2, (H * j) / R, o); pos.push(p.x, p.y, p.z); }
+    const id = (i: number, j: number) => j * (C + 1) + i;
+    for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1); idx.push(a, b, c, b, d, c); }
+    const kt = pos.length / 3; pos.push(0, H, 0); const kb = kt + 1; pos.push(0, 0, 0);
+    for (let i = 0; i < C; i++) { idx.push(id(i, R), id(i + 1, R), kt); idx.push(id(i + 1, 0), id(i, 0), kb); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const n = g.attributes.normal as THREE.BufferAttribute; for (let j = 0; j <= R; j++) { const a = id(0, j), b = id(C, j); const v = new THREE.Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); }
+    return g;
+  };
+  // a flat-mapped patch on the front (face, hat letter): x −xw … xw, y y0 … y1, uv 0 … 1
+  const patch = (xw: number, y0: number, y1: number, o: Opt, nx = 28, ny = 18) => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx, v = j / ny, x = -xw + 2 * xw * u, y = y0 + (y1 - y0) * v; pos.push(x, yOut(y, o), zAt(x, y, o)); uv.push(u, v); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  };
+  return { prof, at, zAt, shell, skull, patch };
+};
+
+// the buyer's own letter / short mark on a hat: bold, outlined, readable at phone size
+const markCache = new Map<string, { tx: THREE.CanvasTexture; aspect: number }>();
+const markTex = (text: string, color: string, edge: string) => {
+  const key = text + "|" + color + "|" + edge; const hit = markCache.get(key); if (hit) return hit;
+  const t = text.slice(0, 4).toUpperCase(), size = 232, font = `800 ${size}px Baloo, sans-serif`;
+  const c = document.createElement("canvas"); const g = c.getContext("2d")!; g.font = font;
+  c.width = Math.ceil(Math.max(150, g.measureText(t).width + 44)); c.height = 196; // as big as the mark itself: one letter fills its box
+  g.font = font; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round";
+  g.lineWidth = 20; g.strokeStyle = edge; g.strokeText(t, c.width / 2, 172); g.fillStyle = color; g.fillText(t, c.width / 2, 172);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const r = { tx, aspect: c.width / c.height }; markCache.set(key, r); return r;
+};
+
+const buildAvatarBaru = (look0: Look, seed = 1) => {
+  // candy colours: the clothes get a little more saturation than the story wrote (skin and hair stay)
+  const look: Look = { ...look0, top: { ...look0.top, color: pop(look0.top.color), color2: look0.top.color2 ? pop(look0.top.color2) : undefined }, bottom: { ...look0.bottom, color: pop(look0.bottom.color, 0.15) } };
+  const B = BODY[look.body ?? "dewasa"];
+  const sats = { head: { value: 1 }, torso: { value: 1 }, arms: { value: 1 }, legs: { value: 1 } };
+  const mats: THREE.MeshPhysicalMaterial[] = [];
+  const P = (color: string, sat: Sat, map?: THREE.Texture | null, o?: Partial<THREE.MeshPhysicalMaterialParameters>) => { const m = plastic(color, sat, map, o); mats.push(m); return m; };
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const hipY = B.ll, topY = B.ll + B.th;
+
+  // ---- torso (printed): a chunky soft-bevelled block
+  const dims = { w: B.tw, h: B.th, d: B.td };
+  const tf = (f: "front" | "back" | "side" | "cap") => P("#ffffff", sats.torso, topTex(look.top, f, dims, look.skin));
+  const sideM = tf("side"), capM = tf("cap");
+  const torso = new THREE.Mesh(RB(B.tw, B.th, B.td, 0.13), [sideM, sideM, capM, capM, tf("front"), tf("back")]);
+  torso.position.y = hipY + B.th / 2; body.add(torso);
+
+  // ---- skirts / long dresses over the hips
+  const bk = look.bottom.kind;
+  let legSwing = 1;
+  if (bk === "rok" || bk === "rok_panjang" || bk === "gamis" || bk === "sarung") {
+    const long = bk !== "rok", h = long ? B.ll - 0.22 : B.ll * 0.55;
+    const skM = P("#ffffff", sats.legs, bottomTex(bk === "gamis" ? { ...look.bottom, color: look.top.color, pattern: look.top.pattern } : look.bottom, B.tw * 1.3, h, "front"));
+    const sk = new THREE.Mesh(flared(B.tw + 0.04, B.td + 0.06, B.tw * (long ? 1.14 : 1.2), B.td * (long ? 1.5 : 1.45), h), skM);
+    sk.position.y = hipY + 0.1 - h / 2; sk.userData.skirt = true; body.add(sk);
+    legSwing = long ? 0.22 : 0.45;
+  }
+
+  // ---- arms: sleeve + skin + mitt hand
+  const skinArm = P(look.skin, sats.arms, null, { roughness: 0.5, clearcoat: 0.3 });
+  const longSleeve = (look.top.sleeve ?? (["jaket", "jas", "hoodie", "dokter", "sweter", "gamis", "kebaya", "batik"].includes(look.top.kind) ? "panjang" : "pendek")) === "panjang";
+  const slLen = longSleeve ? B.al - 0.46 : B.al * 0.42;
+  const slM = P("#ffffff", sats.arms, sleeveTex(look.top, slLen, B.aw + 0.06));
+  const mkArm = (s: number) => { // a straight block from a square shoulder, ending in a block mitt
+    const pv = new THREE.Group(); pv.position.set(s * (B.tw / 2 + B.aw / 2 + 0.005), topY - 0.06, 0); body.add(pv);
+    const skinM = new THREE.Mesh(RB(B.aw - 0.04, B.al - 0.3, B.aw - 0.04, 0.11), skinArm); skinM.position.y = -(B.al - 0.3) / 2; pv.add(skinM);
+    const sl = new THREE.Mesh(RB(B.aw + 0.04, slLen, B.aw + 0.04, 0.13), slM); sl.position.y = -slLen / 2 + 0.02; pv.add(sl);
+    const mitt = new THREE.Mesh(RB(B.aw + 0.06, 0.52, B.aw + 0.1, 0.16), skinArm); mitt.position.y = -B.al + 0.26; pv.add(mitt);
+    const thumb = new THREE.Mesh(RB(0.22, 0.3, 0.3, 0.09), skinArm); thumb.position.set(-s * (B.aw / 2 + 0.06), -B.al + 0.36, 0.14); pv.add(thumb);
+    const hand = new THREE.Group(); hand.position.y = -B.al; pv.add(hand);
+    return { pv, hand };
+  };
+  const armR = mkArm(-1), armL = mkArm(1); // character's right is −x (facing +z)
+
+  // ---- legs: pants (+ skin for shorts) + chunky shoes
+  const shoeM = P(look.shoe ?? "#2b2a33", sats.legs);
+  const pantsFront = P("#ffffff", sats.legs, bottomTex(look.bottom, B.lw, B.ll, "front")), pantsSide = P("#ffffff", sats.legs, bottomTex(look.bottom, B.lw, B.ll, "side"));
+  const skinLeg = P(look.skin, sats.legs, null, { roughness: 0.5, clearcoat: 0.3 });
+  const mkLeg = (s: number) => {
+    const pv = new THREE.Group(); pv.position.set(s * (B.tw / 4 + 0.01), hipY, 0); body.add(pv);
+    const shorts = bk === "celana_pendek", skirt = bk === "rok";
+    const pl = shorts ? B.ll * 0.5 : skirt ? 0 : B.ll;
+    if (pl < B.ll) { const sk = new THREE.Mesh(RB(B.lw - 0.06, B.ll - pl + 0.1, B.lw - 0.06, 0.1), skinLeg); sk.position.y = -pl - (B.ll - pl) / 2 + 0.05; pv.add(sk); }
+    if (pl > 0) { const pm = [pantsSide, pantsSide, pantsSide, pantsSide, pantsFront, pantsFront]; const m = new THREE.Mesh(RB(B.lw, pl, B.lw, 0.11), pm); m.position.y = -pl / 2; pv.add(m); }
+    const sh = new THREE.Mesh(RB(B.lw + 0.03, 0.3, B.lw + 0.2, 0.09), shoeM); sh.position.set(0, -B.ll + 0.15, 0.09); // flat block feet pv.add(sh);
+    return pv;
+  };
+  const legR = mkLeg(-1), legL = mkLeg(1);
+
+  // ---- head: a big soft block
+  const hs = B.hs, R = 1.3 * hs, Rz = 1.16 * hs, H = 2.1 * hs, rr = 0.46 * hs;
+  const K = headKit(R, Rz, H, rr);
+  const headG = new THREE.Group(); headG.position.y = topY; body.add(headG);
+  const head = new THREE.Group(); head.position.y = 0.04; headG.add(head); // head-local: y 0 … H
+  const headSkin = P(look.skin, sats.head, null, { roughness: 0.5, clearcoat: 0.3 });
+  head.add(new THREE.Mesh(K.skull(), headSkin));
+  // face: FW × FH px at FU px per unit, scaled with the head
+  const fTop = 1.74 * hs, fw = (FW / FU / 2) * hs, fh = (FH / FU) * hs;
+  const faceM = P("#ffffff", sats.head, faceTex(look.face, "senang"), { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaTest: 0.02, roughness: 0.6, clearcoat: 0 });
+  const faceMesh = new THREE.Mesh(K.patch(fw, fTop - fh, fTop, { e: 0.008 }), faceM); faceMesh.renderOrder = 2; head.add(faceMesh);
+  const cy = fTop - (EY / FU) * hs - 0.06 * hs; // what the camera aims at: between the eyes and the nose
+  const eyeY = fTop - (EY / FU) * hs, eyeX = (EX / FU) * hs, eyeZ = K.zAt(eyeX, eyeY, { e: 0 });
+
+  // ---- hair: chunky sculpted pieces that follow the head
+  const hairM = P(look.hairColor, sats.head, null, { roughness: 0.5, clearcoat: 0.3, sheen: 0.3, sheenColor: new THREE.Color(shade(look.hairColor, 0.3)) });
+  const hair = new THREE.Group(); head.add(hair);
+  const hat = look.hat, under = !!hat;
+  const add = (g: THREE.BufferGeometry, m: THREE.Material = hairM, at?: [number, number, number]) => { const ms = new THREE.Mesh(g, m); if (at) ms.position.set(...at); hair.add(ms); return ms; };
+  const HL = 1.57 * hs, FA = 0.84; // hairline height and half-angle of the face opening
+  // lower edge of a hair cap: `fr` over the face, `side` at the ears, `back` at the nape
+  const edge = (fr: (a: number) => number, side: number, back: number, fa = FA) => (a: number) => { const x = Math.abs(a); const sb = side + (back - side) * sstep(1.3, 2.4, x); const k = sstep(fa - 0.1, fa + 0.1, x); return fr(a) * (1 - k) + sb * k; };
+  const cap = (e: number, lo: (a: number) => number, m: THREE.Material = hairM, o: { lift?: number; liftFrom?: number } = {}) => add(K.shell({ e: e * hs, lo, closeTop: true, rows: 14, ...o }), m);
+  const spike = (pos: THREE.Vector3, dir: THREE.Vector3, r: number, len: number) => { const g = new THREE.ConeGeometry(r, len, 7); g.translate(0, len / 2 - r * 0.25, 0); const ms = add(g); ms.position.copy(pos); ms.quaternion.copy(qFrom(dir)); return ms; };
+  const blob = (x: number, y: number, z: number, r: number, sx = 1, sy = 1, sz = 1) => { const ms = add(new THREE.SphereGeometry(r, 18, 14)); ms.position.set(x, y, z); ms.scale.set(sx, sy, sz); return ms; };
+  const hs2 = look.hair;
+  switch (hs2) {
+    case "hijab": {
+      const e = 0.12;
+      cap(e, edge((a) => HL + 0.06 * hs - 0.2 * hs * Math.pow(a / FA, 4), 0, 0, 0.96));
+      add(K.shell({ e: e * hs, lo: () => 0, hi: () => 0.2 * hs, phi0: -1.1, phiLen: 2.2, rows: 3 }));
+      const dg = new THREE.CylinderGeometry(R * 0.9, Math.max(B.tw * 0.5, R * 0.95), 0.62, 40); const drape = new THREE.Mesh(dg, hairM); drape.scale.z = Math.max(B.td / 2 + 0.12, Rz * 0.85) / Math.max(B.tw * 0.5, R * 0.95); drape.position.y = -0.2; hair.add(drape);
+      break;
+    }
+    case "botak": break;
+    case "botak_samping": add(K.shell({ e: 0.09 * hs, lo: () => 0.6 * hs, hi: (a) => 1.42 * hs + 0.14 * hs * sstep(1.2, 2.6, Math.abs(a)), phi0: 0.95, phiLen: Math.PI * 2 - 1.9, rows: 5 })); break;
+    case "cepak": cap(0.08, edge(() => HL + 0.1 * hs, 1.08 * hs, 0.78 * hs)); break;
+    case "belah": { // side part: the fringe sweeps down across the forehead from a part on the character's left
+      cap(0.15, edge((a) => HL + 0.28 * hs - 0.52 * hs * sstep(FA * 0.9, -FA, a), 0.98 * hs, 0.62 * hs));
+      if (!under) { blob(-0.3 * hs, H + 0.02, 0.38 * hs, 0.62 * hs, 1.35, 0.42, 1.0).rotation.z = 0.22; blob(0.62 * hs, H - 0.02, 0.1, 0.4 * hs, 1.0, 0.4, 1.5); }
+      break;
+    }
+    case "acak": { // short and messy: a jagged fringe and a few fat tufts
+      cap(0.14, edge((a) => HL + 0.02 * hs - 0.26 * hs * Math.abs(Math.sin(a * 5.2 + seed)), 0.92 * hs, 0.62 * hs));
+      if (!under) for (let i = 0; i < 6; i++) { const a = (i / 5) * Math.PI * 2 + hsh(seed + i) * 0.6, r = (i === 5 ? 0 : 0.55) * hs; const b = blob(Math.sin(a) * r, H + 0.05 * hs, Math.cos(a) * r * 0.85, 0.46 * hs, 1.25, 0.5, 0.85); b.rotation.set(0.25 * Math.cos(a), a + 0.9, 0.3); }
+      break;
+    }
+    case "jabrik": { // spiky: big cones standing up
+      cap(0.1, edge((a) => HL + 0.14 * hs - 0.12 * hs * Math.abs(Math.sin(a * 4)), 1.02 * hs, 0.72 * hs));
+      if (!under) { spike(new THREE.Vector3(0, H - 0.1 * hs, 0), new THREE.Vector3(0, 1, 0.1), 0.42 * hs, 0.95 * hs); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.3; spike(new THREE.Vector3(Math.sin(a) * 0.62 * hs, H - 0.22 * hs, Math.cos(a) * 0.56 * hs), new THREE.Vector3(Math.sin(a) * 0.75, 1, Math.cos(a) * 0.75 + 0.15), 0.36 * hs, (0.72 + hsh(seed + i) * 0.2) * hs); } }
+      break;
+    }
+    case "bob": cap(0.17, edge(() => HL - 0.1 * hs, 0.28 * hs, 0.28 * hs, 0.9)); break;
+    case "panjang": { // long: curtains from a centre part, a slab down the back
+      cap(0.15, edge((a) => HL + 0.26 * hs - 0.44 * hs * Math.abs(a) / FA, 0.06 * hs, 0.02 * hs, 0.9));
+      const L = 1.0 * hs + B.th * 0.45; const p = new THREE.Mesh(RB(2.0 * hs, L, 0.36, 0.14), hairM); p.position.set(0, 0.5 * hs - L / 2, -(Math.max(Rz * 0.72, B.td / 2 + 0.03) + 0.14)); hair.add(p);
+      break;
+    }
+    case "kuncir": { // ponytail with a band
+      cap(0.12, edge((a) => HL - 0.04 * hs - 0.1 * hs * Math.abs(Math.sin(a * 3.4)), 0.96 * hs, 0.66 * hs));
+      if (!under) { const pt = new THREE.Mesh(new THREE.CapsuleGeometry(0.34 * hs, 1.0 * hs, 6, 14), hairM); pt.position.set(0, 1.25 * hs, -Rz - 0.5 * hs); pt.rotation.x = -0.42; hair.add(pt); const band = new THREE.Mesh(new THREE.TorusGeometry(0.3 * hs, 0.1 * hs, 8, 18), P("#ff5d8f", sats.head)); band.position.set(0, 1.74 * hs, -Rz - 0.2 * hs); band.rotation.x = -0.9; hair.add(band); }
+      break;
+    }
+    case "cepol": { // bun
+      cap(0.11, edge((a) => HL + 0.16 * hs - 0.22 * hs * Math.abs(a) / FA, 0.98 * hs, 0.68 * hs));
+      if (!under) blob(0, H + 0.3 * hs, -0.3 * hs, 0.52 * hs, 1, 0.9, 1);
+      break;
+    }
+    case "keriting": { // curly cap: fat curls all over
+      cap(0.1, edge(() => HL + 0.1 * hs, 0.9 * hs, 0.6 * hs));
+      for (let i = 0; i < 30; i++) {
+        const a = hsh(seed + i * 1.3) * Math.PI * 2, top = i < 9;
+        const y = top ? H - 0.02 : (0.78 + hsh(seed + i * 2.1) * 1.1) * hs; if (under && y > HL - 0.1) continue;
+        const aa = ((a + Math.PI) % (Math.PI * 2)) - Math.PI; if (!top && Math.abs(aa) < FA + 0.12 && y < HL + 0.12 * hs) continue; // keep the face clear
+        const p = top ? new THREE.Vector3(Math.sin(a) * 0.62 * hs * (i ? 1 : 0), H + 0.06, Math.cos(a) * 0.55 * hs * (i ? 1 : 0)) : K.at(a, y, { e: 0.06 });
+        blob(p.x, p.y, p.z, (0.3 + hsh(i * 5.7) * 0.1) * hs);
+      }
+      break;
+    }
+  }
+
+  // ---- hats: generic shapes cut from the same head surface; any of them can carry the buyer's own letter
+  let mark: { y0: number; y1: number; e: number; xw: number; straight?: boolean; kit?: ReturnType<typeof headKit>; plane?: [number, number, number] } | null = null;
+  if (hat) {
+    const hc = look.hatColor ?? ({ topi: "#e0533d", peci: "#1d1b1f", caping: "#d8b46a", helm: "#2f6fd8", topi_polisi: "#2c3550", kupluk: "#e23d3d", baret: "#7a2234", topi_tinggi: "#2a2a2e", mahkota: "#f2c443", helm_proyek: "#ffc629", topi_koki: "#ffffff" } as Record<Hat, string>)[hat];
+    const hm = P(hc, sats.head, null, { roughness: hat === "mahkota" ? 0.3 : 0.55, metalness: hat === "mahkota" ? 0.6 : 0 });
+    const dark = () => P(shade(hc, -0.1), sats.head);
+    const put = (g: THREE.BufferGeometry, at: [number, number, number], m: THREE.Material = hm) => { const ms = new THREE.Mesh(g, m); ms.position.set(...at); hair.add(ms); return ms; };
+    const prism = (y0: number, y1: number, e: number, m: THREE.Material = hm, closeTop = false) => add(K.shell({ e, straight: true, lo: () => y0, hi: () => y1, rows: 3, closeTop }), m);
+    switch (hat) {
+      case "topi": { // cap with a peak: a crown a little taller than the head, so its front can carry a letter
+        const K2 = headKit(R, Rz, H + 0.22 * hs, rr), e = 0.2 * hs;
+        add(K2.shell({ e, lo: () => HL - 0.02 * hs, closeTop: true, rows: 12 }), hm); const b = put(RB(1.7 * hs, 0.12, 1.0 * hs, 0.06), [0, HL + 0.04 * hs, Rz + 0.5 * hs], dark()); b.rotation.x = 0.1; put(new THREE.SphereGeometry(0.12 * hs, 12, 8), [0, H + 0.42 * hs, 0], dark());
+        mark = { y0: HL + 0.14 * hs, y1: H + 0.16 * hs, e, xw: 0.7 * hs, kit: K2 }; break;
+      }
+      case "kupluk": { // beanie: a tall soft dome, a folded cuff above the brows, a pom
+        const K2 = headKit(R, Rz, H + 0.62 * hs, rr * 1.1), e = 0.2 * hs;
+        add(K2.shell({ e, lo: () => HL - 0.06 * hs, closeTop: true, rows: 14 }), hm);
+        add(K.shell({ e: 0.3 * hs, straight: true, lo: () => HL - 0.08 * hs, hi: () => HL + 0.2 * hs, rows: 2 }), dark());
+        put(new THREE.SphereGeometry(0.27 * hs, 16, 12), [0, H + 0.62 * hs + e + 0.16 * hs, 0], P("#ffffff", sats.head, null, { roughness: 0.9, clearcoat: 0 }));
+        mark = { y0: HL + 0.28 * hs, y1: H + 0.5 * hs, e, xw: 0.9 * hs, kit: K2 }; break;
+      }
+      case "peci": { prism(H - 0.4 * hs, H + 0.4 * hs, -0.06 * hs, hm, true); mark = { y0: H - 0.1 * hs, y1: H + 0.34 * hs, e: -0.06 * hs, xw: 0.5 * hs, straight: true }; break; }
+      case "caping": { const c = put(new THREE.ConeGeometry(2.3 * hs, 0.95 * hs, 36, 1, true), [0, H + 0.32 * hs, 0]); c.material = new THREE.MeshPhysicalMaterial({ color: hc, roughness: 0.8, side: THREE.DoubleSide }); put(new THREE.SphereGeometry(0.12 * hs, 10, 8), [0, H + 0.8 * hs, 0], dark()); break; }
+      case "helm": { // rider's helmet with a dark visor
+        cap(0.24, edge(() => HL - 0.02 * hs, 0.7 * hs, 0.6 * hs), hm);
+        add(K.shell({ e: 0.27 * hs, lo: () => HL - 0.32 * hs, hi: () => HL + 0.02 * hs, phi0: -0.85, phiLen: 1.7, rows: 3 }), P("#20242c", sats.head, null, { roughness: 0.1, clearcoat: 1 }));
+        mark = { y0: HL + 0.06 * hs, y1: H - 0.1 * hs, e: 0.24 * hs, xw: 0.5 * hs }; break;
+      }
+      case "topi_polisi": {
+        prism(H - 0.46 * hs, H + 0.04 * hs, 0.06); prism(H + 0.02 * hs, H + 0.3 * hs, 0.26 * hs, hm, true);
+        const b = put(RB(1.6 * hs, 0.1, 0.7 * hs, 0.05), [0, H - 0.44 * hs, Rz + 0.3 * hs], P("#151517", sats.head, null, { roughness: 0.2, clearcoat: 1 })); b.rotation.x = 0.22;
+        if (!look.hatMark) put(new THREE.CircleGeometry(0.2 * hs, 6), [0, H - 0.2 * hs, Rz + 0.075], P("#f2c94c", sats.head, null, { metalness: 0.6, roughness: 0.3 }));
+        mark = { y0: H - 0.44 * hs, y1: H, e: 0.06, xw: 0.4 * hs, straight: true }; break;
+      }
+      case "baret": { const b = put(new THREE.SphereGeometry(R * 1.14, 32, 16), [0.14 * hs, H - 0.02, -0.05]); b.scale.set(1, 0.3, 0.98); b.rotation.z = 0.16; put(new THREE.SphereGeometry(0.1 * hs, 10, 8), [0.14 * hs, H + 0.36 * hs, -0.05]); mark = { y0: 0, y1: 0, e: 0, xw: 0.3 * hs, plane: [0, H + 0.02 * hs, Rz * 1.02] }; break; }
+      case "topi_tinggi": { put(new THREE.CylinderGeometry(R * 0.78, R * 0.78, 1.5 * hs, 32), [0, H + 0.72 * hs, 0]); put(new THREE.CylinderGeometry(R * 1.36, R * 1.36, 0.1, 32), [0, H + 0.02, 0]); put(new THREE.CylinderGeometry(R * 0.8, R * 0.8, 0.26 * hs, 32), [0, H + 0.2 * hs, 0], P("#7a1f2b", sats.head)); mark = { y0: 0, y1: 0, e: 0, xw: 0.36 * hs, plane: [0, H + 0.85 * hs, R * 0.78 + 0.01] }; break; }
+      case "mahkota": { const m = new THREE.MeshPhysicalMaterial({ color: hc, metalness: 0.7, roughness: 0.3, side: THREE.DoubleSide }); put(new THREE.CylinderGeometry(R * 0.8, R * 0.8, 0.42 * hs, 28, 1, true), [0, H + 0.16 * hs, 0], m); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; put(new THREE.ConeGeometry(0.2 * hs, 0.5 * hs, 4), [Math.sin(a) * R * 0.8, H + 0.58 * hs, Math.cos(a) * R * 0.8], hm); } break; }
+      case "helm_proyek": {
+        cap(0.2, () => HL - 0.02 * hs, hm); add(K.shell({ e: 0.44 * hs, lo: () => HL - 0.08 * hs, hi: () => HL + 0.04 * hs, rows: 2 }), hm); put(RB(0.34 * hs, 0.2 * hs, 1.9 * hs, 0.08), [0, H + 0.2 * hs, 0]);
+        mark = { y0: HL + 0.08 * hs, y1: H - 0.1 * hs, e: 0.2 * hs, xw: 0.5 * hs }; break;
+      }
+      case "topi_koki": { prism(H - 0.34 * hs, H + 0.5 * hs, 0.03, hm, true); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; put(new THREE.SphereGeometry(0.62 * hs, 16, 12), [Math.sin(a) * 0.62 * hs * (i ? 1 : 0), H + 0.78 * hs, Math.cos(a) * 0.56 * hs * (i ? 1 : 0)]); } mark = { y0: H - 0.26 * hs, y1: H + 0.4 * hs, e: 0.03, xw: 0.5 * hs, straight: true }; break; }
+    }
+    // the letter: white on dark hats and dark on light ones unless the story names a colour
+    if (look.hatMark?.text && mark) {
+      const c = new THREE.Color(hc), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      const col = look.hatMark.color ?? (lum > 0.45 ? "#1d2233" : "#ffffff"); const cc = new THREE.Color(col), cl = 0.2126 * cc.r + 0.7152 * cc.g + 0.0722 * cc.b;
+      const mk = markTex(look.hatMark.text, col, cl > 0.4 ? "rgba(20,22,34,0.55)" : "rgba(255,255,255,0.6)");
+      const mm = P("#ffffff", sats.head, mk.tx, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, alphaTest: 0.02, roughness: 0.7, clearcoat: 0 });
+      let g: THREE.BufferGeometry;
+      if (mark.plane) { const hh = Math.min(mark.xw * 1.2, (mark.xw * 2) / mk.aspect); g = new THREE.PlaneGeometry(hh * mk.aspect, hh); g.translate(...mark.plane); }
+      else { // the mark keeps its own proportions: as tall as the hat's free front allows, never wider than it
+        let h = mark.y1 - mark.y0; if ((h * mk.aspect) / 2 > mark.xw) h = (mark.xw * 2) / mk.aspect; const ym = (mark.y0 + mark.y1) / 2;
+        g = (mark.kit ?? K).patch((h * mk.aspect) / 2, ym - h / 2, ym + h / 2, { e: mark.e + 0.012, straight: mark.straight }, 16, 10);
+      }
+      const ms = new THREE.Mesh(g, mm); ms.renderOrder = 2; ms.userData.noShadow = true; hair.add(ms);
+    }
+  }
+
+  // ---- accessories
+  const acc = new Set(look.acc ?? []);
+  if (acc.has("kacamata") || acc.has("kacamata_kotak") || acc.has("kacamata_hitam")) {
+    const fm = P(acc.has("kacamata_hitam") ? "#151517" : "#2a2a30", sats.head, null, { roughness: 0.3, clearcoat: 0.8 });
+    const sq = acc.has("kacamata_kotak") || acc.has("kacamata_hitam");
+    for (const s of [-1, 1]) {
+      const ring = new THREE.Mesh(sq ? RB(0.66 * hs, 0.5 * hs, 0.08, 0.12) : new THREE.TorusGeometry(0.3 * hs, 0.05 * hs + 0.012, 10, 30), fm);
+      ring.position.set(s * eyeX, eyeY, eyeZ + 0.1); head.add(ring);
+      if (sq) { const lens = new THREE.Mesh(RB(0.56 * hs, 0.4 * hs, 0.03, 0.1), acc.has("kacamata_hitam") ? P("#0d0d12", sats.head, null, { roughness: 0.05, clearcoat: 1 }) : P("#dff3ff", sats.head, null, { transparent: true, opacity: 0.25, roughness: 0.05 })); lens.position.set(s * eyeX, eyeY, eyeZ + 0.13); head.add(lens); }
+      const arm = new THREE.Mesh(RB(0.06, 0.06, Rz * 0.9, 0.02), fm); arm.position.set(s * (R + 0.03), eyeY + 0.02, Rz * 0.42); head.add(arm);
+      const hinge = new THREE.Mesh(RB(R - eyeX - 0.28 * hs, 0.06, 0.06, 0.02), fm); hinge.position.set(s * (R + eyeX + 0.3 * hs) / 2, eyeY + 0.02, eyeZ + 0.02); head.add(hinge);
+    }
+    const br = new THREE.Mesh(RB(eyeX * 2 - 0.56 * hs, 0.06, 0.06, 0.02), fm); br.position.set(0, eyeY + 0.03, eyeZ + 0.12); head.add(br);
+  }
+  if (acc.has("headphone")) { const hm = P("#24242a", sats.head, null, { roughness: 0.35 }); const top = new THREE.Mesh(RB(R * 2 + 0.6, 0.16, 0.36, 0.07), hm); top.position.set(0, H + 0.24 * hs, -0.05); head.add(top); for (const s of [-1, 1]) { const bar = new THREE.Mesh(RB(0.16, H - eyeY + 0.3 * hs, 0.36, 0.07), hm); bar.position.set(s * (R + 0.24), (H + 0.24 * hs + eyeY) / 2, -0.05); head.add(bar); const c = new THREE.Mesh(RB(0.3, 0.8 * hs, 0.7 * hs, 0.14), P("#ff4d6d", sats.head)); c.position.set(s * (R + 0.2), eyeY - 0.1, -0.05); head.add(c); } }
+  if (acc.has("masker")) head.add(new THREE.Mesh(K.shell({ e: 0.05, lo: () => 0.2 * hs, hi: () => 0.86 * hs, phi0: -0.88, phiLen: 1.76, rows: 4 }), P("#bfe3f2", sats.head, null, { roughness: 0.8, clearcoat: 0 })));
+  if (acc.has("tas")) { const bm = P("#3a4a7a", sats.torso); const bag = new THREE.Mesh(RB(B.tw * 0.68, B.th * 0.72, 0.55, 0.14), bm); bag.position.set(0, hipY + B.th * 0.5, -(B.td / 2 + 0.27)); body.add(bag); for (const s of [-1, 1]) { const st = new THREE.Mesh(RB(0.16, B.th * 0.5, 0.06, 0.02), bm); st.position.set(s * B.tw * 0.3, hipY + B.th * 0.72, B.td / 2 + 0.02); body.add(st); } }
+  if (acc.has("kalung")) { const k = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.06, 8, 24, Math.PI), P("#f2c443", sats.torso, null, { metalness: 0.7, roughness: 0.3 })); k.rotation.z = Math.PI; k.position.set(0, topY - 0.04, B.td / 2 + 0.03); k.scale.y = 1.1; body.add(k); }
+  if (acc.has("jam")) { const w = new THREE.Mesh(RB(B.aw + 0.12, 0.2, B.aw + 0.12, 0.05), P("#222", sats.arms)); w.position.y = -B.al + 0.6; armR.pv.add(w); }
+
+  // upper body pivots at the hips (lean / bow) — legs and skirts stay
+  const upper = new THREE.Group(); upper.position.y = hipY;
+  for (const c of [...body.children]) { if (c === legL || c === legR || (c as THREE.Mesh).userData.skirt) continue; body.remove(c); c.position.y -= hipY; upper.add(c); }
+  body.add(upper);
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !o.userData.noShadow; o.receiveShadow = true; } });
+  faceMesh.castShadow = false;
+
+  // ---- state setters
+  let curFace = "";
+  const setFace = (e: Expr, blink = 0, open = false) => { const t = faceTex(look.face, e, blink, open); const k = t.uuid; if (k !== curFace) { faceM.map = t; faceM.needsUpdate = true; curFace = k; } };
+  let curOp = 1;
+  const setOpacity = (o: number) => {
+    if (Math.abs(o - curOp) < 1e-4) return; const tr = o < 0.999;
+    for (const m of mats) { if (m === faceM || (m.map && m.alphaTest > 0)) { m.opacity = o; continue; } if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = o; m.depthWrite = !tr || o > 0.6; }
+    root.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = o > 0.5 && !x.userData.noShadow; });
+    curOp = o;
+  };
+  // the highest point of the hair / hat (head-local), for labels, clouds and signs over the head
+  const crown: number | undefined = Math.max(H, new THREE.Box3().setFromObject(hair).max.y - topY - 0.04);
+  return { root, body, upper, headG, head, armL, armR, legL, legR, sats, setFace, setOpacity, B, legSwing, H, cy, R, topY, hipY, crown };
+};
+
+export type Avatar = ReturnType<typeof buildAvatarBaru>;
+/** The figure of the film's look: the KISAH figure for `"gaya": "sinema"`, else the tall blocky toy figure, or the
+ *  classic one for `"tampilan": "klasik"`. */
+export const buildAvatar = (look: Look, seed = 1): Avatar => (sinema() ? (buildAvatarKisah(look, seed) as unknown as Avatar) : klasik() ? (buildAvatarKlasik(look, seed) as unknown as Avatar) : buildAvatarBaru(look, seed));
+
+==== 30511 project/src/kotak/avatarKisah.ts
+// KISAH figure — the figure of `"gaya": "sinema"`: our own blocky toy person with a big rounded head (about 40 % of
+// the height), hair as one soft dark mass of rounded volumes (no ink inside it), a face drawn from flat decals, chunky
+// arms with an elbow, short legs. Same joints and return value as the KOTAK figures (avatar.ts), plus an elbow per
+// arm (`elL` / `elR`) that rig.ts bends from the same action poses. Never dressed up as another channel's character.
+// Built in model metres (kisah/geo.ts) and scaled per body type into avatar units; no group carries a scale.
+import * as THREE from "three";
+import type { Look, BodyType, Hair } from "./avatar";
+import type { Expr } from "./face";
+import { cbox, cyl, ellipse, stroke, poly, arc, empty, setUnit, R, type V3 } from "./kisah/geo";
+import { garis } from "./kisah/pola";
+
+// model metres → avatar units (the KOTAK adult is 5.3 units tall; this figure is 1.255 m to the top of the head, 1.41 m with hair)
+const UNIT: Record<BodyType, number> = { dewasa: 4.9, wanita: 4.75, anak: 4.0, gemuk: 4.9, lansia: 4.7 };
+
+type Face = { mata: "open" | "wide" | "half" | "closed" | "happy"; alis: [number, number]; mulut: string; beda?: number; pipi?: number; keringat?: boolean; air?: boolean };
+const EXPR: Record<string, Face> = { // the 18 KOTAK expressions + five quieter ones of this figure (netral, kesal, cemas, lembut, mikir)
+  netral: { mata: "open", alis: [0.004, 0], mulut: "flat" }, kesal: { mata: "half", alis: [-0.01, -18], mulut: "frown" }, cemas: { mata: "open", alis: [0.014, 18], mulut: "wavy", keringat: true },
+  lembut: { mata: "half", alis: [0.01, 8], mulut: "smile" }, mikir: { mata: "half", alis: [0.004, 0], mulut: "flat", beda: 0.018 },
+  senang: { mata: "open", alis: [0.014, 4], mulut: "smile" }, sedih: { mata: "open", alis: [0.012, 20], mulut: "frown" },
+  kaget: { mata: "wide", alis: [0.03, 6], mulut: "o" }, marah: { mata: "open", alis: [-0.012, -22], mulut: "frown" },
+  takut: { mata: "wide", alis: [0.022, 22], mulut: "wavy", keringat: true }, nangis: { mata: "closed", alis: [0.014, 22], mulut: "frown", air: true },
+  bingung: { mata: "open", alis: [0.01, 10], mulut: "wavy", beda: 0.016 }, ketawa: { mata: "happy", alis: [0.016, 4], mulut: "grin" },
+  datar: { mata: "half", alis: [0.0, 0], mulut: "flat" }, malu: { mata: "closed", alis: [0.01, 16], mulut: "wavy", pipi: 1.6 },
+  ngantuk: { mata: "half", alis: [0.006, 10], mulut: "flat" }, licik: { mata: "half", alis: [-0.006, -14], mulut: "smirk" },
+  kagum: { mata: "wide", alis: [0.026, 4], mulut: "smile" }, teriak: { mata: "wide", alis: [-0.008, -16], mulut: "open" },
+  lega: { mata: "happy", alis: [0.012, 8], mulut: "smile" }, jijik: { mata: "half", alis: [-0.01, -18], mulut: "wavy" },
+  syok: { mata: "wide", alis: [0.032, 12], mulut: "o", keringat: true }, sombong: { mata: "half", alis: [0.004, -8], mulut: "smirk", beda: 0.02 },
+};
+const HAIR: Record<Hair, string> = { cepak: "cepak", belah: "rapi", acak: "acak", jabrik: "acak", bob: "bob", panjang: "panjang", kuncir: "kuncir", cepol: "cepol", keriting: "keriting", botak_samping: "samping", botak: "tidak", hijab: "hijab" };
+const hsh = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const COLLAR = ["kemeja", "batik", "polisi", "satpam", "dokter", "jas", "kebaya", "jaket", "sekolah"];
+let blush: THREE.Texture | null = null;
+const blushTex = () => {
+  if (blush) return blush;
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!; const im = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const r = Math.hypot((x + 0.5) / 32 - 1, (y + 0.5) / 32 - 1), i = (y * 64 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.round(255 * Math.min(1, Math.max(0, 1 - r) * 0.8)); }
+  g.putImageData(im, 0, 0); blush = new THREE.CanvasTexture(c); return blush;
+};
+
+// a short mark (a letter, a number, ≤ 4 characters) as a flat decal: drawn on a canvas, bold, centred, transparent around
+const markTex: Record<string, THREE.Texture> = {};
+const markTexture = (text: string, color: string) => {
+  const key = text + color; if (markTex[key]) return markTex[key];
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256; const g = c.getContext("2d")!;
+  const size = text.length <= 1 ? 220 : text.length === 2 ? 150 : 110;
+  g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `900 ${size}px "Oswald", "Arial Black", sans-serif`;
+  g.fillText(text, 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; markTex[key] = t; return t;
+};
+
+/** opt.skala: size factor on top of the body type; opt.rambut: one of this figure's own hair styles by name (rapi, belah,
+ *  poni, cepak, acak, keriting, kuncir, cepol, bob, panjang, samping, tidak) instead of the mapping from the KOTAK names. */
+export const buildAvatarKisah = (look: Look, seed = 1, opt: { skala?: number; rambut?: string } = {}) => {
+  const bt = look.body ?? "dewasa", U = UNIT[bt] * (opt.skala ?? 1); setUnit(U);
+  const fat = bt === "gemuk" ? 1.2 : 1;
+  const sats = { head: { value: 1 }, torso: { value: 1 }, arms: { value: 1 }, legs: { value: 1 } };
+  const mats: THREE.Material[] = [];
+  const P = (color: string, sat: { value: number }) => { // lit colour; the toon ramp and the ink line colour come from the gaya
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0 });
+    m.onBeforeCompile = (sh) => { sh.uniforms.uSat = sat; sh.fragmentShader = "uniform float uSat;\n" + sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  { float l = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor.rgb = mix(vec3(l) * 0.92, gl_FragColor.rgb, uSat); }"); };
+    m.customProgramCacheKey = () => "kisahSat"; mats.push(m); return m;
+  };
+  const D = (color: string, o: Partial<THREE.MeshBasicMaterialParameters> = {}) => { const m = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...o }); mats.push(m); return m; };
+  const hijab = look.hair === "hijab", bk = look.bottom.kind, rok = bk === "rok" || bk === "rok_panjang" || bk === "gamis" || bk === "sarung", longRok = rok && bk !== "rok";
+  const sk = P(look.skin, sats.head), skA = P(look.skin, sats.arms), skL = P(look.skin, sats.legs);
+  const hr = P(look.hairColor, sats.head), sh = P(look.top.color, sats.torso), shA = P(look.top.color, sats.arms);
+  const pat = look.top.pattern; if (pat === "garis" || pat === "garis_tegak") for (const m of [sh, shA]) garis(m, 0.07, 0.5, look.top.color2 ?? "#f1e7cf", pat === "garis" ? 2 : 0);
+  const pt = P(bk === "gamis" ? look.top.color : look.bottom.color, sats.legs), so = P(look.shoe ?? "#26221f", sats.legs);
+  const ink = D(look.face.ink ?? "#2a1d14"), wht = D("#fbf6ea");
+
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const LG = 0.3, TS = 0.14, KN = 0.25; // long legs and trunk: the head (with hair) is about 35 % of the height; KN = hip to knee
+  const hipM = 0.3 + LG, hipY = hipM * U;
+  const upper = empty({ loc: [0, 0, hipM], parent: body });
+
+  // ---- legs / skirt
+  // a skirt in two pieces that are one thing to the ink (no line between them): hip to knee on the hip, the rest on the
+  // knee — rig.ts lays them over the legs when both go forward, so a seated figure's thighs do not come out of the cloth
+  let rokA: THREE.Object3D | undefined, rokB: THREE.Object3D | undefined;
+  if (rok) {
+    const h = longRok ? 0.265 + LG : 0.25 + LG * 0.5, hA = Math.min(h, KN + 0.15), key = {}; // the upper piece reaches past the knee: bent, it covers the knee's corner
+    rokA = empty({ loc: [0, 0, hipM + 0.01], parent: body }); rokA.userData.skirt = true;
+    const a = cbox([0.43 * fat, 0.3 * fat, hA], pt, { bevel: 0.02, taper: [0.94, 0.92, 1.0, 0.99], origin: [0, 0, 1], bulat: true, parent: rokA }); a.userData.kelompok = key;
+    if (h > hA + 0.02) { rokB = empty({ loc: [0, 0, -KN], parent: rokA }); const b = cbox([0.43 * fat, 0.3 * fat, h - KN], pt, { bevel: 0.02, taper: [1.0, 0.99, 1.06, 1.06], origin: [0, 0, 1], bulat: true, parent: rokB }); b.userData.kelompok = key; }
+  }
+  const mkLeg = (sx: number) => {
+    const j = empty({ loc: [0.098 * sx * fat, 0, hipM], parent: body });
+    // thigh on the hip joint, shin + shoe on the knee (rig.ts bends it when the leg is raised: a seated figure's shins hang down)
+    const kn = empty({ loc: [0, 0, -KN], parent: j }), low = 0.225 + LG - KN;
+    if (!rok && bk === "celana_pendek") { // shorts to just past the knee, then the shin (and a sock band when "kaus_kaki" is given)
+      cbox([0.19 * fat, 0.222, KN + 0.07], pt, { bevel: 0.045, origin: [0, 0, 1], bulat: true, parent: j });
+      cbox([0.124, 0.134, low + 0.04], skL, { bevel: 0.03, origin: [0, 0, 1], loc: [0, 0, 0.0], bulat: true, parent: kn });
+      if (look.sock) cbox([0.134, 0.144, 0.06], P(look.sock, sats.legs), { bevel: 0.02, loc: [0, 0, -low + 0.085], bulat: true, parent: kn });
+    } else if (!rok) { cbox([0.178 * fat, 0.21, KN + 0.03], pt, { bevel: 0.045, origin: [0, 0, 1], bulat: true, parent: j }); cbox([0.172 * fat, 0.204, low + 0.04], pt, { bevel: 0.045, origin: [0, 0, 1], loc: [0, 0, 0.04], bulat: true, parent: kn }); }
+    else { cbox([0.12, 0.13, KN + 0.02], skL, { bevel: 0.02, origin: [0, 0, 1], bulat: true, parent: j }); cbox([0.116, 0.126, low + 0.03], skL, { bevel: 0.02, origin: [0, 0, 1], loc: [0, 0, 0.03], bulat: true, parent: kn }); }
+    cbox([0.186, rok ? 0.25 : 0.268, 0.092], so, { bevel: 0.036, loc: [0, rok ? -0.012 : -0.03, -0.256 - LG + KN], bulat: true, parent: kn }); // under a skirt the shoes stay inside its front, only their toes show below the hem
+    return { j, kn };
+  };
+  const lgL = mkLeg(1), lgR = mkLeg(-1), legL = lgL.j, legR = lgR.j;
+
+  // ---- torso (pivot = hips)
+  const B0 = upper, tw = 0.43 * fat, td = 0.3 * fat, fy = -td / 2 - 0.001, kind = look.top.kind;
+  cbox([tw, td, 0.375 + TS], sh, { bevel: 0.075, taper: [1.03, 1.0, 0.98, 0.98], origin: [0, 0, -1], loc: [0, 0, -0.012], bulat: true, parent: B0 });
+  if (COLLAR.includes(kind)) {
+    cbox([0.034, 0.008, 0.3 + TS], sh, { bevel: 0.002, loc: [0, fy, 0.165 + TS / 2], parent: B0 });
+    const bt2 = P("#d9d2c0", sats.torso); for (let i = 0; i < 4; i++) cyl(0.008, 0.004, bt2, { seg: 8, loc: [0, fy - 0.005, 0.085 + i * 0.085], rot: [R(90), 0, 0], parent: B0 });
+    for (const sx of [1, -1]) cbox([0.105, 0.012, 0.062], sh, { bevel: 0.004, loc: [0.062 * sx, fy + 0.002, 0.322 + TS], rot: [R(-14), 0, 0], shear: [0.5 * sx, 0], parent: B0 });
+    cbox([0.112, 0.008, 0.1], sh, { bevel: 0.003, loc: [0.108, fy, 0.2 + TS], parent: B0 });
+    if (kind === "sekolah" || kind === "polisi" || kind === "satpam") {
+      cbox([tw + 0.008, td + 0.008, 0.036], P("#1f1c1a", sats.torso), { bevel: 0.008, loc: [0, 0, 0.012], parent: B0 });
+      cbox([0.05, 0.01, 0.03], P("#b9b3a4", sats.torso), { bevel: 0.004, loc: [0, fy - 0.004, 0.012], parent: B0 });
+    }
+    if (kind === "sekolah") { // our own badge: a plain gold square, and a dark name strip
+      cbox([0.058, 0.006, 0.062], P(look.top.color2 ?? "#e9b93c", sats.torso), { bevel: 0.012, loc: [0.108, fy - 0.005, 0.198 + TS], parent: B0 });
+      cbox([0.026, 0.004, 0.026], P("#7a4b22", sats.torso), { bevel: 0.008, loc: [0.108, fy - 0.009, 0.198 + TS], parent: B0 });
+      cbox([0.1, 0.006, 0.026], P("#262a38", sats.torso), { bevel: 0.003, loc: [-0.105, fy - 0.003, 0.235 + TS], parent: B0 });
+    }
+  } else cbox([0.19, 0.012, 0.035], P((!pat || pat === "polos") && look.top.color2 ? look.top.color2 : "#" + new THREE.Color(look.top.color).multiplyScalar(0.72).getHexString(), sats.torso), { bevel: 0.006, loc: [0, fy + 0.004, 0.335 + TS], parent: B0 });
+  if (look.top.text && !COLLAR.includes(kind)) { // the chest mark ("tulisan"): a bold letter or number on the front
+    const tx = look.top.text.slice(0, 4), tc = look.top.color2 && (!pat || pat === "polos") ? look.top.color2 : new THREE.Color(look.top.color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? "#2a2420" : "#fbf6ea";
+    const g = empty({ loc: [0, fy - 0.004, 0.27 + TS * 0.55], parent: B0 }), me = new THREE.Mesh(new THREE.PlaneGeometry(0.2 * U, 0.2 * U), D("#ffffff", { map: markTexture(tx, tc) }));
+    me.renderOrder = 12; me.castShadow = false; me.userData.noShadow = true; g.add(me);
+  }
+  if ((look.acc ?? []).includes("tas")) cbox([tw * 0.8, 0.13, 0.3], P("#3a4a7a", sats.torso), { bevel: 0.03, loc: [0, td / 2 + 0.06, 0.2 + TS / 2], bulat: true, parent: B0 });
+
+  // ---- head (pivot = neck)
+  const neckM = 0.345 + TS, headG = empty({ loc: [0, 0, neckM], parent: B0 }), head = new THREE.Group(); headG.add(head);
+  const K = head, top = 0.44, bv = 0.018;
+  const style = look.hat && !hijab ? "bawah_topi" : opt.rambut ?? HAIR[look.hair] ?? "cepak";
+  if (!hijab) {
+    cbox([0.52, 0.44, 0.44], sk, { bevel: 0.105, taper: [0.97, 0.98, 0.95, 0.96], origin: [0, 0, -1], bulat: true, parent: K });
+    for (const sx of [1, -1]) cbox([0.05, 0.085, 0.1], sk, { bevel: 0.016, loc: [0.262 * sx, 0.01, 0.2], bulat: true, parent: K });
+  } else {
+    cbox([0.4, 0.4, 0.36], sk, { bevel: 0.05, taper: [1.0, 1.0, 0.84, 0.94], origin: [0, 0, -1], loc: [0, -0.022, 0.035], bulat: true, parent: K });
+    cbox([0.56, 0.47, 0.2], hr, { bevel: 0.085, taper: [0.86, 0.86, 1.0, 1.0], loc: [0, 0.015, 0.405], bulat: true, parent: K });
+    cbox([0.56, 0.2, 0.5], hr, { bevel: 0.085, loc: [0, 0.14, 0.215], bulat: true, parent: K });
+    for (const sx of [1, -1]) cbox([0.105, 0.42, 0.44], hr, { bevel: 0.045, loc: [0.228 * sx, 0.01, 0.2], bulat: true, parent: K });
+    cbox([0.5, 0.4, 0.11], hr, { bevel: 0.045, loc: [0, 0.005, 0.0], bulat: true, parent: K });
+    cbox([0.37, 0.02, 0.05], P("#" + new THREE.Color(look.hairColor).multiplyScalar(0.8).getHexString(), sats.head), { bevel: 0.008, loc: [0, -0.216, 0.345], bulat: true, parent: K });
+    cbox([0.5, 0.335, 0.2], hr, { bevel: 0.05, taper: [0.86, 0.9, 1.06, 1.04], loc: [0, -0.006, neckM - 0.08], bulat: true, parent: B0 });
+  }
+  // hair: one soft dark mass — rounded volumes that read as a single piece (no ink inside it, only its outline, in its own
+  // dark tone): a cap wider and taller than the head, sides over the ears, a back, and a fringe of rounded lobes
+  const hairKey = {}, hairLine = "#" + new THREE.Color(look.hairColor).multiplyScalar(0.55).getHexString();
+  const satu = <T extends THREE.Object3D>(m: T, garis = true) => { m.userData.kelompok = hairKey; m.userData.tanpaLipat = true; if (garis) { m.userData.garis = hairLine; m.userData.garisAsli = true; } return m; };
+  const hb = (size: V3, loc: V3, rot?: V3, taper?: number[]) => satu(cbox(size, hr, { bevel: Math.min(0.062, Math.min(size[0], size[1], size[2]) * 0.44), loc, rot, taper, bulat: true, parent: K }));
+  if (hijab) { K.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === hr) satu(me, false); }); B0.children.forEach((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === hr) satu(me, false); }); }
+  let crownM = top;
+  if (!hijab && style !== "tidak") {
+    const cap = style !== "samping" && style !== "bawah_topi", pendek = style === "cepak";
+    if (cap) { hb(pendek ? [0.575, 0.49, 0.17] : [0.6, 0.505, 0.25], [0, 0.012, top + (pendek ? 0.0 : 0.032)], undefined, [1.0, 1.0, 0.95, 0.97]); crownM = top + (pendek ? 0.09 : 0.16); }
+    hb([0.575, 0.15, 0.3], [0, 0.19, top - 0.2]);
+    for (const sx of [1, -1]) hb([0.062, 0.3, 0.23], [0.27 * sx, 0.07, top - 0.135]);
+    // the fringe: lobes hanging over the forehead, each [x, width, drop, tilt°] — rounded, narrower at the tip
+    const lobes = (ls: number[][]) => { for (const [x, w, drop, tilt] of ls) hb([w, 0.1, drop + 0.09], [x, -0.208, top - 0.035 - drop / 2 + 0.045], [R(6), R(tilt), 0], [1.0, 1.0, 0.56, 0.8]); };
+    const fringe = () => lobes([[-0.195, 0.16, 0.085, 4], [-0.065, 0.16, 0.1, 2], [0.065, 0.16, 0.095, -2], [0.195, 0.16, 0.085, -4]]);
+    const s = seed % 2 ? 1 : -1, h = (k: number) => hsh(seed * 1.7 + k * 3.1);
+    if (style === "rapi") lobes([[-0.2 * s, 0.19, 0.045, -15 * s], [-0.035 * s, 0.2, 0.075, -11 * s], [0.135 * s, 0.19, 0.105, -6 * s], [0.245 * s, 0.1, 0.12, 5 * s]]);
+    else if (style === "acak") {
+      lobes([0, 1, 2, 3].map((k) => [-0.2 + k * 0.133 + (h(k) - 0.5) * 0.03, 0.16 + h(k + 4) * 0.03, 0.05 + h(k + 8) * 0.06, (h(k + 12) - 0.5) * 30]));
+      for (let k = 0; k < 4; k++) hb([0.2 + h(k + 20) * 0.06, 0.2, 0.13], [-0.19 + k * 0.127 + (h(k + 24) - 0.5) * 0.04, -0.04 + (k % 2) * 0.12, top + 0.15 + h(k + 28) * 0.02], [R((h(k + 32) - 0.5) * 24), R((k - 1.5) * 9), 0]);
+      crownM = top + 0.23;
+    } else if (style === "keriting") {
+      for (let k = 0; k < 5; k++) hb([0.15, 0.13, 0.15], [-0.22 + k * 0.11, -0.2, top - 0.05 + (k % 2) * 0.025]);
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) hb([0.19, 0.19, 0.17], [-0.2 + k * 0.133 + (r % 2) * 0.03, -0.12 + r * 0.14, top + 0.13 + h(r * 4 + k) * 0.03]);
+      for (const sx of [1, -1]) for (let k = 0; k < 2; k++) hb([0.13, 0.17, 0.16], [0.285 * sx, -0.05 + k * 0.17, top - 0.04]);
+      crownM = top + 0.25;
+    } else if (pendek) lobes([[-0.17, 0.2, 0.025, 3], [0, 0.2, 0.035, 0], [0.17, 0.2, 0.025, -3]]);
+    else if (style === "poni") fringe();
+    else if (style === "belah") for (const sx of [1, -1]) lobes([[0.085 * sx, 0.18, 0.06, -17 * sx], [0.215 * sx, 0.17, 0.11, -8 * sx]]);
+    else if (style === "kuncir") { fringe(); hb([0.14, 0.14, 0.28], [0, 0.3, top - 0.16], [R(-24), 0, 0], [1.0, 1.0, 0.6, 0.6]); cbox([0.08, 0.07, 0.05], P("#d9605a", sats.head), { bevel: bv, loc: [0, 0.262, top - 0.045], parent: K }); }
+    else if (style === "cepol") { fringe(); hb([0.22, 0.22, 0.19], [0, 0.1, top + 0.2]); crownM = top + 0.3; }
+    else if (style === "bob") { fringe(); hb([0.585, 0.16, 0.42], [0, 0.185, top - 0.27]); for (const sx of [1, -1]) hb([0.07, 0.32, 0.38], [0.272 * sx, 0.05, top - 0.24]); }
+    else if (style === "panjang") { for (const sx of [1, -1]) { lobes([[0.085 * sx, 0.18, 0.06, -17 * sx], [0.215 * sx, 0.17, 0.11, -8 * sx]]); hb([0.07, 0.25, 0.52], [0.272 * sx, 0.1, top - 0.3]); } hb([0.585, 0.12, 0.64], [0, 0.205, top - 0.36]); }
+  }
+  // hats: plain blocks in the hat colour (our own shapes; the letter of the KOTAK look is not drawn in this gaya)
+  if (look.hat) {
+    const hat = look.hat, hc = look.hatColor ?? ({ topi: "#e0533d", peci: "#1d1b1f", caping: "#d8b46a", helm: "#2f6fd8", topi_polisi: "#2c3550", kupluk: "#e23d3d", baret: "#7a2234", topi_tinggi: "#2a2a2e", mahkota: "#f2c443", helm_proyek: "#ffc629", topi_koki: "#ffffff" } as Record<string, string>)[hat];
+    const hm = P(hc, sats.head), hd = P("#" + new THREE.Color(hc).multiplyScalar(0.7).getHexString(), sats.head), z0 = hijab ? top + 0.06 : top;
+    const blk = (size: V3, loc: V3, o: { bulat?: boolean; bevel?: number; taper?: number[]; m?: THREE.Material } = {}) => cbox(size, o.m ?? hm, { bevel: o.bevel ?? 0.02, bulat: o.bulat, taper: o.taper, loc, parent: K });
+    if (hat === "peci") { blk([0.47, 0.4, 0.15], [0, 0.0, z0 + 0.055]); crownM = z0 + 0.13; }
+    else if (hat === "caping") { blk([1.0, 1.0, 0.22], [0, 0, z0 + 0.1], { taper: [0.12, 0.12], bevel: 0.01 }); crownM = z0 + 0.21; }
+    else if (hat === "helm" || hat === "helm_proyek") { blk([0.6, 0.52, 0.27], [0, 0.0, z0 - 0.03], { bulat: true, bevel: 0.11 }); if (hat === "helm_proyek") blk([0.64, 0.6, 0.03], [0, -0.03, z0 - 0.12]); else blk([0.5, 0.03, 0.1], [0, -0.262, z0 - 0.12], { m: P("#20242c", sats.head) }); crownM = z0 + 0.11; }
+    else if (hat === "topi_tinggi") { blk([0.66, 0.6, 0.03], [0, 0, z0 + 0.01]); blk([0.44, 0.38, 0.34], [0, 0, z0 + 0.19]); crownM = z0 + 0.36; }
+    else if (hat === "topi_koki") { blk([0.48, 0.42, 0.16], [0, 0, z0 + 0.07]); blk([0.58, 0.5, 0.2], [0, 0, z0 + 0.24], { bulat: true, bevel: 0.09 }); crownM = z0 + 0.34; }
+    else if (hat === "mahkota") { blk([0.46, 0.4, 0.1], [0, 0, z0 + 0.04]); for (let i = 0; i < 5; i++) blk([0.07, 0.07, 0.1], [-0.18 + i * 0.09, -0.17, z0 + 0.13], { taper: [0.2, 0.2], bevel: 0.006 }); crownM = z0 + 0.18; }
+    else { // topi, kupluk, baret, topi_polisi: a low crown (+ peak / cuff)
+      blk([0.57, 0.5, hat === "kupluk" ? 0.24 : 0.16], [0, 0.005, z0 + (hat === "kupluk" ? 0.07 : 0.045)], { bulat: hat !== "topi_polisi", bevel: 0.07 });
+      const back = !!look.hatBack && hat === "topi"; // worn backwards: the peak over the nape, the strap opening over the forehead
+      if (hat === "topi" || hat === "topi_polisi") blk([0.44, 0.2, 0.025], [0, back ? 0.33 : -0.33, back ? z0 + 0.0 : z0 - 0.02], { m: hd, bevel: 0.01 });
+      if (back) {
+        blk([0.2, 0.03, 0.09], [0, -0.252, z0 - 0.005], { m: P("#" + new THREE.Color(hc).multiplyScalar(0.45).getHexString(), sats.head), bevel: 0.012 }); // the opening
+        blk([0.24, 0.035, 0.032], [0, -0.258, z0 - 0.055], { m: P("#f3eee4", sats.head), bevel: 0.01 });                                                    // the strap under it
+        hb([0.17, 0.11, 0.1], [0.0, -0.236, z0 + 0.03], [R(-10), 0, 0], [1.0, 1.0, 0.8, 0.9]);                                                               // the tuft poking through
+      }
+      if (hat === "kupluk") { blk([0.59, 0.52, 0.07], [0, 0.005, z0 - 0.03], { m: hd }); blk([0.1, 0.1, 0.1], [0, 0, z0 + 0.23], { bulat: true, bevel: 0.04, m: P("#ffffff", sats.head) }); }
+      crownM = z0 + (hat === "kupluk" ? 0.28 : 0.13);
+    }
+    // the creator's mark on the hat ("huruf_topi"): on the front of the crown, or at the back when the cap is reversed
+    if (look.hatMark && ["topi", "kupluk", "baret", "topi_polisi", "helm", "helm_proyek"].includes(hat)) {
+      const rev = !!look.hatBack && hat === "topi", mc = look.hatMark.color ?? (new THREE.Color(hc).getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? "#2a2420" : "#fbf6ea");
+      const zc = hat === "kupluk" ? z0 + 0.08 : hat.startsWith("helm") ? z0 - 0.02 : z0 + 0.05, yy = hat.startsWith("helm") ? 0.27 : 0.257;
+      const g = empty({ loc: [0, rev ? yy : -yy, zc], parent: K }); if (rev) g.rotation.y = Math.PI;
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(0.16 * U, 0.16 * U), D("#ffffff", { map: markTexture(look.hatMark.text, mc) }));
+      me.renderOrder = 12; me.castShadow = false; me.userData.noShadow = true; g.add(me);
+    }
+  }
+
+  // ---- face: flat decals on the front of the head
+  const fyh = -(hijab ? 0.222 : 0.22), F = empty({ loc: [0, fyh, 0], parent: K });
+  const ex = hijab ? 0.092 : 0.104, ez = hijab ? 0.225 : 0.232, k = hijab ? 0.9 : 1.0;
+  const eye: { g: THREE.Group; v: Record<string, THREE.Mesh[]>; x: number }[] = [], brow: { b: THREE.Mesh; z: number; sx: number }[] = [];
+  for (const sx of [1, -1]) {
+    const g = empty({ loc: [ex * sx, -0.002, ez], parent: F }), v: Record<string, THREE.Mesh[]> = {};
+    v.open = [ellipse(0.029 * k, 0.041 * k, ink, { decal: 2, parent: g }), ellipse(0.0095 * k, 0.011 * k, wht, { decal: 3, loc: [0.009, -0.001, 0.015], parent: g })];
+    v.wide = [ellipse(0.036 * k, 0.048 * k, ink, { decal: 2, parent: g }), ellipse(0.013 * k, 0.015 * k, wht, { decal: 3, loc: [0.013, -0.001, 0.02], parent: g }), ellipse(0.006 * k, 0.007 * k, wht, { decal: 3, loc: [-0.012, -0.001, -0.018], parent: g })];
+    v.half = [ellipse(0.03 * k, 0.04 * k, ink, { decal: 2, loc: [0, 0, 0.01], a0: Math.PI, a1: 2 * Math.PI, parent: g }), stroke([[-0.038 * k, 0.011], [0.038 * k, 0.011]], 0.008, ink, { decal: 2, taper: false, parent: g }), ellipse(0.008 * k, 0.008 * k, wht, { decal: 3, loc: [0.012, -0.001, -0.004], parent: g })];
+    v.closed = [stroke(arc(0, 0.016, 0.034 * k, 200, 340, 8), 0.01, ink, { decal: 2, parent: g })];
+    v.happy = [stroke(arc(0, -0.02, 0.034 * k, 20, 160, 8), 0.011, ink, { decal: 2, parent: g })];
+    if (look.face.lash) for (const d of [0, 1]) stroke([[0.03 * sx, 0.012 + d * 0.012], [0.046 * sx, 0.024 + d * 0.014]], 0.006, ink, { decal: 2, taper: false, parent: g });
+    eye.push({ g, v, x: ex * sx });
+    brow.push({ b: stroke([[-0.04, 0.0], [-0.012, 0.007], [0.016, 0.007], [0.04, 0.0]], 0.0115, ink, { decal: 2, loc: [ex * sx, -0.002, ez + 0.078 * k], parent: F }), z: ez + 0.078 * k, sx });
+  }
+  const pk = D("#e8806a", { map: blushTex() });
+  const pipi = [1, -1].map((sx) => ellipse(0.046 * k, 0.036 * k, pk, { decal: 1, loc: [(ex + 0.05) * sx, -0.001, ez - 0.068], parent: F }));
+  const mz = ez - 0.118 * k, mth = D("#7a2f25"), M = (order: number, z = mz, y = -0.002) => ({ decal: order, loc: [0, y, z] as V3, parent: F });
+  const mouth: Record<string, THREE.Mesh[]> = {
+    flat: [stroke([[-0.026, 0], [0.026, 0]], 0.0085, ink, { ...M(2), taper: false })],
+    smile: [stroke(arc(0, 0.03, 0.042, 235, 305, 8), 0.0095, ink, M(2))],
+    smirk: [stroke([[-0.026, -0.004], [0.0, -0.007], [0.022, 0.0], [0.034, 0.012]], 0.009, ink, M(2))],
+    frown: [stroke(arc(0, -0.034, 0.04, 60, 120, 8), 0.0095, ink, M(2))],
+    wavy: [stroke([[-0.03, 0.0], [-0.018, 0.007], [-0.006, -0.004], [0.006, 0.007], [0.018, -0.004], [0.03, 0.003]], 0.008, ink, { ...M(2), taper: false })],
+    o: [ellipse(0.017, 0.021, mth, M(2, mz - 0.004)), stroke(arc(0, 0, 0.019, 0, 360, 16, 1.2), 0.006, ink, { ...M(3, mz - 0.004, -0.003), taper: false })],
+    open: [ellipse(0.024, 0.017, mth, M(2, mz - 0.003)), stroke(arc(0, 0, 0.026, 0, 360, 16, 0.68), 0.006, ink, { ...M(3, mz - 0.003, -0.003), taper: false })],
+    grin: [ellipse(0.036, 0.03, mth, { ...M(2, mz + 0.01), a0: Math.PI, a1: 2 * Math.PI }), stroke([[-0.038, 0.01], [0.038, 0.01]], 0.007, ink, { ...M(3, mz, -0.003), taper: false })],
+  };
+  const drop: [number, number][] = [[0, 0.032], [0.014, 0.004], [0.01, -0.012], [0, -0.017], [-0.01, -0.012], [-0.014, 0.004]], blue = D("#8fc4e8");
+  const keringat = poly(drop, blue, { decal: 2, loc: [ex + 0.085, -0.002, ez + 0.085], parent: F });
+  const air = [1, -1].map((sx) => poly(drop, blue, { decal: 2, loc: [(ex + 0.012) * sx, -0.002, ez - 0.07], parent: F }));
+  if (look.face.kumis) stroke([[-0.04, -0.006], [-0.016, 0.006], [0.016, 0.006], [0.04, -0.006]], 0.014, ink, { decal: 2, loc: [0, -0.002, mz + 0.03], parent: F });
+  if (look.face.jenggot) ellipse(0.05, 0.03, ink, { decal: 1, loc: [0, -0.002, mz - 0.04], a0: Math.PI, a1: 2 * Math.PI, parent: F });
+  const acc = new Set(look.acc ?? []);
+  if (acc.has("kacamata") || acc.has("kacamata_kotak") || acc.has("kacamata_hitam")) {
+    const gm = D("#3a2d24");
+    for (const sx of [1, -1]) { if (acc.has("kacamata_hitam")) ellipse(0.056, 0.05, D("#17171c"), { decal: 4, loc: [ex * sx, -0.004, ez], parent: F }); stroke(arc(ex * sx, ez, 0.06, 0, 360, acc.has("kacamata_kotak") ? 4 : 22), 0.009, gm, { decal: 4, loc: [0, -0.004, 0], taper: false, parent: F }); }
+    stroke([[-ex + 0.058, ez + 0.006], [ex - 0.058, ez + 0.006]], 0.009, gm, { decal: 4, loc: [0, -0.004, 0], taper: false, parent: F });
+  }
+
+  // ---- arms: shoulder → elbow → hand
+  const longSleeve = (look.top.sleeve ?? (["jaket", "jas", "hoodie", "dokter", "sweter", "gamis", "kebaya", "batik"].includes(kind) ? "panjang" : "pendek")) === "panjang";
+  const mkArm = (sx: number) => {
+    const pv = empty({ loc: [(tw / 2 + 0.047) * sx, 0, 0.3 + TS], parent: B0 });
+    cbox([0.16, 0.175, 0.24], shA, { bevel: 0.05, origin: [0, 0, 1], loc: [0, 0, 0.035], bulat: true, parent: pv });
+    const el = empty({ loc: [0, 0, -0.19], parent: pv });
+    cbox([0.124, 0.136, 0.205], longSleeve ? shA : skA, { bevel: 0.04, taper: [1.08, 1.08, 0.96, 0.96], origin: [0, 0, 1], loc: [0, 0, 0.01], bulat: true, parent: el });
+    cbox([0.158, 0.172, 0.148], skA, { bevel: 0.055, origin: [0, 0, 1], loc: [0, -0.004, -0.173], bulat: true, parent: el });
+    cbox([0.052, 0.062, 0.078], skA, { bevel: 0.016, loc: [-0.06 * sx, -0.05, -0.22], bulat: true, parent: el });
+    return { pv, el, hand: empty({ loc: [0, -0.004, -0.173], parent: el }) }; // the middle of the fist: what the hand holds is gripped there (director.ts `genggam`)
+  };
+  const aL = mkArm(1), aR = mkArm(-1);
+  if ((look.acc ?? []).some((a) => a === "gelang" || a === "jam")) { // a band on the left wrist (a watch reads the same at this size)
+    const el = aL.el; cbox([0.142, 0.154, 0.042], P("#1d1b1f", sats.arms), { bevel: 0.014, loc: [0, -0.002, -0.158], bulat: true, parent: el });
+  }
+  root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.noShadow) { m.castShadow = true; m.receiveShadow = true; } });
+
+  // ---- state setters
+  let cur = "";
+  const setFace = (e: Expr | string, blink = 0, open = false, lirik: [number, number] = [0, 0]) => {
+    for (const ey of eye) ey.g.position.set((ey.x + lirik[0] * 0.012) * U, (ez + lirik[1] * 0.01) * U, 0.002 * U);
+    const key = e + (blink > 0.5 ? "b" : "") + (open ? "o" : ""); if (key === cur) return; cur = key;
+    const f = EXPR[e] ?? EXPR.datar, mata = blink > 0.5 && f.mata !== "happy" && f.mata !== "closed" ? "closed" : f.mata;
+    for (const ey of eye) for (const [kk, obs] of Object.entries(ey.v)) for (const o of obs) o.visible = kk === mata;
+    for (const b of brow) { b.b.position.y = (b.z + f.alis[0] + (b.sx > 0 ? f.beda ?? 0 : 0)) * U; b.b.rotation.set(0, 0, R(f.alis[1] * b.sx)); }
+    const mul = open && f.mulut !== "grin" ? "open" : f.mulut;
+    for (const [kk, obs] of Object.entries(mouth)) for (const o of obs) o.visible = kk === mul;
+    keringat.visible = !!f.keringat; for (const a of air) a.visible = !!f.air;
+    for (const o of pipi) o.scale.set(f.pipi ?? 1, f.pipi ?? 1, 1);
+  };
+  setFace("senang");
+  let curOp = 1;
+  const setOpacity = (o: number) => {
+    if (Math.abs(o - curOp) < 1e-4) return; const tr = o < 0.999;
+    for (const m of mats) { if ((m as THREE.MeshBasicMaterial).isMeshBasicMaterial) { m.opacity = o; continue; } if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = o; m.depthWrite = !tr || o > 0.6; }
+    root.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = o > 0.5 && !x.userData.noShadow; });
+    curOp = o;
+  };
+  const B = { tw: tw * U, th: neckM * U, td: td * U, aw: 0.16 * U, al: 0.46 * U, lw: 0.178 * U, ll: hipY, hs: 1 };
+  return { root, body, upper, headG, head, armL: { pv: aL.pv, hand: aL.hand }, armR: { pv: aR.pv, hand: aR.hand }, elL: aL.el, elR: aR.el, knL: lgL.kn, knR: lgR.kn, rokA, rokB, legL, legR, sats, setFace, setOpacity,
+    U, skala: opt.skala ?? 1, B, legSwing: rok ? (longRok ? 0.22 : 0.45) : 1, H: top * U, cy: (ez - 0.02) * U, R: 0.26 * U, topY: (hipM + neckM) * U - 0.04, hipY, crown: crownM * U as number | undefined };
+};
+
+==== 25113 project/src/kotak/face.ts
+// KOTAK faces — our own drawn face system (no platform default faces). A face = base style (how the eyes are drawn,
+// facial hair, freckles) + expression (eyes / brows / mouth / extras) + blink stage. Drawn on a transparent canvas and
+// laid on the curved front of the head as a decal. Expressions are named in Indonesian for story.json.
+// Two drawings of the same system: the bold one (default look, FW × FH canvas laid flat on the front of the head,
+// thick ink, big eyes, clear mouth shapes — reads at phone size) and the classic one ("tampilan": "klasik").
+import * as THREE from "three";
+import { klasik } from "./gaya";
+
+export type EyeStyle = "titik" | "anime" | "bulat";
+export type FaceBase = { eyes: EyeStyle; lash?: boolean; kumis?: boolean; jenggot?: boolean; bintik?: boolean; pipi?: boolean; ink?: string };
+export const EXPRESSIONS = ["senang", "sedih", "kaget", "marah", "takut", "nangis", "bingung", "ketawa", "datar", "malu", "ngantuk", "licik", "kagum", "teriak", "lega", "jijik", "syok", "sombong"] as const;
+export type Expr = (typeof EXPRESSIONS)[number];
+
+type EyeKind = "base" | "big" | "closedHappy" | "closedSad" | "half" | "angry" | "swirl" | "star" | "line" | "tiny" | "shock" | "side";
+type Brow = "none" | "soft" | "up" | "angry" | "worried" | "one";
+type Mouth = "scream" | "smile" | "grin" | "o" | "frown" | "flat" | "smirk" | "wavy" | "laugh" | "shout" | "tiny" | "ugh" | "openSmile" | "openFrown" | "openSmall" | "grit";
+// lip flap (sinema dialogue): the mouth-open twin of each mouth
+const OPEN: Record<Mouth, Mouth> = { scream: "scream", smile: "openSmile", grin: "laugh", o: "o", frown: "openFrown", flat: "openSmall", smirk: "openSmall", wavy: "openSmall", laugh: "laugh", shout: "shout", tiny: "openSmall", ugh: "openFrown", openSmile: "openSmile", openFrown: "openFrown", openSmall: "openSmall", grit: "shout" };
+type Spec = { eye: EyeKind; brow: Brow; mouth: Mouth; tears?: boolean; sweat?: boolean; blush?: boolean; shade?: boolean; vein?: boolean; joy?: boolean };
+
+const SPEC: Record<Expr, Spec> = {
+  senang: { eye: "base", brow: "soft", mouth: "smile", blush: true },
+  sedih: { eye: "base", brow: "worried", mouth: "frown" },
+  kaget: { eye: "big", brow: "up", mouth: "o" },
+  marah: { eye: "angry", brow: "angry", mouth: "ugh" },
+  takut: { eye: "big", brow: "worried", mouth: "wavy", sweat: true, shade: true },
+  nangis: { eye: "closedSad", brow: "worried", mouth: "shout", tears: true },
+  bingung: { eye: "base", brow: "one", mouth: "wavy", sweat: true },
+  ketawa: { eye: "closedHappy", brow: "soft", mouth: "laugh", blush: true },
+  datar: { eye: "base", brow: "none", mouth: "flat" },
+  malu: { eye: "closedHappy", brow: "worried", mouth: "tiny", blush: true },
+  ngantuk: { eye: "half", brow: "none", mouth: "flat" },
+  licik: { eye: "half", brow: "angry", mouth: "smirk" },
+  kagum: { eye: "star", brow: "up", mouth: "grin", blush: true },
+  teriak: { eye: "angry", brow: "angry", mouth: "shout" },
+  lega: { eye: "closedHappy", brow: "soft", mouth: "smile" },
+  jijik: { eye: "line", brow: "angry", mouth: "ugh" },
+  syok: { eye: "shock", brow: "up", mouth: "scream", shade: true, sweat: true },
+  sombong: { eye: "side", brow: "one", mouth: "smirk" },
+};
+// the bold drawing pushes the five faces a rule story lives on (shock, smug, crying, angry, laugh) further
+const BOLD: Partial<Record<Expr, Partial<Spec>>> = { marah: { vein: true, mouth: "grit" as Mouth }, ketawa: { joy: true }, teriak: { vein: true }, kaget: { sweat: true } };
+
+const cache = new Map<string, THREE.CanvasTexture>();
+const S = 512;
+
+// blink: 0 open … 1 closed
+export const faceTex = (base: FaceBase, expr: Expr, blink = 0, open = false) => (klasik() ? faceKlasik(base, expr, blink, open) : faceBold(base, expr, blink, open));
+
+const KLASIK_OF: Partial<Record<Expr, Expr>> = { syok: "kaget", sombong: "licik" };
+const faceKlasik = (base: FaceBase, expr0: Expr, blink = 0, open = false) => {
+  const expr = KLASIK_OF[expr0] ?? expr0;
+  const bq = blink < 0.33 ? 0 : blink < 0.8 ? 1 : 2; // 3 stages
+  const key = JSON.stringify(base) + expr + bq + (open ? "o" : "");
+  const hit = cache.get(key); if (hit) return hit;
+  const c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d")!;
+  const ink = base.ink ?? "#1b1820";
+  const sp0 = SPEC[expr]; const sp = open ? { ...sp0, mouth: OPEN[sp0.mouth] } : sp0;
+  const ex = [170, 342], ey = 236;
+  g.lineCap = "round"; g.lineJoin = "round";
+  g.translate(256, 262); g.scale(1.17, 1.17); g.translate(-256, -262); // bold features like the genre
+  const fill = (col: string) => { g.fillStyle = col; g.fill(); };
+  // ---- shade under the eyes (fear)
+  if (sp.shade) { g.fillStyle = "rgba(60,40,90,0.18)"; g.fillRect(90, 120, 332, 70); }
+  // ---- eyes
+  let eye: EyeKind = sp.eye;
+  if (bq === 2 && !["closedHappy", "closedSad", "line", "swirl"].includes(eye)) eye = "line";
+  const half = bq === 1 && eye !== "line";
+  const drawEye = (x: number, side: number) => {
+    g.save();
+    if (half) { g.beginPath(); g.rect(x - 90, ey - 8, 180, 140); g.clip(); }
+    switch (eye) {
+      case "big": {
+        g.beginPath(); g.ellipse(x, ey, 58, 66, 0, 0, 7); fill("#ffffff"); g.lineWidth = 9; g.strokeStyle = ink; g.stroke();
+        g.beginPath(); g.ellipse(x, ey + 6, 22, 26, 0, 0, 7); fill(ink);
+        g.beginPath(); g.ellipse(x + 9, ey - 4, 7, 8, 0, 0, 7); fill("#ffffff");
+        break;
+      }
+      case "closedHappy": g.lineWidth = 16; g.strokeStyle = ink; g.beginPath(); g.arc(x, ey + 22, 36, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); break;
+      case "closedSad": g.lineWidth = 15; g.strokeStyle = ink; g.beginPath(); g.arc(x, ey - 18, 34, Math.PI * 0.15, Math.PI * 0.85); g.stroke(); break;
+      case "line": g.lineWidth = 14; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 32, ey + 6); g.lineTo(x + 32, ey + 6); g.stroke(); break;
+      case "swirl": g.lineWidth = 8; g.strokeStyle = ink; g.beginPath(); for (let a = 0; a < 16; a += 0.2) { const r = a * 3; g.lineTo(x + Math.cos(a) * r, ey + Math.sin(a) * r); } g.stroke(); break;
+      case "star": {
+        g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 20 : 46, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(x + Math.cos(a) * r, ey + Math.sin(a) * r); } g.closePath(); fill("#ffcf33"); g.lineWidth = 6; g.strokeStyle = ink; g.stroke(); break;
+      }
+      case "tiny": g.beginPath(); g.ellipse(x, ey, 14, 16, 0, 0, 7); fill(ink); break;
+      default: {
+        if (base.eyes === "anime") {
+          g.beginPath(); g.ellipse(x, ey + 8, 34, 50, 0, 0, 7); fill(ink);
+          g.beginPath(); g.ellipse(x, ey + 22, 24, 30, 0, 0, 7); fill("#5a3a2a");
+          g.beginPath(); g.ellipse(x - 10 * side + 4, ey - 10, 12, 15, 0, 0, 7); fill("#ffffff");
+          g.beginPath(); g.ellipse(x + 10, ey + 32, 6, 6, 0, 0, 7); fill("#ffffff");
+          g.lineWidth = 11; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 46, ey - 38); g.quadraticCurveTo(x, ey - 56, x + 46, ey - 36); g.stroke();
+          if (base.lash) { g.lineWidth = 8; g.beginPath(); g.moveTo(x + 44 * side, ey - 38); g.lineTo(x + 62 * side, ey - 50); g.stroke(); }
+        } else if (base.eyes === "bulat") {
+          g.beginPath(); g.ellipse(x, ey, 44, 50, 0, 0, 7); fill("#ffffff"); g.lineWidth = 8; g.strokeStyle = ink; g.stroke();
+          g.beginPath(); g.ellipse(x + 4, ey + 8, 20, 24, 0, 0, 7); fill(ink);
+          g.beginPath(); g.ellipse(x + 11, ey, 7, 8, 0, 0, 7); fill("#ffffff");
+          if (base.lash) { g.lineWidth = 8; g.beginPath(); g.moveTo(x + 40 * side, ey - 34); g.lineTo(x + 58 * side, ey - 46); g.stroke(); }
+        } else {
+          g.beginPath(); g.ellipse(x, ey, 26, 40, 0, 0, 7); fill(ink);
+          g.beginPath(); g.ellipse(x + 8, ey - 14, 9, 11, 0, 0, 7); fill("#ffffff");
+          if (base.lash) { g.lineWidth = 8; g.strokeStyle = ink; g.beginPath(); g.moveTo(x + 22 * side, ey - 30); g.lineTo(x + 40 * side, ey - 44); g.stroke(); }
+        }
+        if (eye === "half") { g.fillStyle = "rgba(0,0,0,0)"; g.globalCompositeOperation = "destination-out"; g.fillRect(x - 70, ey - 90, 140, 84); g.globalCompositeOperation = "source-over"; g.lineWidth = 12; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 44, ey - 6); g.lineTo(x + 44, ey - 6); g.stroke(); }
+        if (eye === "angry") { g.globalCompositeOperation = "destination-out"; g.beginPath(); g.moveTo(x - 80, ey - 90); g.lineTo(x + 80, ey - 90); g.lineTo(x + 80, ey - 90 + 80 + side * 34); g.lineTo(x - 80, ey - 90 + 80 - side * 34); g.closePath(); g.fill(); g.globalCompositeOperation = "source-over"; }
+        break;
+      }
+    }
+    g.restore();
+    if (half) { g.lineWidth = 13; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 40, ey - 6); g.lineTo(x + 40, ey - 6); g.stroke(); }
+  };
+  drawEye(ex[0], -1); drawEye(ex[1], 1);
+  // ---- brows
+  g.strokeStyle = ink; g.lineWidth = 15;
+  const brow = (x: number, side: number) => {
+    const y = ey - 82;
+    g.beginPath();
+    switch (sp.brow) {
+      case "none": return;
+      case "soft": g.moveTo(x - 34, y + 4); g.quadraticCurveTo(x, y - 12, x + 34, y + 4); break;
+      case "up": g.moveTo(x - 34, y - 14); g.quadraticCurveTo(x, y - 32, x + 34, y - 14); break;
+      case "angry": g.moveTo(x - 38 * side, y + 18); g.lineTo(x + 34 * side, y - 14); break;
+      case "worried": g.moveTo(x - 38 * side, y - 14); g.lineTo(x + 30 * side, y + 12); break;
+      case "one": if (side > 0) { g.moveTo(x - 34, y - 18); g.quadraticCurveTo(x, y - 36, x + 34, y - 18); } else { g.moveTo(x - 34, y + 8); g.lineTo(x + 34, y + 8); } break;
+    }
+    g.stroke();
+  };
+  brow(ex[0], -1); brow(ex[1], 1);
+  // ---- facial hair under the mouth layer
+  if (base.jenggot) { g.fillStyle = "rgba(40,30,30,0.22)"; for (let i = 0; i < 220; i++) { const a = Math.PI * (0.1 + 0.8 * ((i * 0.618) % 1)), r = 120 + ((i * 37) % 40); g.fillRect(256 + Math.cos(a) * r * 1.05 - 3, 330 + Math.sin(a) * r * 0.7 - 3, 6, 6); } }
+  // ---- mouth
+  const my = 380; g.lineWidth = 15; g.strokeStyle = ink;
+  switch (sp.mouth) {
+    case "smile": g.beginPath(); g.arc(256, my - 70, 70, Math.PI * 0.22, Math.PI * 0.78); g.stroke(); break;
+    case "grin": case "laugh": {
+      g.beginPath(); g.moveTo(176, my - 22); g.quadraticCurveTo(256, my + (sp.mouth === "laugh" ? 92 : 62), 336, my - 22); g.closePath(); fill(ink);
+      g.save(); g.clip(); g.fillStyle = "#ffffff"; g.fillRect(170, my - 30, 172, 26); if (sp.mouth === "laugh") { g.beginPath(); g.ellipse(256, my + 52, 46, 26, 0, 0, 7); fill("#e86a7a"); } g.restore();
+      break;
+    }
+    case "o": g.beginPath(); g.ellipse(256, my, 30, 40, 0, 0, 7); fill(ink); g.beginPath(); g.ellipse(256, my + 16, 18, 14, 0, 0, 7); fill("#c8505f"); break;
+    case "frown": g.beginPath(); g.arc(256, my + 56, 56, Math.PI * 1.22, Math.PI * 1.78); g.stroke(); break;
+    case "flat": g.beginPath(); g.moveTo(216, my); g.lineTo(296, my); g.stroke(); break;
+    case "smirk": g.beginPath(); g.moveTo(206, my + 4); g.quadraticCurveTo(270, my + 16, 312, my - 22); g.stroke(); break;
+    case "wavy": g.beginPath(); g.moveTo(196, my); for (let i = 1; i <= 6; i++) g.lineTo(196 + i * 20, my + (i % 2 ? -12 : 10)); g.stroke(); break;
+    case "shout": g.beginPath(); g.moveTo(190, my - 30); g.lineTo(322, my - 30); g.quadraticCurveTo(320, my + 70, 256, my + 70); g.quadraticCurveTo(192, my + 70, 190, my - 30); g.closePath(); fill(ink); g.beginPath(); g.ellipse(256, my + 42, 40, 20, 0, 0, 7); fill("#d65a6a"); break;
+    case "tiny": g.beginPath(); g.arc(256, my - 20, 22, Math.PI * 0.25, Math.PI * 0.75); g.stroke(); break;
+    case "openSmile": { g.beginPath(); g.moveTo(196, my - 26); g.quadraticCurveTo(256, my + 70, 316, my - 26); g.closePath(); fill(ink); g.save(); g.clip(); g.beginPath(); g.ellipse(256, my + 34, 34, 20, 0, 0, 7); fill("#e06f7c"); g.restore(); break; }
+    case "openFrown": { g.beginPath(); g.moveTo(210, my + 26); g.quadraticCurveTo(256, my - 40, 302, my + 26); g.closePath(); fill(ink); break; }
+    case "openSmall": { g.beginPath(); g.ellipse(256, my - 4, 24, 26, 0, 0, 7); fill(ink); g.beginPath(); g.ellipse(256, my + 8, 14, 9, 0, 0, 7); fill("#c8505f"); break; }
+    default: g.beginPath(); g.moveTo(206, my + 8); g.quadraticCurveTo(256, my - 18, 306, my + 8); g.stroke(); g.lineWidth = 8; g.beginPath(); g.moveTo(232, my - 4); g.lineTo(232, my + 10); g.moveTo(280, my - 4); g.lineTo(280, my + 10); g.stroke(); break;
+  }
+  if (base.kumis) { g.fillStyle = "#2a1c16"; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(256, my - 48); g.quadraticCurveTo(256 + s * 60, my - 74, 256 + s * 104, my - 30); g.quadraticCurveTo(256 + s * 70, my - 40, 256, my - 30); g.closePath(); g.fill(); } }
+  // ---- extras
+  if (sp.blush || base.pipi) { g.fillStyle = "rgba(255,105,120,0.38)"; for (const x of [130, 382]) { g.beginPath(); g.ellipse(x, 312, 40, 22, 0, 0, 7); g.fill(); } }
+  if (base.bintik) { g.fillStyle = "rgba(150,80,50,0.5)"; for (const [x, y] of [[120, 300], [146, 318], [132, 336], [392, 300], [366, 318], [380, 336]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); } }
+  if (sp.tears) { g.fillStyle = "rgba(110,190,255,0.92)"; for (const x of [150, 362]) { g.beginPath(); g.moveTo(x - 16, 252); g.lineTo(x + 16, 252); g.lineTo(x + 20, 470); g.lineTo(x - 20, 470); g.closePath(); g.fill(); } }
+  if (sp.sweat) { g.fillStyle = "rgba(120,200,255,0.95)"; g.beginPath(); g.moveTo(420, 96); g.quadraticCurveTo(452, 150, 436, 172); g.quadraticCurveTo(404, 184, 404, 150); g.closePath(); g.fill(); g.strokeStyle = "rgba(40,90,140,0.6)"; g.lineWidth = 4; g.stroke(); }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  cache.set(key, tx); return tx;
+};
+
+// ---------------------------------------------------------------- the bold drawing (default look)
+// Canvas FW × FH = the flat front of the head, FU px per avatar unit: eyes at ±EX from the centre line, EY from the top.
+// (drawn in a 768-wide layout, then enlarged by FS about the centre line so the features fill the head)
+const FS = 1.22, FY0 = 76, FTY = 30, X0 = 152, Y0 = 262;
+export const FW = 768, FH = 624, FU = 384, EX = X0 * FS, EY = (Y0 - FY0) * FS + FTY;
+const boldCache = new Map<string, THREE.CanvasTexture>();
+const faceBold = (base: FaceBase, expr: Expr, blink = 0, open = false) => {
+  const bq = blink < 0.33 ? 0 : blink < 0.8 ? 1 : 2;
+  const key = JSON.stringify(base) + expr + bq + (open ? "o" : "");
+  const hit = boldCache.get(key); if (hit) return hit;
+  const c = document.createElement("canvas"); c.width = FW; c.height = FH; const g = c.getContext("2d")!;
+  const ink = base.ink ?? "#1a1622", CX = FW / 2, ey = Y0, my = 432, EX = X0;
+  g.translate(CX, FTY); g.scale(FS, FS); g.translate(-CX, -FY0);
+  const sp1: Spec = { ...SPEC[expr], ...(BOLD[expr] ?? {}) }; const sp = open ? { ...sp1, mouth: OPEN[sp1.mouth] } : sp1;
+  g.lineCap = "round"; g.lineJoin = "round";
+  const fill = (col: string) => { g.fillStyle = col; g.fill(); };
+  const ell = (x: number, y: number, rx: number, ry: number, col: string, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); fill(col); };
+  const line = (w: number, pts: number[], col = ink) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); };
+  // gloom over the brow (fear / shock)
+  if (sp.shade) { const gr = g.createLinearGradient(0, 0, 0, 230); gr.addColorStop(0, "rgba(52,60,120,0.55)"); gr.addColorStop(1, "rgba(52,60,120,0)"); g.fillStyle = gr; g.fillRect(70, 40, FW - 140, 190); g.strokeStyle = "rgba(40,46,100,0.55)"; g.lineWidth = 9; for (let i = 0; i < 7; i++) { const x = 150 + i * 78; g.beginPath(); g.moveTo(x, 56); g.lineTo(x, 110 + (i % 2) * 40); g.stroke(); } }
+  // cheeks under everything
+  if (sp.blush || base.pipi) for (const s of [-1, 1]) ell(CX + s * 250, 366, 60, 34, "rgba(255,92,118,0.5)");
+  if (base.bintik) for (const s of [-1, 1]) for (const [dx, dy] of [[228, 350], [262, 372], [240, 396]]) ell(CX + s * dx, dy, 9, 9, "rgba(150,80,50,0.6)");
+  // ---- eyes
+  let eye: EyeKind = sp.eye;
+  if (bq === 2 && !["closedHappy", "closedSad", "line", "swirl"].includes(eye)) eye = "line";
+  const half = bq === 1 && eye !== "line";
+  const drawEye = (x: number, side: number) => {
+    g.save();
+    if (half) { g.beginPath(); g.rect(x - 140, ey - 6, 280, 200); g.clip(); }
+    switch (eye) {
+      case "big": ell(x, ey, 84, 94, ink); ell(x, ey, 70, 80, "#ffffff"); ell(x, ey + 8, 30, 36, ink); ell(x + 12, ey - 8, 11, 12, "#ffffff"); break;
+      case "shock": ell(x, ey - 6, 92, 104, ink); ell(x, ey - 6, 78, 90, "#ffffff"); ell(x, ey - 2, 13, 15, ink); break;
+      case "side": { ell(x, ey + 6, 62, 46, ink); ell(x, ey + 6, 50, 34, "#ffffff"); ell(x + 22, ey + 12, 24, 26, ink); g.globalCompositeOperation = "destination-out"; g.fillRect(x - 100, ey - 80, 200, 62); g.globalCompositeOperation = "source-over"; line(20, [x - 66, ey - 14, x + 66, ey - 14]); break; }
+      case "closedHappy": g.lineWidth = 24; g.strokeStyle = ink; g.beginPath(); g.arc(x, ey + 40, 62, Math.PI * 1.14, Math.PI * 1.86); g.stroke(); break;
+      case "closedSad": g.lineWidth = 24; g.strokeStyle = ink; g.beginPath(); g.arc(x, ey - 38, 60, Math.PI * 0.16, Math.PI * 0.84); g.stroke(); break;
+      case "line": line(24, [x - 56, ey + 8, x + 56, ey + 8]); break;
+      case "swirl": g.lineWidth = 13; g.strokeStyle = ink; g.beginPath(); for (let a = 0; a < 16; a += 0.2) { const r = a * 5; g.lineTo(x + Math.cos(a) * r, ey + Math.sin(a) * r); } g.stroke(); break;
+      case "star": { g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 36 : 84, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(x + Math.cos(a) * r, ey + Math.sin(a) * r); } g.closePath(); fill("#ffcf33"); g.lineWidth = 13; g.strokeStyle = ink; g.stroke(); ell(x - 14, ey - 18, 10, 12, "#ffffff"); break; }
+      case "tiny": ell(x, ey, 22, 26, ink); break;
+      default: {
+        if (base.eyes === "anime") { ell(x, ey + 6, 56, 78, ink); ell(x, ey + 26, 40, 48, "#6a3f26"); ell(x, ey + 34, 20, 26, ink); ell(x - 14 * side + 6, ey - 26, 19, 23, "#ffffff"); ell(x + 18, ey + 54, 9, 9, "#ffffff"); line(20, [x - 70, ey - 56, x, ey - 82, x + 70, ey - 54]); if (base.lash) line(14, [x + 66 * side, ey - 58, x + 96 * side, ey - 80]); }
+        else if (base.eyes === "bulat") { ell(x, ey, 72, 80, ink); ell(x, ey, 59, 67, "#ffffff"); ell(x + 5, ey + 10, 32, 38, ink); ell(x + 17, ey - 4, 11, 13, "#ffffff"); if (base.lash) line(14, [x + 60 * side, ey - 58, x + 90 * side, ey - 80]); }
+        else { ell(x, ey, 48, 68, ink); ell(x + 15, ey - 26, 16, 19, "#ffffff"); if (base.lash) line(14, [x + 34 * side, ey - 48, x + 64 * side, ey - 72]); }
+        if (eye === "half") { g.globalCompositeOperation = "destination-out"; g.fillRect(x - 110, ey - 130, 220, 124); g.globalCompositeOperation = "source-over"; line(22, [x - 70, ey - 6, x + 70, ey - 6]); }
+        if (eye === "angry") { g.globalCompositeOperation = "destination-out"; g.beginPath(); g.moveTo(x - 120, ey - 140); g.lineTo(x + 120, ey - 140); g.lineTo(x + 120, ey - 22 + side * 46); g.lineTo(x - 120, ey - 22 - side * 46); g.closePath(); g.fill(); g.globalCompositeOperation = "source-over"; }
+      }
+    }
+    g.restore();
+    if (half) line(22, [x - 64, ey - 6, x + 64, ey - 6]);
+  };
+  drawEye(CX - EX, -1); drawEye(CX + EX, 1);
+  // ---- brows: thick slabs
+  const brow = (x: number, side: number) => {
+    const y = ey - 132, W = 30;
+    switch (sp.brow) {
+      case "none": return;
+      case "soft": g.lineWidth = W; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 58, y + 8); g.quadraticCurveTo(x, y - 18, x + 58, y + 8); g.stroke(); break;
+      case "up": g.lineWidth = W; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 58, y - 22); g.quadraticCurveTo(x, y - 54, x + 58, y - 22); g.stroke(); break;
+      case "angry": line(W + 6, [x - 66 * side, y + 46, x + 60 * side, y - 8]); break;
+      case "worried": line(W, [x - 64 * side, y - 14, x + 54 * side, y + 30]); break;
+      case "one": if (side > 0) { g.lineWidth = W; g.strokeStyle = ink; g.beginPath(); g.moveTo(x - 58, y - 30); g.quadraticCurveTo(x, y - 64, x + 58, y - 30); g.stroke(); } else line(W, [x - 58, y + 26, x + 58, y + 26]); break;
+    }
+  };
+  brow(CX - EX, -1); brow(CX + EX, 1);
+  if (base.jenggot) { g.fillStyle = "rgba(40,30,30,0.28)"; for (let i = 0; i < 260; i++) { const a = Math.PI * (0.06 + 0.88 * ((i * 0.618) % 1)), r = 190 + ((i * 37) % 70); g.fillRect(CX + Math.cos(a) * r * 1.3 - 5, 372 + Math.sin(a) * r * 0.72 - 5, 10, 10); } }
+  // ---- mouth
+  const W = 24; g.lineWidth = W; g.strokeStyle = ink;
+  const teeth = (y: number, h: number) => { g.fillStyle = "#ffffff"; g.fillRect(CX - 200, y, 400, h); };
+  switch (sp.mouth) {
+    case "smile": g.beginPath(); g.arc(CX, my - 112, 116, Math.PI * 0.2, Math.PI * 0.8); g.stroke(); break;
+    case "grin": case "laugh": { const d = sp.mouth === "laugh" ? 128 : 84; g.beginPath(); g.moveTo(CX - 132, my - 40); g.quadraticCurveTo(CX, my + d, CX + 132, my - 40); g.closePath(); fill(ink); g.save(); g.clip(); teeth(my - 44, 38); if (sp.mouth === "laugh") ell(CX, my + 66, 70, 38, "#f0667a"); g.restore(); g.lineWidth = 12; g.strokeStyle = ink; g.stroke(); break; }
+    case "o": ell(CX, my - 4, 50, 62, ink); ell(CX, my + 22, 28, 22, "#d2495c"); break;
+    case "scream": { g.beginPath(); g.roundRect(CX - 92, my - 84, 184, 172, 70); fill(ink); g.save(); g.clip(); teeth(my - 88, 34); ell(CX, my + 66, 62, 40, "#e25568"); g.restore(); break; }
+    case "frown": g.beginPath(); g.arc(CX, my + 84, 92, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); break;
+    case "flat": line(W, [CX - 66, my - 6, CX + 66, my - 6]); break;
+    case "smirk": g.beginPath(); g.moveTo(CX - 92, my + 2); g.quadraticCurveTo(CX + 30, my + 34, CX + 104, my - 48); g.stroke(); line(14, [CX + 92, my - 70, CX + 124, my - 40]); break;
+    case "wavy": g.beginPath(); g.moveTo(CX - 100, my - 4); for (let i = 1; i <= 6; i++) g.lineTo(CX - 100 + i * 33, my - 4 + (i % 2 ? -20 : 16)); g.stroke(); break;
+    case "shout": { g.beginPath(); g.moveTo(CX - 112, my - 56); g.lineTo(CX + 112, my - 56); g.quadraticCurveTo(CX + 108, my + 96, CX, my + 96); g.quadraticCurveTo(CX - 108, my + 96, CX - 112, my - 56); g.closePath(); fill(ink); g.save(); g.clip(); teeth(my - 60, 34); ell(CX, my + 62, 66, 34, "#e25568"); g.restore(); break; }
+    case "grit": { g.beginPath(); g.roundRect(CX - 112, my - 46, 224, 84, 26); fill("#ffffff"); g.lineWidth = 16; g.strokeStyle = ink; g.stroke(); g.lineWidth = 9; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(CX + i * 42, my - 40); g.lineTo(CX + i * 42, my + 32); g.stroke(); } line(9, [CX - 106, my - 4, CX + 106, my - 4]); break; }
+    case "tiny": g.beginPath(); g.arc(CX, my - 40, 36, Math.PI * 0.22, Math.PI * 0.78); g.stroke(); break;
+    case "openSmile": { g.beginPath(); g.moveTo(CX - 104, my - 44); g.quadraticCurveTo(CX, my + 104, CX + 104, my - 44); g.closePath(); fill(ink); g.save(); g.clip(); teeth(my - 48, 30); ell(CX, my + 50, 54, 30, "#f0667a"); g.restore(); break; }
+    case "openFrown": { g.beginPath(); g.moveTo(CX - 76, my + 40); g.quadraticCurveTo(CX, my - 70, CX + 76, my + 40); g.closePath(); fill(ink); break; }
+    case "openSmall": ell(CX, my - 6, 40, 44, ink); ell(CX, my + 14, 22, 15, "#d2495c"); break;
+    default: g.beginPath(); g.moveTo(CX - 84, my + 12); g.quadraticCurveTo(CX, my - 34, CX + 84, my + 12); g.stroke(); line(12, [CX - 40, my - 10, CX - 40, my + 14]); line(12, [CX + 40, my - 10, CX + 40, my + 14]); break; // ugh
+  }
+  if (base.kumis) { g.fillStyle = "#2a1c16"; const ky = my - 96; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(CX, ky - 14); g.quadraticCurveTo(CX + s * 96, ky - 44, CX + s * 168, ky + 30); g.quadraticCurveTo(CX + s * 104, ky + 14, CX, ky + 22); g.closePath(); g.fill(); } }
+  // ---- extras
+  if (sp.tears) for (const s of [-1, 1]) { const x = CX + s * EX; g.fillStyle = "rgba(96,186,255,0.95)"; g.beginPath(); g.moveTo(x - 30, ey + 16); g.lineTo(x + 30, ey + 16); g.lineTo(x + 40, 720); g.lineTo(x - 40, 720); g.closePath(); g.fill(); g.fillStyle = "rgba(255,255,255,0.75)"; g.fillRect(x - 14, ey + 40, 10, 720); }
+  if (sp.joy) for (const s of [-1, 1]) { const x = CX + s * (EX + 96), y = ey + 34; g.fillStyle = "rgba(96,186,255,0.95)"; g.beginPath(); g.moveTo(x, y - 34); g.quadraticCurveTo(x + 30, y + 14, x, y + 28); g.quadraticCurveTo(x - 30, y + 14, x, y - 34); g.fill(); }
+  if (sp.sweat) { const x = FW - 118, y = 150; g.fillStyle = "rgba(120,204,255,0.96)"; g.beginPath(); g.moveTo(x, y - 60); g.quadraticCurveTo(x + 50, y + 26, x, y + 46); g.quadraticCurveTo(x - 50, y + 26, x, y - 60); g.fill(); g.strokeStyle = "rgba(30,84,140,0.7)"; g.lineWidth = 7; g.stroke(); }
+  if (sp.vein) { const x = 128, y = 156; g.strokeStyle = "#e0262e"; g.lineWidth = 17; for (let k = 0; k < 4; k++) { g.save(); g.translate(x, y); g.rotate(k * Math.PI / 2 + Math.PI / 4); g.beginPath(); g.moveTo(14, 46); g.quadraticCurveTo(14, 14, 46, 14); g.stroke(); g.restore(); } }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  boldCache.set(key, tx); return tx;
+};
+
+==== 5101 project/src/kotak/gaya.ts
+// KOTAK "gaya": the film's look mode. "kotak" = the original bright game look (default, unchanged).
+// "sinema" = warm slice-of-life film look: soft toon light ramp, ink outlines, sepia grade, handheld camera on every
+// shot, breathing / idle motion, lip flap on dialogue, minimal subtitles, name cards and an end card.
+// Set once by makeWorld() before any material is built; read by the engine, avatar, director and captions.
+import * as THREE from "three";
+
+export type Gaya = "kotak" | "sinema";
+let current: Gaya = "kotak";
+export const setGaya = (g: string | undefined) => { current = g === "sinema" ? "sinema" : "kotak"; };
+export const gaya = (): Gaya => current;
+export const sinema = () => current === "sinema";
+
+// "tampilan": the character and picture look. "baru" (default) = the tall blocky toy people with sculpted hair, bold faces, candy
+// colours, closer camera and 1–2-word centred captions. "klasik" = the look of every film made before it (slim
+// figures, pale grade, lower captions), kept so those films can be rendered again exactly as they were.
+// Set together with the gaya by makeWorld() before anything is built.
+export type Tampilan = "baru" | "klasik";
+let look: Tampilan = "baru";
+export const setTampilan = (t: string | undefined) => { look = t === "klasik" ? "klasik" : "baru"; };
+export const klasik = () => look === "klasik";
+// candy colours for the new look: lift the saturation of a set / prop colour a little (greys and near-whites stay)
+const _c = new THREE.Color(), _h = { h: 0, s: 0, l: 0 };
+export const pop = (hex: string, k = 0.22) => { if (look === "klasik" || current === "sinema") return hex; _c.set(hex).getHSL(_h); if (_h.s < 0.12) return hex; _c.setHSL(_h.h, Math.min(1, _h.s + (1 - _h.s) * k), _h.l); return "#" + _c.getHexString(); };
+
+// ---- KISAH toon light (sinema): patch any lit three.js material (Standard / Physical). The light that falls on the
+// surface is reduced to one number — the luminance a white matte surface would show — and run through an eased ramp
+// (0.36 … 1.12): below it the surface shows its own colour times a warm shade tint, above it the plain colour. No
+// highlights, no tinted light: a surface is its colour or its warm shadow colour, with a soft edge between them.
+// Numbers measured from the reference look; the engine's sinema lights are white and set to match (kisahLight).
+export const SHADE = [0.64, 0.54, 0.47] as const;
+const TOON_GLSL = `
+  {
+    vec3 kLit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+    float kB = max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+    float kT = clamp((dot(kLit, vec3(0.2126, 0.7152, 0.0722)) / kB - 0.36) / 0.76, 0.0, 1.0); kT = kT * kT * (3.0 - 2.0 * kT);
+    reflectedLight.directDiffuse = mix(diffuseColor.rgb * vec3(${SHADE.join(", ")}), diffuseColor.rgb, kT);
+    reflectedLight.indirectDiffuse = vec3(0.0); reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);
+  }
+`;
+export const toonify = (m: THREE.Material) => {
+  const mm = m as THREE.MeshStandardMaterial;
+  if (!(mm as any).isMeshStandardMaterial || (mm.userData as any).toon) return;
+  (mm.userData as any).toon = true;
+  const prev = mm.onBeforeCompile?.bind(mm);
+  const prevKey = mm.customProgramCacheKey?.bind(mm);
+  mm.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n" + TOON_GLSL);
+  };
+  mm.customProgramCacheKey = () => (prevKey ? prevKey() : "") + "|toon";
+  mm.metalness = 0; // the ramp reads the matte light; a metal would lose its colour
+  if ((mm as any).isMeshPhysicalMaterial) { const p = mm as THREE.MeshPhysicalMaterial; p.clearcoat = 0; p.sheen = 0; }
+  mm.needsUpdate = true;
+};
+export const toonifyAll = (root: THREE.Object3D) => root.traverse((o) => {
+  const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+  (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => m && toonify(m));
+});
+
+// light for the sinema look: the set keeps its sun direction; strength and colour are replaced by white lights that
+// give the ramp its measured input — matte luminance = slope × N·L + ambient (day 1.025 / 0.211).
+const KL_ = { siang: [1.025, 0.211], sore: [0.8, 0.19], malam: [0.42, 0.15] } as const;
+export const kisahLight = <L extends { sunColor: string; hemiSky: string; hemiGround: string; hemi: number; sun: number; exposure: number; fog: string; fogNear: number; fogFar: number; sky: string }>(L: L): L => {
+  const [s, a] = KL_[L.sky === "malam" ? "malam" : L.sky === "sore" ? "sore" : "siang"];
+  return { ...L, sunColor: "#ffffff", sun: s * Math.PI, hemiSky: "#ffffff", hemiGround: "#ffffff", hemi: a * Math.PI, exposure: 1, fogNear: 1e5, fogFar: 2e5 };
+};
+
+// smooth pseudo-noise (sum of sines) — deterministic in t, so any frame renders the same
+export const wobble = (t: number, seed: number, f = 1) =>
+  Math.sin(t * 0.91 * f + seed * 1.3) * 0.55 + Math.sin(t * 1.73 * f + seed * 2.7) * 0.3 + Math.sin(t * 3.37 * f + seed * 4.1) * 0.15;
+
+==== 35545 project/src/kotak/kisah/kamera.ts
+// KISAH camera director (sinema): frames every shot the way the hand-directed films of this look are shot — a wide
+// lens (17–36 mm) close to the face, the type of shot chosen per sentence, the face always towards the lens, nothing
+// between lens and face (rays against the set's own geometry, thin posts included), the head clear of the caption
+// band, and on every shot a slow eased move + a fine handheld sway + a touch of dutch tilt; the camera follows a
+// walker and punches in on the word of a reveal. One decision per shot (taken at its middle, cached), then a pure
+// function of time. Distances are written in metres of the figure's own scale (M = world units per metre).
+import * as THREE from "three";
+
+export type KShot = { t0: number; t1: number; kamera: string; fokus?: string; scene: number; k: number };
+export type KEvent = { t: number; siapa?: string; wajah?: string; aksi?: string };
+export type KCam = { pos: THREE.Vector3; tgt: THREE.Vector3; fov: number; ap: number; roll: number; asli: true; up?: THREE.Vector3 };
+export type KCtx = {
+  M: number;                                                     // world units per model metre
+  head: (id: string, t: number) => THREE.Vector3 | null;         // where the lens aims: between the eyes
+  yaw: (id: string, t: number) => number;                        // facing (0 = +z)
+  moving: (id: string, t: number) => boolean;
+  people: (scene: number) => string[];                           // the named people of the scene
+  blockers: (t: number, except: string | null, scene: number) => THREE.Vector3[]; // heads / chests of everyone else, crowd included
+  solid: (scene: number) => THREE.Object3D;                      // the set, for sight lines
+  bounds: (scene: number) => { x0: number; x1: number; z0: number; z1: number; y1: number; ox: number; oz: number } | null;
+  events: (scene: number) => KEvent[];
+  shots: KShot[];
+  brim?: (id: string) => boolean;                                 // a wide hat (caping): from above it hides the face
+  bow?: (id: string, t: number) => number;                        // how far the body bows forward (rad): the head moves with it
+  benda: (sh: KShot) => THREE.Vector3 | null;                    // the thing this shot's words are about (an empty seat…), when it is not a person
+  stage: (scene: number) => THREE.Vector3;                       // the middle of the place
+  setAt: (scene: number, t: number) => void;                     // put the set's own moving things (cars, a fan) at time t
+  inside: (scene: number, p: THREE.Vector3) => boolean;           // the point lies inside a piece of furniture / a stall
+  given: (scene: number) => boolean;                             // the story wrote `kamera` for this scene
+  first: (sh: KShot) => boolean;                                 // first shot in a new place
+  act: (id: string, t: number) => string; face: (id: string, t: number) => string;
+  talks: (id: string, a: number, b: number) => number;           // first moment the person speaks in [a, b), or -1
+  card: (sh: KShot) => boolean;                                  // a name card lies over the upper third during this shot
+  teman?: (sh: KShot) => string | null;                          // the other person this shot's words involve (acts, speaks or is named), if they are in the scene
+};
+type Kind = "dekat" | "sedang" | "rendah" | "lebar" | "bahu" | "atas" | "dua";
+// lens (mm, 36 mm tall frame), share of the frame height the head takes, lens height against the eyes (m), where the eyes sit (0 top … 1 bottom)
+const KIND: Record<Kind, { lens: number; frac: number; dh: number; eye: number }> = {
+  dekat: { lens: 32, frac: 0.36, dh: 0.03, eye: 0.4 }, sedang: { lens: 24, frac: 0.21, dh: -0.2, eye: 0.36 }, rendah: { lens: 18, frac: 0.19, dh: -0.58, eye: 0.36 },
+  lebar: { lens: 24, frac: 0.1, dh: 0.35, eye: 0.42 }, bahu: { lens: 30, frac: 0.27, dh: 0.06, eye: 0.4 }, atas: { lens: 24, frac: 0.2, dh: 0.75, eye: 0.44 },
+  dua: { lens: 24, frac: 0.2, dh: -0.05, eye: 0.38 }, // two people in one picture: the subject and whoever the moment is shared with
+};
+const HEAD = 0.44; // m, the figure's head height
+const STRONG = new Set(["kaget", "takut", "marah", "nangis", "syok", "teriak", "malu", "kagum", "ketawa", "lega"]);
+const WRY = new Set(["sombong", "licik", "bingung", "jijik", "kaget", "takut", "marah", "syok", "malu"]);
+const hsh = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+const smooth = (a: number, b: number, t: number) => ease((t - a) / (b - a));
+const rc = new THREE.Raycaster();
+
+type Plan = { kind: Kind; lens: number; pos: THREE.Vector3; aim: THREE.Vector3; head0: THREE.Vector3; axis0: THREE.Vector3; subj: string; roll: number; push: number; slide: THREE.Vector3; follow: boolean; punch: number; ok: boolean; why: string };
+export const KISAH_LOG: { k: number; t0: number; kind: string; ok: boolean; why: string }[] = [];
+
+export const buatKamera = (c: KCtx) => {
+  const M = c.M, cache = new Map<number, Plan | null>(), ready = new Set<number>();
+  const lists = new Map<THREE.Object3D, THREE.Object3D[]>(), kaca = new Map<THREE.Object3D, THREE.Object3D[]>();
+  const tembus = (from: THREE.Vector3, to: THREE.Vector3, solid: THREE.Object3D) => { // glass, a pane, a net between lens and face
+    let ls = kaca.get(solid); if (!ls) { ls = []; solid.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh) return; const m = (Array.isArray(me.material) ? me.material[0] : me.material) as THREE.Material | undefined; if (m && m.transparent && m.opacity > 0.08 && m.visible !== false) ls!.push(me); }); kaca.set(solid, ls); }
+    if (!ls.length) return false; const d = to.clone().sub(from), len = d.length(); rc.set(from, d.normalize()); rc.near = 0.02; rc.far = len - 0.04 * M; return rc.intersectObjects(ls, false).length > 0;
+  };
+  const clear = (from: THREE.Vector3, to: THREE.Vector3, solid: THREE.Object3D) => {
+    const d = to.clone().sub(from), len = d.length(); if (len < 0.05) return true;
+    let ls = lists.get(solid);
+    if (!ls) { ls = []; solid.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh) return; const m = (Array.isArray(me.material) ? me.material[0] : me.material) as THREE.Material | undefined; if (m && !m.transparent && m.visible !== false) ls!.push(me); }); lists.set(solid, ls); }
+    rc.set(from, d.normalize()); rc.near = 0.02; rc.far = len - 0.04 * M;
+    return rc.intersectObjects(ls, false).length === 0;
+  };
+  // how much of the picture is covered by things nearer than the subject (a crate, a counter, a post): 0 … 1
+  const tutup = (pos: THREE.Vector3, aim: THREE.Vector3, jarak: number, lens: number, solid: THREE.Object3D, sampai = 0.58) => {
+    const ls = lists.get(solid) ?? [], view = aim.clone().sub(pos).normalize(), rt = new THREE.Vector3().crossVectors(view, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(rt, view), tv = 18 / lens, th = tv * 0.5625;
+    let n = 0, tot = 0; rc.near = 0.01;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) { const dv = view.clone().addScaledVector(rt, ((i + 0.5) / 3 - 1) * th).addScaledVector(up, (1 - (j + 0.5) / 4) * tv).normalize(); rc.set(pos, dv); rc.far = jarak * sampai; const h = rc.intersectObjects(ls, false)[0]; tot++; if (h && h.point.y > 0.08 * M) n++; }
+    return n / tot;
+  };
+  const decide = (sh: KShot, kindIn: Kind, subj: string): Plan | null => {
+    const mid = (sh.t0 + sh.t1) / 2, times = [sh.t0 + Math.min(0.2, (sh.t1 - sh.t0) * 0.2), mid, sh.t1 - Math.min(0.2, (sh.t1 - sh.t0) * 0.2)];
+    const hx = c.head(subj, mid); if (!hx) return null;
+    const facing = (id: string, tt: number) => { const y = c.yaw(id, tt); return new THREE.Vector3(Math.sin(y), 0, Math.cos(y)); };
+    const bow = c.bow ? c.bow(subj, mid) : 0; // a bowed body carries the big head forward and turns the face down
+    if (bow > 0.02) hx.addScaledVector(facing(subj, mid), Math.sin(bow) * 0.5 * M).add(new THREE.Vector3(0, -(1 - Math.cos(bow)) * 0.5 * M, 0));
+    const hm = hx.clone().addScaledVector(facing(subj, mid), 0.17 * M * Math.cos(bow * 1.6)).add(new THREE.Vector3(0, -0.17 * M * Math.sin(bow * 1.6), 0)); // the face, not the middle of the big head
+    const card = c.card(sh);
+    const turun = bow > 0.1 ? 0.4 : ["sedih", "nangis", "baca", "main_hp"].includes(c.act(subj, mid)) ? 0.22 : 0; // how far the face is turned down
+    const mulut = hx.clone().addScaledVector(facing(subj, mid), (0.17 * Math.cos(turun) - 0.12 * Math.sin(turun) + 0.22 * Math.sin(turun)) * M).add(new THREE.Vector3(0, -(0.17 * Math.sin(turun) + 0.12 * Math.cos(turun) + 0.22 * (1 - Math.cos(turun))) * M, 0));
+    const solid = c.solid(sh.scene), B = c.bounds(sh.scene), others = c.people(sh.scene).filter((x) => x !== subj && c.head(x, mid));
+    const side0 = hsh(sh.k * 3.7 + 1) > 0.5 ? 1 : -1, yawM = c.yaw(subj, mid), evs = c.events(sh.scene).filter((e) => e.siapa === subj && e.t > sh.t0 + 0.2 && e.t < sh.t1 - 0.25);
+    const strong = evs.find((e) => STRONG.has(e.wajah ?? "") || e.aksi === "kaget"), said = c.talks(subj, sh.t0 + 0.25, sh.t1 - 0.3);
+    const punch = strong ? strong.t : said > 0 && kindIn === "dekat" ? said : -1;
+    const wry = WRY.has(c.face(subj, mid)) || c.act(subj, mid) === "pinggang";
+    const follow = c.moving(subj, mid) || c.moving(subj, sh.t0 + 0.3);
+    const pv = c.shots[sh.k - 1], prevPl = pv && pv.scene === sh.scene && pv.fokus === subj && !c.benda(pv) ? planOf(pv) : null;
+    c.setAt(sh.scene, mid); // (the shot before was decided with the set at its own middle)
+    const brim = !!c.brim?.(subj);
+    const bowed = ["tunduk", "sedih", "nangis", "baca", "main_hp"].includes(c.act(subj, mid)); // the face looks down: the lens comes in lower
+    const blk = times.flatMap((tt) => c.blockers(tt, subj, sh.scene)); // the others at the start, the middle and the end: someone may walk through
+    // the second person of a two-shot: the one the words involve, else whoever is nearest (a desk mate, the seller across the counter)
+    const byDist = others.map((o) => ({ o, d: c.head(o, mid)!.distanceTo(hx) })).sort((a, b) => a.d - b.d), tm = c.teman?.(sh) ?? null;
+    const mate = tm && byDist.some((q) => q.o === tm && q.d < 3.4 * M) ? tm : byDist[0] && byDist[0].d < 3.2 * M ? byDist[0].o : undefined;
+    const mateOk = !!mate && !c.moving(mate, mid) && !c.moving(mate, sh.t0 + 0.3); // someone still walking in is not framed as the second of a pair
+    const trial = (kind: Kind, relax: number): Plan | null => {
+      const K = { ...KIND[kind] }; if (card) K.eye = Math.max(K.eye, 0.5); let best: Plan | null = null, bestS = 1e9;
+      const pool: { s: number; p: Plan }[] = [];
+      const lensSet = kind === "dekat" ? [32, 28, 36] : kind === "sedang" ? [24, 28, 20] : kind === "rendah" ? [18, 20, 17] : kind === "bahu" ? [30, 26, 34] : kind === "dua" ? [24, 20, 28] : [24, 22, 28];
+      const partner = kind === "bahu" ? byDist[0]?.o : kind === "dua" ? (mateOk ? mate : undefined) : undefined;
+      if ((kind === "bahu" || kind === "dua") && !partner) return null;
+      const hp2 = kind === "dua" ? c.head(partner!, mid)!.clone().addScaledVector(facing(partner!, mid), 0.17 * M) : null; // the second face of a two-shot
+      const heads = kind === "lebar" ? [hm, ...others.map((x) => c.head(x, mid)!)] : [hm];
+      let cen = heads.reduce((q, v) => q.add(v.clone()), new THREE.Vector3()).multiplyScalar(1 / heads.length);
+      let spread = Math.max(0, ...heads.map((h) => h.distanceTo(cen)));
+      if (spread > 1.9 * M) { cen = hm.clone(); spread = 0; } // people far apart (one still walking in): the wide is the subject's
+      const azs = kind === "lebar" ? [0.3, -0.3, 0.7, -0.7, 0, 1.1, -1.1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7, Math.PI] : kind === "bahu" ? [1, -1] : kind === "dua" ? [0.3, -0.3, 0, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2] : [0.38, -0.38, 0.62, -0.62, 0.16, -0.16, 0.9, -0.9, 0, 1.15, -1.15];
+      const els = bowed && kind !== "lebar" && kind !== "atas" ? [-0.22, 0, 0.28, 0.5] : kind === "dekat" ? [0, 0.28, 0.52] : kind === "sedang" ? [0, 0.3, 0.6] : kind === "lebar" ? [0, 0.45, 0.95] : kind === "bahu" ? [0, 0.25] : kind === "atas" ? [0, 0.25] : kind === "dua" ? [0, 0.25, 0.5] : [0, 0.18]; // lift the lens over what stands in front (a counter, its goods)
+      for (const lens of lensSet) { for (const el of els) for (const dk of kind === "dekat" || kind === "bahu" ? [1, 1.15, 1.35, 0.9] : kind === "dua" ? [1, 1.15, 0.9, 1.35, 1.6] : kind === "lebar" ? [1, 0.86, 0.72, 0.6, 0.5, 1.2] : [1, 0.86, 1.2, 0.72, 1.45]) for (const a0 of azs) {
+        const tanV = 18 / lens, tanH = tanV * 0.5625;
+        let pos: THREE.Vector3, aimAt: THREE.Vector3, dist: number;
+        if (kind === "bahu") {
+          const hp = c.head(partner!, mid)!, to = hm.clone().sub(hp).setY(0); const L = to.length(); if (L < 0.5 * M) return null; to.normalize();
+          const sd = new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(a0 * side0);
+          pos = hp.clone().addScaledVector(to, -0.7 * M * dk).addScaledVector(sd, 0.5 * M).add(new THREE.Vector3(0, (0.12 + el) * M, 0)); aimAt = hm; dist = pos.distanceTo(hm);
+          if (pos.clone().sub(hm).normalize().angleTo(pos.clone().sub(hp).normalize()) < 0.42) continue; // the shoulder in front must stay at the edge of the frame
+        } else if (kind === "dua") {
+          // both faces in the picture: the lens in front of the subject, far enough that the two heads fit side by side
+          const c2 = hm.clone().lerp(hp2!, 0.5), az = yawM + a0 * side0, dir = new THREE.Vector3(Math.sin(az), 0, Math.cos(az)), r2 = new THREE.Vector3(dir.z, 0, -dir.x);
+          dist = Math.max((HEAD * M) / (K.frac * 2 * tanV), (Math.abs(hp2!.clone().sub(hm).dot(r2)) / 2 + 0.36 * M) / tanH) * dk;
+          pos = c2.clone().addScaledVector(dir, dist); pos.y = c2.y + (K.dh * dk + el) * M; aimAt = c2;
+        } else {
+          const az = yawM + a0 * side0, dir = new THREE.Vector3(Math.sin(az), 0, Math.cos(az));
+          dist = kind === "lebar" ? Math.max(2.4 * M, ((spread + 0.9 * M) / tanH) * 1.05) * dk : ((HEAD * M) / (K.frac * 2 * tanV)) * dk;
+          pos = (kind === "lebar" ? cen : hm).clone().addScaledVector(dir, dist); pos.y = (kind === "lebar" ? cen.y : hm.y) + (K.dh * (kind === "rendah" ? 1 : dk) + el) * M;
+          aimAt = kind === "lebar" ? cen : hm;
+        }
+        if (pos.y < 0.12 * M) pos.y = 0.12 * M;
+        if (B) { if (pos.x < B.ox + B.x0 + 0.1 * M || pos.x > B.ox + B.x1 - 0.1 * M || pos.z < B.oz + B.z0 + 0.1 * M || pos.z > B.oz + B.z1 - 0.1 * M || pos.y > B.y1 - 0.1 * M) continue; }
+        const d3 = pos.distanceTo(aimAt), aim = aimAt.clone().add(new THREE.Vector3(0, -d3 * tanV * (1 - 2 * K.eye), 0)); // eyes at K.eye of the frame height
+        let s = els.indexOf(el) * 1.3 + Math.abs(dk - 1) * (dk < 1 ? 6 : 3) + (lens === lensSet[0] ? 0 : 0.6) + azs.indexOf(a0) * (kind === "lebar" ? 0.25 : 0.35), bad = "";
+        // the face towards the lens, at the start, the middle and the end of the shot
+        for (const tt of times) { const h = c.head(subj, tt) ?? hm, v = pos.clone().sub(h).setY(0).normalize(), y = c.yaw(subj, tt), ang = Math.acos(Math.min(1, Math.max(-1, v.x * Math.sin(y) + v.z * Math.cos(y))));
+          const lim = kind === "lebar" ? 1.2 : kind === "dua" ? 1.3 : 1.0; if (ang > lim + relax * (follow ? 0.5 : 0.3)) { s += 40 + ang * 10; bad = "wajah tidak menghadap lensa"; } else s += Math.max(0, ang - 0.55) * (relax && !follow ? 12 : 6); } // (someone walking may be followed from the side)
+        // nothing between the lens and the face: centre, both cheeks, brow, chin
+        const view = aim.clone().sub(pos).normalize(), rt = new THREE.Vector3().crossVectors(view, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(rt, view);
+        const r = 0.2 * M; let hit = 0;
+        for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, r * 0.9], [0, -r * 0.9]]) if (!clear(pos, hm.clone().addScaledVector(rt, dx).addScaledVector(up, dy), solid)) hit++;
+        for (const dx of [r * 1.6, -r * 1.6]) if (!clear(pos, hm.clone().addScaledVector(rt, dx), solid)) s += 2.5; // something close beside the face: better not
+        if (!hit && (!clear(pos, mulut, solid) || !clear(pos, mulut.clone().add(new THREE.Vector3(0, -0.08 * M, 0)), solid))) { s += 16; bad ||= "mulut di balik benda"; } // the goods on a counter in front of a lowered face
+        if (hit) { s += 30 + hit * 8; bad ||= "ada benda di depan wajah"; }
+        else if (tembus(pos, hm, solid)) { s += 14; bad ||= "wajah di balik kaca"; }
+        // a walker the lens follows: the line stays free (and not behind glass) along the way
+        if (follow && !hit) for (const tt of times) { const ht = c.head(subj, tt); if (!ht) continue; const dlt = ht.clone().sub(hx), pT = pos.clone().addScaledVector(dlt, 0.7), fT = hm.clone().add(dlt); if (!clear(pT, fT, solid)) { s += 22; bad ||= "benda lewat di depan wajah saat berjalan"; break; } if (tembus(pT, fT, solid)) { s += 14; bad ||= "wajah lewat di balik kaca"; break; } }
+        if (kind === "lebar") for (const h of heads) if (h !== hm && !clear(pos, h, solid)) s += 5; // the others in a wide: better seen, not required
+        // nothing right against the lens (a table leg, a post): five short rays into the picture
+        { let dekatLensa = false; rc.near = 0.01; for (const [ax, ay] of [[0, 0], [0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6], [0, 0.7], [0, -0.7], [0.7, 0], [-0.7, 0]]) { const dv = view.clone().addScaledVector(rt, ax * tanH).addScaledVector(up, ay * tanV).normalize(); rc.set(pos, dv); rc.far = 0.55 * M; if (rc.intersectObjects(lists.get(solid) ?? [], false).length) { dekatLensa = true; break; } } if (dekatLensa) { s += 26; bad ||= "ada benda menempel lensa"; } }
+        if (c.inside(sh.scene, pos)) { s += 28; bad ||= "lensa di dalam benda"; }
+        else { rc.set(pos, new THREE.Vector3(0, 1, 0)); rc.near = 0.01; rc.far = 0.45 * M; if (rc.intersectObjects(lists.get(solid) ?? [], false).length) { s += 28; bad ||= "lensa di bawah benda"; } } // under a counter, a table, a shelf
+        // the body below the face: better nothing thin across it (a table leg in a low hero shot)
+        if (kind === "lebar") { for (const dy of [0.3, 0.5]) if (!clear(pos, hx.clone().add(new THREE.Vector3(0, -dy * M, 0)), solid)) s += 1.6; // a desk or counter across the subject: the lens goes up or round
+          for (const o of others) { const ho = c.head(o, mid)!, v = pos.clone().sub(ho).setY(0).normalize(), y = c.yaw(o, mid); if (v.x * Math.sin(y) + v.z * Math.cos(y) < -0.35) s += 2.5; } } // the others' backs: better not
+        if (kind !== "lebar") for (const dy of [0.3, 0.5, 0.7]) for (const dx of [0, 0.14, -0.14]) if (!clear(pos, hx.clone().add(new THREE.Vector3(0, -dy * M, 0)).addScaledVector(rt, dx * M), solid)) s += kind === "rendah" ? 2.2 : 0.22;
+        // a face that looks down is lost from above
+        if (bowed) { const up1 = (pos.y - hm.y) / M - 0.1; if (up1 > 0) { s += 40 * up1; if (up1 > 0.3) bad ||= "wajah menunduk, lensa di atas"; } }
+        else if (brim && kind !== "lebar") { const up1 = (pos.y - hm.y) / pos.distanceTo(hm) - 0.08; if (up1 > 0) { s += 60 * up1; if (up1 > 0.22) bad ||= "topi lebar menutup wajah dari atas"; } }
+        // a wide still shows its subject: not a speck, not at the very edge
+        if (kind === "lebar") { const rel = hm.clone().sub(pos), dz = rel.dot(view); if ((HEAD * M) / (2 * dz * tanV) < 0.075) { s += 18; bad ||= "subjek terlalu kecil"; } if (Math.abs(rel.dot(rt) / (dz * tanH)) > 0.62) { s += 14; bad ||= "subjek di tepi gambar"; } }
+        // over the shoulder: the head in front stays in the outer third
+        if (kind === "bahu" && partner) { const hp = c.head(partner, mid)!, rel = hp.clone().sub(pos), dz = Math.max(0.05, rel.dot(view)); const xn = Math.abs(rel.dot(rt) / (dz * tanH)), wn = (0.3 * M) / (dz * tanH); if (xn < 0.7 || xn - wn < 0.45) { s += 18; bad ||= "kepala depan menutup gambar"; } }
+        // a two-shot: both heads inside the picture and apart, the second face seen if it can be, neither a giant in front of the other
+        if (kind === "dua") {
+          const scr = (p: THREE.Vector3) => { const rel = p.clone().sub(pos), dz = Math.max(0.05, rel.dot(view)); return { x: rel.dot(rt) / (dz * tanH), y: rel.dot(up) / (dz * tanV), dz, w: (0.3 * M) / (dz * tanH) }; };
+          const a = scr(hm), b = scr(hp2!);
+          for (const q of [a, b]) { const out = Math.abs(q.x) + q.w * 0.8 - 1; if (out > 0) s += 14 * out + 2; if (Math.abs(q.x) > 0.98 || q.dz < 0.2) { s += 20; bad ||= "tokoh kedua keluar gambar"; } if (q.y < -0.62) s += 8; if (q.y > 0.8) s += 12; }
+          if (b.dz < 0.8 * M) { s += 30; bad ||= "tokoh kedua menempel lensa"; }
+          const big = a.dz / b.dz; if (big > 1.7) s += (big - 1.7) * 14; else if (big < 0.6) s += (0.6 - big) * 10; // the second head much bigger than the subject's: the subject is lost behind it
+          if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.95 && (Math.abs(a.y - b.y) < 0.35 || b.dz < a.dz * 0.8)) { s += 24; bad ||= "tokoh kedua menutup subjek"; }
+          if (!clear(pos, hp2!, solid)) s += 7;
+          const yp = c.yaw(partner!, mid), vp = pos.clone().sub(hp2!).setY(0).normalize(), angP = Math.acos(Math.min(1, Math.max(-1, vp.x * Math.sin(yp) + vp.z * Math.cos(yp)))); s += angP > 1.9 ? 3.5 : Math.max(0, angP - 0.9) * 2.5; // the second face towards the lens too when the place allows it; over the shoulder otherwise
+          if (angP > 1.6 && (Math.abs(b.x) < 0.5 || big > 1.6)) { s += 22; bad ||= "punggung tokoh kedua menutup gambar"; } // seen from behind, the second person stays small and at the side
+        }
+        // not the same picture as the shot before (same person, same type, same side)
+        if (kind === "dua") for (let j = sh.k - 1, n = 0; j >= 0 && c.shots[j].scene === sh.scene && n < 2; j--) { const q = cache.get(j); if (!q || q.kind !== "dua") continue; n++; // the two-shots of one scene are not all the same picture either
+          const a1 = pos.clone().sub(aimAt).setY(0).normalize(), a2 = q.pos.clone().sub(q.aim).setY(0).normalize(); if (a1.dot(a2) > 0.8 && Math.abs(pos.y - q.pos.y) < 0.3 * M) s += n === 1 ? 10 : 6; }
+        else if (prevPl && prevPl.kind === kind && prevPl.subj === subj) { const a1 = pos.clone().sub(hm).setY(0).normalize(), a2 = prevPl.pos.clone().sub(prevPl.head0).setY(0).normalize(); if (a1.dot(a2) > 0.9 && Math.abs(pos.y - prevPl.pos.y) < 0.2 * M) s += 9; }
+        // other people: not in the line (the partner of an over-the-shoulder shot stays at the edge), not against the lens
+        let dekatOrang = false;
+        for (const b of blk) {
+          const ab = hm.clone().sub(pos), u = b.clone().sub(pos).dot(ab) / ab.lengthSq(), near = b.distanceTo(pos.clone().addScaledVector(ab, Math.min(1, Math.max(0, u))));
+          if (b.distanceTo(pos) < 0.42 * M) { s += 50; bad ||= "lensa menempel orang lain"; }
+          if (u > 0.03 && u < 0.97) { const need = (kind === "bahu" ? 0.36 : 0.3) * M; if (near < need) { s += 35; bad ||= "orang lain menutup wajah"; } else if (kind !== "bahu" && kind !== "lebar" && kind !== "dua" && near < need * 1.5) dekatOrang = true; }
+        }
+        if (dekatOrang) s += 3; // someone close beside the line: better not (once, however many points of them are near)
+        // the head clear of the caption band (72 % of the height): the chin above 64 %
+        const chin = hm.clone().add(new THREE.Vector3(0, -0.24 * M, 0)), rel = chin.clone().sub(pos), yv = 0.5 - rel.dot(up) / (rel.dot(view) * tanV) / 2; if (kind !== "lebar" && yv > 0.65) { s += 20; bad ||= "wajah di pita caption"; }
+        pool.push({ s, p: { kind, lens, pos, aim, head0: hm.clone(), axis0: hx.clone(), subj, roll: 0, push: 0, slide: new THREE.Vector3(), follow, punch, ok: !bad, why: bad } });
+      }
+      if (pool.some((q) => q.s < 3)) break; // good enough with this lens
+      }
+      // the best few are checked for a covered picture (costly), then the best of those wins
+      pool.sort((a, b) => a.s - b.s);
+      for (const q of pool.slice(0, 10)) { const f = tutup(q.p.pos, q.p.aim, q.p.pos.distanceTo(q.p.head0), q.p.lens, solid, kind === "lebar" ? 0.93 : 0.58); /* a wide: the desk or counter right in front of its subject counts too */ let s2 = q.s + f * 22; if (f > 0.33) { s2 += 30; if (q.p.ok) { q.p.ok = false; q.p.why = "latar depan menutup gambar"; } } if (s2 < bestS) { bestS = s2; best = q.p; } }
+      return best;
+    };
+    const order: Kind[] = bowed ? (bow > 0.15 ? ["sedang", "rendah", "lebar"] : [kindIn === "atas" || kindIn === "lebar" ? "sedang" : kindIn, "sedang", "rendah", "lebar"]) : kindIn === "dua" ? ["dua", "bahu", "sedang", "dekat", "lebar"] : kindIn === "bahu" ? ["bahu", "dua", "dekat", "sedang", "lebar"] : kindIn === "dekat" ? ["dekat", "sedang", "atas", "lebar"] : kindIn === "rendah" ? ["rendah", "sedang", "dekat", "lebar"] : kindIn === "atas" ? ["atas", "sedang", "dekat", "lebar"] : kindIn === "lebar" ? ["lebar", "sedang", "atas"] : ["sedang", "dekat", "atas", "lebar"];
+    let pl: Plan | null = null;
+    for (const relax of [0, 1]) { for (const k of order) { const p = trial(k, relax); if (p && (!pl || (p.ok && !pl.ok))) pl = p; if (pl?.ok) break; } if (pl?.ok) break; }
+    if (!pl) return null;
+    // the move: an eased push or slide, more on a held shot; dutch tilt, stronger on a wry / tense moment and on a low hero angle
+    const h1 = hsh(sh.k * 7.1 + 3), h2 = hsh(sh.k * 5.3 + 9), sgn = h2 > 0.5 ? 1 : -1;
+    pl.roll = sgn * (pl.kind === "lebar" ? h1 * 1.2 : wry ? 3 + h1 * 3.5 : pl.kind === "rendah" ? 2 + h1 * 2 : hsh(sh.k * 9.7) > 0.5 ? 2 + h1 * 1.5 : h1 * 0.8); // a tilt on the wry / tense moment, a touch on some others
+    pl.push = pl.kind === "lebar" ? 0.05 + h1 * 0.04 : 0.07 + h1 * 0.06;
+    const v = pl.aim.clone().sub(pl.pos).normalize(), rt = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize();
+    if (h1 > 0.45) pl.slide.copy(rt).multiplyScalar((hsh(sh.k * 2.9) > 0.5 ? 1 : -1) * 0.07 * M).add(new THREE.Vector3(0, (h2 - 0.5) * 0.05 * M, 0));
+    return pl;
+  };
+  /** the type of shot when the story does not name one: from what the sentence does */
+  const pick = (sh: KShot, subj: string, prev: string): Kind => {
+    const mid = (sh.t0 + sh.t1) / 2, n = c.people(sh.scene).filter((x) => c.head(x, mid)).length, evs = c.events(sh.scene).filter((e) => e.siapa === subj && e.t >= sh.t0 && e.t < sh.t1);
+    if (c.first(sh)) return "lebar";
+    if (c.moving(subj, mid)) return "sedang";
+    // someone close by, or someone the words involve: the picture may hold two people (it need not show one alone)
+    const hs = c.head(subj, mid), tm = c.teman?.(sh) ?? null, bowed = ["tunduk", "nangis", "baca", "main_hp"].includes(c.act(subj, mid));
+    const near2 = !bowed && !!hs && c.people(sh.scene).some((x) => { if (x === subj) return false; const h = c.head(x, mid); return !!h && h.distanceTo(hs) < (x === tm ? 3.4 : 3.2) * M && !c.moving(x, mid); });
+    if (evs.some((e) => STRONG.has(e.wajah ?? "") || e.aksi === "kaget") || STRONG.has(c.face(subj, mid))) return "dekat";
+    if (near2 && tm && prev !== "dua") return "dua";
+    if (c.act(subj, mid) === "pinggang" || c.face(subj, mid) === "sombong" || c.act(subj, mid) === "sorak") return "rendah";
+    if (c.talks(subj, sh.t0, sh.t1) >= 0) return near2 && prev !== "dua" ? "dua" : n > 1 && prev !== "bahu" ? "bahu" : "dekat";
+    const cyc: Kind[] = near2 ? ["dua", "dekat", "dua", "sedang", "dua", "rendah"] : ["dekat", "sedang", "rendah", "sedang", "dekat", "atas"]; let k = cyc[sh.k % cyc.length]; if (k === prev) k = cyc[(sh.k + 1) % cyc.length]; return k;
+  };
+  const planOf = (sh: KShot): Plan | null => { let pl = cache.get(sh.k); if (pl !== undefined) return pl; const want = (wantOf(sh.k) || "sedang") as Kind; const w2: Kind = c.card(sh) && (want === "dekat" || want === "bahu" || want === "atas") ? "rendah" : want; pl = decide(sh, w2, sh.fokus!); cache.set(sh.k, pl); return pl; };
+  // a shot of a thing the sentence is about (an empty seat): from the room's side, a little high, a slow push
+  const bCache = new Map<number, { pos: THREE.Vector3; tgt: THREE.Vector3; roll: number } | null>();
+  const bendaCam = (sh: KShot, t: number, tgt: THREE.Vector3): KCam | null => {
+    let b = bCache.get(sh.k);
+    if (b === undefined) {
+      c.setAt(sh.scene, (sh.t0 + sh.t1) / 2);
+      const solid = c.solid(sh.scene), B = c.bounds(sh.scene), toStage = c.stage(sh.scene).clone().sub(tgt).setY(0), base = Math.atan2(toStage.x, toStage.z), lens = 28, sd = hsh(sh.k * 3.1) > 0.5 ? 1 : -1;
+      clear(tgt, tgt.clone().add(new THREE.Vector3(0, 0.1, 0)), solid); // (fills the mesh list)
+      let best: { pos: THREE.Vector3; s: number } | null = null;
+      let urut = 0; for (let j = sh.k - 1; j >= 0 && c.shots[j].scene === sh.scene && c.benda(c.shots[j]); j--) urut++; // the 2nd, 3rd shot of the same thing: another distance, height and side
+      const dP = [2.0, 1.45, 2.6][urut % 3], hP = [1.45, 1.1, 1.75][urut % 3], sP = urut % 2 ? -sd : sd;
+      const R = (tgt as any).r as number | undefined, kz = R ? Math.min(1.6, Math.max(1, R / (0.42 * M))) : 1; // a big thing ("sorot"): stand back by its size, height around its middle
+      for (const d of [2.0, 1.45, 2.6]) for (const hgt of [1.45, 1.1, 1.75]) for (const a0 of [0.35, -0.35, 0.75, -0.75, 0, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6]) {
+        const az = base + a0 * sP, pos = tgt.clone().add(new THREE.Vector3(Math.sin(az) * d * M * kz, 0, Math.cos(az) * d * M * kz)); pos.y = R ? tgt.y + (hgt - 1.35) * M * Math.min(kz, 2) : hgt * M;
+        if (B && (pos.x < B.ox + B.x0 || pos.x > B.ox + B.x1 || pos.z < B.oz + B.z0 || pos.z > B.oz + B.z1 || pos.y > B.y1)) continue;
+        let s = Math.abs(a0 - 0.35) * 1.2 + Math.abs(d - dP) * 3 + Math.abs(hgt - hP) * 3;
+        for (const [dx, dy] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.25], [0, -0.2]]) if (!clear(pos, tgt.clone().add(new THREE.Vector3(dx * M, dy * M, 0)), solid)) s += 9;
+        for (const [dx, dz] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) if (!clear(pos, tgt.clone().add(new THREE.Vector3(dx * M, -0.17 * M, dz * M)), solid)) s += 5; // the seat itself in view, not only the air above it (a desk in front hides the chair)
+        { // the thing, not the people near it: a head inside the picture costs, more so near its middle
+          const view = tgt.clone().sub(pos).normalize(), rt = new THREE.Vector3().crossVectors(view, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(rt, view), tv = 18 / lens, th = tv * 0.5625;
+          for (const h of c.blockers((sh.t0 + sh.t1) / 2, null, sh.scene)) { const rel = h.clone().sub(pos), dz = rel.dot(view); if (dz < 0.1) continue; const x = Math.abs(rel.dot(rt) / (dz * th)), y = Math.abs(rel.dot(up) / (dz * tv)); if (x < 1.25 && y < 1.2) s += (dz < pos.distanceTo(tgt) * 1.6 ? 7 : 2) * (x < 0.6 ? 1.6 : 1); }
+        }
+        if (c.inside(sh.scene, pos)) s += 30;
+        s += tutup(pos, tgt, pos.distanceTo(tgt), lens, solid) * 30;
+        if (!best || s < best.s) best = { pos, s };
+      }
+      b = best ? { pos: best.pos, tgt: tgt.clone(), roll: (hsh(sh.k * 5.3 + 9) > 0.5 ? 1 : -1) * (1 + hsh(sh.k * 7.1) * 1.5) } : null; bCache.set(sh.k, b); c.setAt(sh.scene, t);
+    }
+    if (!b) return null;
+    const k = (t - sh.t0) / Math.max(1e-6, sh.t1 - sh.t0), e = ease(k) * 0.85 + k * 0.15, hh = 0.004 * M;
+    const pos = b.pos.clone().lerp(b.tgt, 0.1 * (e - 0.3)).add(new THREE.Vector3((Math.sin(t * 1.31 + 0.4) + 0.5 * Math.sin(t * 2.9)) * hh, (Math.sin(t * 1.63 + 1.1) + 0.4 * Math.sin(t * 3.3)) * hh, Math.sin(t * 1.07 + 2.0) * hh));
+    return { pos, tgt: b.tgt.clone(), fov: (2 * Math.atan(18 / 28) * 180) / Math.PI, ap: 0, roll: b.roll + Math.sin(t * 0.8) * 0.25, asli: true };
+  };
+  const wants = new Map<number, Kind>();
+  const wantOf = (i: number): Kind | "" => { const sh = c.shots[i]; if (!sh || !sh.fokus || sh.kamera === "papan" || sh.kamera === "udara") return ""; let w = wants.get(i); if (w) return w;
+    if (c.given(sh.scene)) w = (KIND[sh.kamera as Kind] ? sh.kamera : "sedang") as Kind;
+    else { const p1 = wantOf(i - 1), p2 = wantOf(i - 2); w = pick(sh, sh.fokus, p1); if (w === p1 && w === p2) w = w === "dekat" ? (c.people(sh.scene).length > 1 ? "bahu" : "sedang") : w === "sedang" ? "dekat" : "sedang"; } // never three of a kind in a row
+    wants.set(i, w); return w; };
+  return (sh: KShot, t: number, prevShot?: KShot): KCam | null => {
+    if (sh.kamera === "papan" || sh.kamera === "udara") return null;
+    if (!c.given(sh.scene)) { const bd = c.benda(sh); if (bd) { const bc = bendaCam(sh, t, bd); if (bc) return bc; } }
+    if (!sh.fokus) return null;
+    let pl = cache.get(sh.k);
+    if (pl === undefined) {
+const want = (wantOf(sh.k) || "sedang") as Kind;
+      const w2: Kind = !KIND[want] ? "sedang" : c.card(sh) && (want === "dekat" || want === "bahu" || want === "atas") ? "rendah" : want;
+      // decided with the set as it is at the middle of the shot, whatever frame asks first (render tabs start anywhere)
+      void w2; pl = planOf(sh); c.setAt(sh.scene, t);
+      if (pl) KISAH_LOG.push({ k: sh.k, t0: sh.t0, kind: pl.kind, ok: pl.ok, why: pl.why });
+      if (pl && !pl.ok) console.warn(`KISAH: shot ${sh.k + 1} (${sh.t0.toFixed(1)} dtk) tidak bersih: ${pl.why}`);
+    }
+    if (!pl) return null;
+    const k = (t - sh.t0) / Math.max(1e-6, sh.t1 - sh.t0), e = ease(k) * 0.85 + k * 0.15, hh = 0.004 * M;
+    const pos = pl.pos.clone(), tgt = pl.aim.clone();
+    if (pl.follow) { const h = c.head(pl.subj, t); if (h) { const d = h.clone().sub(pl.axis0); tgt.add(d); pos.addScaledVector(d, 0.7); } }
+    pos.lerp(tgt, pl.push * (e - 0.5)).addScaledVector(pl.slide, e - 0.5);
+    if (pl.punch > 0) pos.lerp(tgt, 0.13 * smooth(pl.punch - 0.04, pl.punch + 0.3, t));
+    pos.add(new THREE.Vector3((Math.sin(t * 1.31 + 0.4) + 0.5 * Math.sin(t * 2.9)) * hh, (Math.sin(t * 1.63 + 1.1) + 0.4 * Math.sin(t * 3.3)) * hh, Math.sin(t * 1.07 + 2.0) * hh));
+    tgt.add(new THREE.Vector3(Math.sin(t * 0.9 + 1.0) * hh * 0.8, Math.sin(t * 1.21) * hh * 0.8, 0));
+    return { pos, tgt, fov: (2 * Math.atan(18 / pl.lens) * 180) / Math.PI, ap: 0, roll: pl.roll * (0.8 + 0.2 * e) + Math.sin(t * 0.8) * 0.25, asli: true };
+  };
+};
+
+/** An insert close-up: straight down on the thing, a slow push towards the highlighted line, a tilt that eases, a fine sway. */
+const DOWN_UP = new THREE.Vector3(0, 0, -1);
+export const kameraSisipan = (sh: KShot, t: number, origin: THREE.Vector3, sorot: THREE.Vector3, lebar: number, M: number, ada: boolean): KCam => {
+  const k = (t - sh.t0) / Math.max(1e-6, sh.t1 - sh.t0), e = ease(k) * 0.85 + k * 0.15, hh = 0.0015 * M, lens = 50, tanH = (18 / lens) * 0.5625;
+  const h0 = (lebar * 1.3) / (2 * tanH), h1 = h0 * (ada ? 0.66 : 0.84), sg = hsh(sh.k * 3.3 + 2) > 0.5 ? 1 : -1;
+  const c0 = origin.clone().add(new THREE.Vector3(sorot.x, 0, 0)), c1 = origin.clone().add(ada ? sorot : new THREE.Vector3(sorot.x, 0, 0)), c = c0.lerp(c1, e * 0.8);
+  const pos = c.clone().add(new THREE.Vector3((Math.sin(t * 1.31 + 0.4) + 0.5 * Math.sin(t * 2.9)) * hh, h0 + (h1 - h0) * e, 0.05 * M * (1 - 0.4 * e) + Math.sin(t * 1.07 + 2.0) * hh));
+  return { pos, tgt: c.clone().add(new THREE.Vector3(Math.sin(t * 0.9 + 1.0) * hh * 0.8, 0, 0)), fov: (2 * Math.atan(18 / lens) * 180) / Math.PI, ap: 0, roll: sg * (5 + 4 * e) + Math.sin(t * 0.8) * 0.1, asli: true, up: DOWN_UP };
+};

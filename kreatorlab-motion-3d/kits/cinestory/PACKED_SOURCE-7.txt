@@ -1,0 +1,4840 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 1876 project/library/objects/bookshelf.json
+{
+  "id": "bookshelf",
+  "doc": "wooden bookshelf 1.0 × 1.9 m, five shelves of books; back against a wall, books face +z",
+  "anchors": { "front": [0, 0, 0.75], "books": [0, 1.3, 0.12] },
+  "parts": [
+    { "shape": "box", "size": [0.03, 1.9, 0.34], "at": [0.485, 0.95, 0], "mat": "wood:#7a5534", "mirror": "x" },
+    { "shape": "box", "size": [1.0, 1.9, 0.02], "at": [0, 0.95, -0.16], "mat": "wood:#6a4a2e" },
+    { "shape": "box", "size": [0.94, 0.03, 0.32], "at": [0, 0.04, 0], "mat": "wood:#7a5534", "repeat": { "n": 6, "step": [0, 0.37, 0] } },
+    { "shape": "box", "size": [0.06, 0.27, 0.22], "at": [-0.41, 0.2, 0.01], "mat": "paint:#8a2f2a", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.05, 0.24, 0.22], "at": [-0.34, 0.185, 0.01], "mat": "paint:#2f4f6a", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.06, 0.27, 0.22], "at": [-0.4, 0.57, 0.01], "mat": "paint:#3d5a34", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.05, 0.25, 0.22], "at": [-0.33, 0.56, 0.01], "mat": "paint:#c9a24a", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.06, 0.27, 0.22], "at": [-0.41, 0.94, 0.01], "mat": "paint:#5a3a6a", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.05, 0.23, 0.22], "at": [-0.34, 0.92, 0.01], "mat": "paint:#d8d0c0", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.06, 0.27, 0.22], "at": [-0.4, 1.31, 0.01], "mat": "paint:#2f4f6a", "repeat": { "n": 5, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.05, 0.26, 0.22], "at": [-0.33, 1.3, 0.01], "mat": "paint:#8a2f2a", "repeat": { "n": 4, "step": [0.15, 0, 0] } },
+    { "shape": "box", "size": [0.06, 0.27, 0.22], "at": [-0.41, 1.68, 0.01], "mat": "paint:#3d5a34", "repeat": { "n": 3, "step": [0.15, 0, 0] } }
+  ]
+}
+
+==== 2083 project/library/objects/kitchen-counter.json
+{
+ "id": "kitchen-counter",
+ "doc": "kitchen counter 2.4 m along a wall: cabinets, a sink and a two-burner gas stove on top, a kettle; front faces +z",
+ "anchors": {
+  "top": [
+   0,
+   0.9,
+   0
+  ],
+  "front": [
+   0,
+   0,
+   0.75
+  ],
+  "sink": [
+   -0.55,
+   0.9,
+   0.05
+  ],
+  "stove": [
+   0.55,
+   0.9,
+   0.05
+  ]
+ },
+ "parts": [
+  {
+   "shape": "box",
+   "size": [
+    2.4,
+    0.86,
+    0.6
+   ],
+   "at": [
+    0,
+    0.43,
+    0
+   ],
+   "mat": "paint:#e8e1d3",
+   "round": 0.015
+  },
+  {
+   "shape": "box",
+   "size": [
+    2.46,
+    0.04,
+    0.64
+   ],
+   "at": [
+    0,
+    0.88,
+    0.01
+   ],
+   "mat": "stone:#5f6b73",
+   "round": 0.01
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.56,
+    0.7,
+    0.01
+   ],
+   "at": [
+    -0.9,
+    0.42,
+    0.302
+   ],
+   "mat": "paint:#d6cdbd",
+   "repeat": {
+    "n": 4,
+    "step": [
+     0.6,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.5,
+    0.06,
+    0.38
+   ],
+   "at": [
+    -0.55,
+    0.875,
+    0.03
+   ],
+   "mat": "chrome"
+  },
+  {
+   "shape": "rod",
+   "from": [
+    -0.55,
+    0.9,
+    -0.22
+   ],
+   "to": [
+    -0.55,
+    1.12,
+    -0.1
+   ],
+   "r": 0.012,
+   "mat": "chrome"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.62,
+    0.06,
+    0.4
+   ],
+   "at": [
+    0.55,
+    0.93,
+    0.02
+   ],
+   "mat": "metal:#2b2d33",
+   "round": 0.01
+  },
+  {
+   "shape": "torus",
+   "R": 0.08,
+   "r": 0.012,
+   "at": [
+    0.4,
+    0.965,
+    0.02
+   ],
+   "rot": [
+    90,
+    0,
+    0
+   ],
+   "mat": "metal:#555a60",
+   "repeat": {
+    "n": 2,
+    "step": [
+     0.3,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "shape": "lathe",
+   "profile": [
+    [
+     0.0,
+     0
+    ],
+    [
+     0.09,
+     0
+    ],
+    [
+     0.1,
+     0.06
+    ],
+    [
+     0.09,
+     0.16
+    ],
+    [
+     0.04,
+     0.2
+    ],
+    [
+     0.0,
+     0.2
+    ]
+   ],
+   "at": [
+    0.4,
+    0.965,
+    0.02
+   ],
+   "mat": "metal:#c0392b"
+  },
+  {
+   "shape": "box",
+   "size": [
+    2.4,
+    0.6,
+    0.32
+   ],
+   "at": [
+    0,
+    1.85,
+    -0.14
+   ],
+   "mat": "paint:#e8e1d3",
+   "round": 0.015
+  }
+ ]
+}
+==== 1818 project/library/objects/office-chair.json
+{
+ "id": "office-chair",
+ "doc": "black swivel office chair on a five-star base with castors; sits facing +z, backrest at −z",
+ "anchors": {
+  "seat": [
+   0,
+   0.5,
+   0.03
+  ],
+  "front": [
+   0,
+   0,
+   0.6
+  ]
+ },
+ "parts": [
+  {
+   "shape": "rod",
+   "from": [
+    0,
+    0.07,
+    0
+   ],
+   "to": [
+    0,
+    0.07,
+    0.3
+   ],
+   "r": 0.02,
+   "mat": "plastic:#26282c",
+   "repeat": {
+    "n": 5,
+    "stepRot": [
+     0,
+     72,
+     0
+    ],
+    "around": true
+   }
+  },
+  {
+   "shape": "sphere",
+   "r": 0.03,
+   "at": [
+    0,
+    0.03,
+    0.3
+   ],
+   "mat": "rubber",
+   "repeat": {
+    "n": 5,
+    "stepRot": [
+     0,
+     72,
+     0
+    ],
+    "around": true
+   }
+  },
+  {
+   "shape": "cyl",
+   "r": 0.03,
+   "h": 0.36,
+   "at": [
+    0,
+    0.25,
+    0
+   ],
+   "mat": "chrome"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.045,
+   "h": 0.1,
+   "at": [
+    0,
+    0.12,
+    0
+   ],
+   "mat": "plastic:#26282c"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.5,
+    0.08,
+    0.48
+   ],
+   "at": [
+    0,
+    0.47,
+    0.02
+   ],
+   "mat": "cloth:#2b2f36",
+   "round": 0.03
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.06,
+    0.32,
+    0.04
+   ],
+   "at": [
+    0,
+    0.6,
+    -0.24
+   ],
+   "mat": "plastic:#26282c"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.46,
+    0.52,
+    0.07
+   ],
+   "at": [
+    0,
+    0.88,
+    -0.27
+   ],
+   "rot": [
+    -8,
+    0,
+    0
+   ],
+   "mat": "cloth:#2b2f36",
+   "round": 0.03
+  },
+  {
+   "shape": "rod",
+   "from": [
+    0.23,
+    0.5,
+    -0.12
+   ],
+   "to": [
+    0.25,
+    0.68,
+    -0.06
+   ],
+   "r": 0.014,
+   "mat": "plastic:#26282c",
+   "mirror": "x"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.06,
+    0.03,
+    0.26
+   ],
+   "at": [
+    0.25,
+    0.69,
+    0.02
+   ],
+   "mat": "plastic:#26282c",
+   "mirror": "x",
+   "round": 0.01
+  }
+ ]
+}
+==== 2597 project/library/objects/office-desk.json
+{
+ "id": "office-desk",
+ "doc": "office workstation desk 1.4 × 0.7 m, top 0.75 m, metal side panels, fabric privacy screen at the back (−z); the user sits on the +z side",
+ "anchors": {
+  "top": [
+   0,
+   0.75,
+   0
+  ],
+  "front": [
+   0,
+   0,
+   0.95
+  ],
+  "monitor": [
+   0,
+   0.75,
+   -0.2
+  ],
+  "laptop": [
+   0.3,
+   0.75,
+   0.17
+  ],
+  "papers": [
+   -0.4,
+   0.752,
+   0.12
+  ]
+ },
+ "parts": [
+  {
+   "shape": "box",
+   "size": [
+    1.4,
+    0.03,
+    0.7
+   ],
+   "at": [
+    0,
+    0.735,
+    0
+   ],
+   "mat": "wood:#b9a68a",
+   "round": 0.006
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.03,
+    0.72,
+    0.62
+   ],
+   "at": [
+    0.66,
+    0.36,
+    0
+   ],
+   "mat": "metal:#5c6066",
+   "mirror": "x"
+  },
+  {
+   "shape": "box",
+   "size": [
+    1.3,
+    0.36,
+    0.02
+   ],
+   "at": [
+    0,
+    0.5,
+    -0.31
+   ],
+   "mat": "metal:#5c6066"
+  },
+  {
+   "shape": "box",
+   "size": [
+    1.4,
+    0.4,
+    0.03
+   ],
+   "at": [
+    0,
+    0.95,
+    -0.335
+   ],
+   "mat": "cloth:#5d6b73",
+   "round": 0.01
+  },
+  {
+   "shape": "box",
+   "size": [
+    1.42,
+    0.02,
+    0.04
+   ],
+   "at": [
+    0,
+    1.16,
+    -0.335
+   ],
+   "mat": "aluminium"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.4,
+    0.55,
+    0.5
+   ],
+   "at": [
+    0.42,
+    0.3,
+    -0.02
+   ],
+   "mat": "metal:#6a6f75",
+   "round": 0.01
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.38,
+    0.003,
+    0.005
+   ],
+   "at": [
+    0.42,
+    0.42,
+    0.231
+   ],
+   "mat": "metal:#3a3d41",
+   "repeat": {
+    "n": 2,
+    "step": [
+     0,
+     -0.18,
+     0
+    ]
+   }
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.12,
+    0.015,
+    0.015
+   ],
+   "at": [
+    0.42,
+    0.47,
+    0.235
+   ],
+   "mat": "chrome",
+   "repeat": {
+    "n": 2,
+    "step": [
+     0,
+     -0.18,
+     0
+    ]
+   }
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.22,
+    0.03,
+    0.3
+   ],
+   "at": [
+    -0.42,
+    0.765,
+    0.1
+   ],
+   "rot": [
+    0,
+    8,
+    0
+   ],
+   "mat": "paper:#d6d0c2"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.04,
+   "r2": 0.035,
+   "h": 0.1,
+   "at": [
+    -0.6,
+    0.8,
+    -0.14
+   ],
+   "mat": "ceramic:#7c3b32"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.035,
+   "h": 0.11,
+   "at": [
+    0.6,
+    0.805,
+    -0.2
+   ],
+   "mat": "plastic:#2b2e33"
+  },
+  {
+   "shape": "rod",
+   "from": [
+    0.6,
+    0.8,
+    -0.2
+   ],
+   "to": [
+    0.58,
+    0.93,
+    -0.19
+   ],
+   "r": 0.004,
+   "mat": "plastic:#2a59a8"
+  },
+  {
+   "shape": "rod",
+   "from": [
+    0.61,
+    0.8,
+    -0.21
+   ],
+   "to": [
+    0.63,
+    0.92,
+    -0.22
+   ],
+   "r": 0.004,
+   "mat": "plastic:#a83a2a"
+  }
+ ]
+}
+==== 4175 project/library/objects/office-printer.json
+{
+ "id": "office-printer",
+ "doc": "floor-standing multifunction office printer/copier 0.6 × 1.07 m, paper drawers below, scanner lid on top, output slot and tray at the front (+z); paper emerging in steps k1..k6; panel + LED glow while 'aktif'",
+ "anchors": {
+  "front": [
+   0,
+   0,
+   0.98
+  ],
+  "tray": [
+   0,
+   0.742,
+   0.44
+  ],
+  "panel": [
+   0.16,
+   1.08,
+   0.24
+  ],
+  "top": [
+   0,
+   1.07,
+   0
+  ]
+ },
+ "states": {
+  "aktif": 0,
+  "k1": 0,
+  "k2": 0,
+  "k3": 0,
+  "k4": 0,
+  "k5": 0,
+  "k6": 0
+ },
+ "parts": [
+  {
+   "shape": "box",
+   "size": [
+    0.6,
+    0.44,
+    0.58
+   ],
+   "at": [
+    0,
+    0.24,
+    0
+   ],
+   "mat": "plastic:#c8c9c3",
+   "round": 0.012
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.62,
+    0.03,
+    0.6
+   ],
+   "at": [
+    0,
+    0.015,
+    0
+   ],
+   "mat": "plastic:#3a3c40"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.56,
+    0.004,
+    0.006
+   ],
+   "at": [
+    0,
+    0.32,
+    0.291
+   ],
+   "mat": "plastic:#55575b",
+   "repeat": {
+    "n": 2,
+    "step": [
+     0,
+     -0.14,
+     0
+    ]
+   }
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.22,
+    0.02,
+    0.02
+   ],
+   "at": [
+    0,
+    0.39,
+    0.295
+   ],
+   "mat": "plastic:#55575b",
+   "repeat": {
+    "n": 2,
+    "step": [
+     0,
+     -0.14,
+     0
+    ]
+   }
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.6,
+    0.48,
+    0.58
+   ],
+   "at": [
+    0,
+    0.7,
+    0
+   ],
+   "mat": "plastic:#d3d4ce",
+   "round": 0.012
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.26,
+    0.012,
+    0.006
+   ],
+   "at": [
+    0,
+    0.742,
+    0.291
+   ],
+   "mat": "plastic:#141517"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.27,
+    0.008,
+    0.3
+   ],
+   "at": [
+    0,
+    0.736,
+    0.44
+   ],
+   "mat": "plastic:#a9aba6",
+   "round": 0.003
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.012,
+    0.03,
+    0.3
+   ],
+   "at": [
+    0.14,
+    0.75,
+    0.44
+   ],
+   "mat": "plastic:#a9aba6",
+   "mirror": "x"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.6,
+    0.13,
+    0.58
+   ],
+   "at": [
+    0,
+    1.005,
+    0
+   ],
+   "mat": "plastic:#c3c4be",
+   "round": 0.012
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.62,
+    0.012,
+    0.6
+   ],
+   "at": [
+    0,
+    1.076,
+    0
+   ],
+   "mat": "plastic:#4a4c50",
+   "round": 0.004
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.26,
+    0.03,
+    0.14
+   ],
+   "at": [
+    0.16,
+    1.06,
+    0.26
+   ],
+   "rot": [
+    22,
+    0,
+    0
+   ],
+   "mat": "plastic:#3b3d41",
+   "round": 0.006
+  },
+  {
+   "shape": "text",
+   "size": [
+    0.16,
+    0.08
+   ],
+   "at": [
+    0.16,
+    1.0752,
+    0.2662
+   ],
+   "rot": [
+    -68,
+    0,
+    0
+   ],
+   "text": "MENCETAK",
+   "ink": "#c8ffe8",
+   "bg": "#10302a",
+   "glowState": "aktif"
+  },
+  {
+   "shape": "sphere",
+   "r": 0.008,
+   "at": [
+    0.265,
+    1.074,
+    0.29
+   ],
+   "mat": "emissive:#ff9a3a"
+  },
+  {
+   "shape": "sphere",
+   "r": 0.009,
+   "at": [
+    -0.24,
+    1.03,
+    0.292
+   ],
+   "mat": "emissive:#2dff8a",
+   "glowState": "aktif"
+  },
+  {
+   "shape": "text",
+   "size": [
+    0.16,
+    0.035
+   ],
+   "at": [
+    -0.17,
+    0.88,
+    0.291
+   ],
+   "text": "OFFICEJET",
+   "ink": "#3c3e42",
+   "bg": "#d3d4ce"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.21,
+    0.003,
+    0.297
+   ],
+   "at": [
+    0,
+    0.744,
+    0.191
+   ],
+   "mat": "paper:#d9d4c8",
+   "when": "k1"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.21,
+    0.003,
+    0.297
+   ],
+   "at": [
+    0,
+    0.744,
+    0.2405
+   ],
+   "mat": "paper:#d9d4c8",
+   "when": "k2"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.21,
+    0.003,
+    0.297
+   ],
+   "at": [
+    0,
+    0.744,
+    0.29
+   ],
+   "mat": "paper:#d9d4c8",
+   "when": "k3"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.21,
+    0.003,
+    0.297
+   ],
+   "at": [
+    0,
+    0.744,
+    0.3395
+   ],
+   "mat": "paper:#d9d4c8",
+   "when": "k4"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.21,
+    0.003,
+    0.297
+   ],
+   "at": [
+    0,
+    0.744,
+    0.389
+   ],
+   "mat": "paper:#d9d4c8",
+   "when": "k5"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.21,
+    0.003,
+    0.297
+   ],
+   "at": [
+    0,
+    0.744,
+    0.4385
+   ],
+   "mat": "paper:#d9d4c8",
+   "when": "k6"
+  }
+ ]
+}
+==== 1175 project/library/objects/potted-plant.json
+{
+ "id": "potted-plant",
+ "doc": "office potted plant: dark ceramic pot with a leafy plant, ~1.2 m tall",
+ "parts": [
+  {
+   "shape": "lathe",
+   "profile": [
+    [
+     0,
+     0
+    ],
+    [
+     0.16,
+     0
+    ],
+    [
+     0.2,
+     0.36
+    ],
+    [
+     0.21,
+     0.38
+    ],
+    [
+     0,
+     0.38
+    ]
+   ],
+   "mat": "ceramic:#2e3236"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.19,
+   "h": 0.02,
+   "at": [
+    0,
+    0.36,
+    0
+   ],
+   "mat": "dirt:#3a2c20"
+  },
+  {
+   "shape": "rod",
+   "from": [
+    0,
+    0.36,
+    0
+   ],
+   "to": [
+    0.03,
+    0.8,
+    0.02
+   ],
+   "r": 0.015,
+   "mat": "bark"
+  },
+  {
+   "shape": "sphere",
+   "r": 0.2,
+   "at": [
+    0.05,
+    0.85,
+    0.02
+   ],
+   "scale": [
+    1,
+    1.2,
+    1
+   ],
+   "mat": "leaf:#3c5a34"
+  },
+  {
+   "shape": "sphere",
+   "r": 0.16,
+   "at": [
+    -0.12,
+    0.72,
+    0.08
+   ],
+   "scale": [
+    1.1,
+    1,
+    1
+   ],
+   "mat": "leaf:#476a3c"
+  },
+  {
+   "shape": "sphere",
+   "r": 0.15,
+   "at": [
+    0.14,
+    1.05,
+    -0.06
+   ],
+   "mat": "leaf:#36522f"
+  },
+  {
+   "shape": "sphere",
+   "r": 0.13,
+   "at": [
+    -0.06,
+    1.12,
+    0.07
+   ],
+   "mat": "leaf:#41613a"
+  }
+ ]
+}
+==== 3891 project/library/objects/wall-clock.json
+{
+ "id": "wall-clock",
+ "doc": "round office wall clock Ø 0.34 m, white face, black hands (states m13 / m14 = 2:13 / 2:14); hangs on a wall, face toward +z",
+ "anchors": {
+  "face": [
+   0,
+   0,
+   0.02
+  ],
+  "front": [
+   0,
+   -2.2,
+   0.9
+  ]
+ },
+ "states": {
+  "m13": 1,
+  "m14": 0
+ },
+ "parts": [
+  {
+   "shape": "torus",
+   "R": 0.162,
+   "r": 0.014,
+   "at": [
+    0,
+    0,
+    0.012
+   ],
+   "mat": "plastic:#2a2c30"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.158,
+   "h": 0.022,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "rot": [
+    90,
+    0,
+    0
+   ],
+   "mat": "plastic:#2a2c30"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.152,
+   "h": 0.004,
+   "at": [
+    0,
+    0,
+    0.0115
+   ],
+   "rot": [
+    90,
+    0,
+    0
+   ],
+   "mat": "ceramic:#d8d4ca"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.012,
+    0.03,
+    0.003
+   ],
+   "at": [
+    0,
+    0.128,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    0.064,
+    0.1109,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -30
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    0.1109,
+    0.064,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -60
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.012,
+    0.03,
+    0.003
+   ],
+   "at": [
+    0.128,
+    0,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -90
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    0.1109,
+    -0.064,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -120
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    0.064,
+    -0.1109,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -150
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.012,
+    0.03,
+    0.003
+   ],
+   "at": [
+    0,
+    -0.128,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -180
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    -0.064,
+    -0.1109,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -210
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    -0.1109,
+    -0.064,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -240
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.012,
+    0.03,
+    0.003
+   ],
+   "at": [
+    -0.128,
+    0,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -270
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    -0.1109,
+    0.064,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -300
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.006,
+    0.018,
+    0.003
+   ],
+   "at": [
+    -0.064,
+    0.1109,
+    0.0145
+   ],
+   "rot": [
+    0,
+    0,
+    -330
+   ],
+   "mat": "paint:#1c1d20"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.011,
+    0.085,
+    0.003
+   ],
+   "at": [
+    0.0281,
+    0.0119,
+    0.016
+   ],
+   "rot": [
+    0,
+    0,
+    -67
+   ],
+   "mat": "paint:#141518"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.007,
+    0.125,
+    0.003
+   ],
+   "at": [
+    0.0494,
+    0.0105,
+    0.019
+   ],
+   "rot": [
+    0,
+    0,
+    -78
+   ],
+   "mat": "paint:#141518",
+   "when": "m13"
+  },
+  {
+   "shape": "box",
+   "size": [
+    0.007,
+    0.125,
+    0.003
+   ],
+   "at": [
+    0.0502,
+    0.0053,
+    0.019
+   ],
+   "rot": [
+    0,
+    0,
+    -84
+   ],
+   "mat": "paint:#141518",
+   "when": "m14"
+  },
+  {
+   "shape": "cyl",
+   "r": 0.008,
+   "h": 0.006,
+   "at": [
+    0,
+    0,
+    0.022
+   ],
+   "rot": [
+    90,
+    0,
+    0
+   ],
+   "mat": "chrome"
+  }
+ ]
+}
+==== 4605 project/public/fonts/OFL-dm-serif-display.txt
+Copyright 2014-2018 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries. Copyright 2019 Google LLC.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
+This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==== 4246 project/scripts/check-env.mjs
+// Environment check before any Kreatorlab render. Prints a plain report and exits non-zero only
+// when something required is missing. Installs nothing.
+//   node scripts/check-env.mjs
+
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+
+const rows = [];
+const add = (name, ok, detail, required = true) => rows.push({ name, ok, detail, required });
+
+const [maj, min] = process.versions.node.split(".").map(Number);
+// 22.18+ runs the .ts helper scripts directly (type stripping on by default)
+add("Node.js ≥ 22.18", maj > 22 || (maj === 22 && min >= 18), `found ${process.versions.node}`);
+
+const has = (cmd, args = ["-version"]) => {
+  const r = spawnSync(cmd, args, { encoding: "utf8" });
+  return r.status === 0 ? (r.stdout || r.stderr).split("\n")[0].trim() : null;
+};
+const npmV = has(process.platform === "win32" ? "npm.cmd" : "npm", ["-v"]);
+add("npm", !!npmV, npmV ?? "not found");
+const ff = has("ffmpeg");
+add("ffmpeg (audio analysis, contact sheets, final audio)", !!ff, ff ? ff.slice(0, 60) : "not found — AGENT: run SKILL_DIR/scripts/setup-tools.sh node=22.18 ffmpeg (Windows: setup-tools.ps1) now; it installs it without admin");
+const fp = has("ffprobe");
+add("ffprobe", !!fp, fp ? "ok" : "not found — installed together with ffmpeg by setup-tools");
+
+// optional: real word timings (whisper.cpp) and offline narration (macOS `say`)
+const whisperCli = [process.env.WHISPER_CLI, spawnSync("sh", ["-c", "command -v whisper-cli"], { encoding: "utf8" }).stdout?.trim(), ...[os.homedir(), process.cwd()].flatMap((b) => process.platform === "win32" ? [`${b}/.kreatorlab/env/Library/bin/whisper-cli.exe`, `${b}/.kreatorlab/env/bin/whisper-cli.exe`] : [`${b}/.kreatorlab/env/bin/whisper-cli`]), "/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"].filter(Boolean).find((c) => fs.existsSync(c));
+const modelDirs = [`${os.homedir()}/.cache/whisper.cpp`, "models", "/opt/homebrew/share/whisper-cpp"];
+const whisperModel = (process.env.WHISPER_MODEL && fs.existsSync(process.env.WHISPER_MODEL) && process.env.WHISPER_MODEL) || modelDirs.flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(".bin")).map((f) => `${d}/${f}`) : []))[0];
+add("whisper.cpp (exact word timing from any VO)", !!(whisperCli && whisperModel), whisperCli && whisperModel ? `${whisperCli} + ${whisperModel.split("/").pop()}` : `${whisperCli ? "model" : "whisper-cli"} not found — AGENT: run node <skill-dir>/scripts/setup-whisper.mjs now (installs it automatically) — without it the VO script text is needed (timing ≈0.3 s less precise)`, false);
+const say = process.platform === "darwin" && spawnSync("say", ["-v", "?"], { encoding: "utf8" }).stdout?.includes("id_ID");
+add("Offline Indonesian narration (macOS say, voice Damayanti)", !!say, say ? "available (used only with the user's approval)" : "not available — bring a recorded VO", false);
+
+let freeGb = null;
+try {
+  const st = fs.statfsSync(process.cwd());
+  freeGb = (st.bavail * st.bsize) / 1e9;
+} catch {}
+add("Free disk ≥ 5 GB", freeGb === null ? true : freeGb >= 5, freeGb === null ? "unknown" : `${freeGb.toFixed(1)} GB free`);
+add("RAM", true, `${(os.totalmem() / 1e9).toFixed(0)} GB total`, false);
+
+const plat = { darwin: "macOS (recommended)", win32: "Windows: run npm run smoke to confirm 3D rendering", linux: "Linux: run npm run smoke; without a GPU use GL=swangle (slow)" }[process.platform] ?? process.platform;
+add("Platform", true, plat, false);
+
+const deps = fs.existsSync("node_modules/remotion") && fs.existsSync("node_modules/three");
+add("Project packages installed (npm ci)", deps, deps ? "ok" : "run: npm ci", false);
+let browser = false;
+try {
+  browser = fs.readdirSync("node_modules/.remotion").some((d) => d.includes("chrome"));
+} catch {}
+add("Remotion headless browser downloaded", browser, browser ? "ok" : "downloads automatically on first render (~100–200 MB)", false);
+
+for (const r of rows) console.log(`${r.ok ? "✓" : r.required ? "✗" : "!"} ${r.name}: ${r.detail}`);
+const missing = rows.filter((r) => r.required && !r.ok);
+console.log(missing.length ? `\n${missing.length} required item(s) missing.` : "\nReady.");
+process.exit(missing.length ? 1 : 0);
+
+==== 3048 project/scripts/deliver.mjs
+// Delivery master: measure integrated loudness, apply gain + a true limiter so the file
+// lands at the target without clipping, copy the video stream untouched, then verify.
+//   node scripts/deliver.mjs <in.mp4> <out.mp4> [targetLUFS=-14] [ceilingDb=-2]
+// (loudnorm alone can't stop AAC inter-sample overshoot; a limiter before the encoder can.)
+
+import { spawnSync } from "node:child_process";
+
+const [input, output, targetArg = "-14", ceilArg = "-2"] = process.argv.slice(2);
+if (!input || !output) {
+  console.error("usage: node scripts/deliver.mjs <in.mp4> <out.mp4> [targetLUFS] [ceilingDb]");
+  process.exit(1);
+}
+const target = Number(targetArg);
+let ceilDb = Number(ceilArg); // lowered below if the true peak still lands above -1 dBFS
+
+const ffmpeg = (args) => {
+  const r = spawnSync("ffmpeg", args, { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return r.stderr;
+};
+
+/** ebur128 prints its summary to stderr. */
+const loudness = (file) => {
+  const log = ffmpeg(["-nostats", "-i", file, "-af", "ebur128=peak=true", "-f", "null", "-"]);
+  const s = log.slice(log.lastIndexOf("Summary"));
+  return {
+    I: Number(/I:\s+(-?[\d.]+) LUFS/.exec(s)?.[1]),
+    peak: Number(/Peak:\s+(-?[\d.]+) dBFS/.exec(s)?.[1]),
+  };
+};
+
+const before = loudness(input);
+let gain = target - before.I + 0.4; // the limiter shaves a little; aim slightly high
+let after;
+// Peaky voices make the limiter eat more than expected, so measure and correct (max 6 passes). The limiter runs at
+// 192 kHz so it also catches inter-sample peaks; if the true peak of the result is still above -1 dBFS (AAC adds a
+// little), the ceiling comes down by the overshoot and the pass repeats.
+for (let pass = 1; pass <= 6; pass++) {
+  const ceiling = 10 ** (ceilDb / 20);
+  ffmpeg([
+    "-v", "error", "-y", "-i", input, "-c:v", "copy",
+    "-af", `volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(3)}:level=false:attack=2:release=80,aresample=48000`,
+    "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", output,
+  ]);
+  after = loudness(output);
+  const peakOk = after.peak <= -1.0, loudOk = Math.abs(after.I - target) <= 0.5;
+  if (loudOk && peakOk) break;
+  if (!peakOk) ceilDb -= after.peak + 1.3;
+  if (!loudOk) gain += 1.6 * (target - after.I); // the limiter absorbs part of every boost
+}
+const probe = spawnSync(
+  "ffprobe",
+  ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,r_frame_rate,nb_frames", "-of", "csv=p=0", output],
+  { encoding: "utf8" },
+).stdout.trim();
+console.log(`in : ${before.I} LUFS, true peak ${before.peak} dBFS`);
+console.log(`out: ${after.I} LUFS, true peak ${after.peak} dBFS (gain ${gain.toFixed(2)} dB)`);
+console.log(`video: ${probe}`);
+if (after.peak > -1.0) console.warn(`WARNING: true peak ${after.peak} dBFS is above -1 dBFS; report this honestly.`);
+if (Math.abs(after.I - target) > 0.5) console.warn(`WARNING: integrated loudness ${after.I} LUFS is more than 0.5 LU from the ${target} LUFS target; report this honestly.`);
+
+==== 2444 project/scripts/objects.mjs
+// Object library tools.
+//   node scripts/objects.mjs            regenerate src/gen/objects/registry.ts (library/objects + assets/objects)
+//   node scripts/objects.mjs --sheet [ids]   …and render a look sheet: every object from two angles next to a
+//                                             1.8 m person for scale → out/look/objects/_sheet.jpg
+// Project objects (assets/objects/<id>.json) override library ones with the same id.
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const dirs = ["library/objects", "assets/objects"];
+const files = [];
+for (const d of dirs) if (fs.existsSync(d)) for (const f of fs.readdirSync(d).filter((f) => f.endsWith(".json")).sort()) files.push(path.join(d, f));
+const byId = new Map();
+const problems = [];
+for (const f of files) {
+  try {
+    const j = JSON.parse(fs.readFileSync(f, "utf8"));
+    if (!j.id || !Array.isArray(j.parts)) { problems.push(`${f}: needs "id" and "parts"`); continue; }
+    if (path.basename(f, ".json") !== j.id) problems.push(`${f}: file name should be ${j.id}.json`);
+    byId.set(j.id, f);
+  } catch (e) { problems.push(`${f}: ${e.message}`); }
+}
+const v = (s) => "o_" + s.replace(/[^a-z0-9]/gi, "_");
+const list = [...byId.entries()];
+fs.writeFileSync("src/gen/objects/registry.ts", `// Generated by scripts/objects.mjs — every object JSON in library/objects and assets/objects.\nimport type { ObjectSpec } from "../spec.ts";\n${list.map(([id, f]) => `import ${v(id)} from "../../../${f}";`).join("\n")}\n\nexport const OBJECTS: ObjectSpec[] = [${list.map(([id]) => `${v(id)} as unknown as ObjectSpec`).join(", ")}];\n`);
+console.log(`objects: ${list.length} (${list.map(([id]) => id).join(", ")})`);
+for (const p of problems) console.log(`  ⚠ ${p}`);
+const want = process.argv.includes("--sheet");
+if (want) {
+  const ids = process.argv.slice(2).filter((a) => !a.startsWith("--")).flatMap((a) => a.split(",")).filter(Boolean);
+  const all = (await import(path.resolve("src/gen/objects/builtin-data.ts"))).BUILTIN;
+  const names = ids.length ? ids : [...list.map(([id]) => id), ...Object.keys(all)];
+  fs.writeFileSync("src/gen/objects/sheet-list.json", JSON.stringify(names));
+  const frames = names.flatMap((_, i) => [i * 2, i * 2 + 1]).join(",");
+  const r = spawnSync("node", ["scripts/stills.mjs", "out/look/objects", frames, "object-sheet"], { stdio: "inherit" });
+  process.exit(r.status ?? 0);
+}
+
+==== 3557 project/scripts/stills.mjs
+// Visual QA: bundle once, render chosen frames of a composition, tile them into a contact sheet.
+//   node scripts/stills.mjs <outDir> <frame,frame,...> <compositionId> [scale]
+// Frames may be given in seconds with an "s" suffix (e.g. 4.5s), using the composition's fps.
+
+import path from "node:path";
+import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { bundle } from "@remotion/bundler";
+import { openBrowser, renderStill, selectComposition } from "@remotion/renderer";
+import { glMode, isWebGLError, switchToSoftware, tolerateClosedTargets } from "./gl.mjs";
+
+tolerateClosedTargets();
+
+const [outDir, list, id, scaleArg = "1"] = process.argv.slice(2);
+if (!outDir || !list || !id) {
+  console.error("usage: node scripts/stills.mjs <outDir> <frame,frame,...|4.5s,...> <compositionId> [scale]");
+  process.exit(1);
+}
+fs.mkdirSync(outDir, { recursive: true });
+
+const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
+// bundles are ~50 MB each; never leave them in the temp dir, even when a render throws
+const cleanup = () => fs.rmSync(serveUrl, { recursive: true, force: true });
+process.on("exit", cleanup);
+const composition = await selectComposition({ serveUrl, id });
+const frames = list.split(",").map((t) => (t.endsWith("s") ? Math.round(parseFloat(t) * composition.fps) : parseInt(t, 10)));
+const files = [];
+const renderAll = async (gl) => {
+  // one browser for all stills: WebGL contexts are expensive to create and tear down
+  const puppeteerInstance = await openBrowser("chrome", { chromiumOptions: { gl } });
+  try {
+    files.length = 0;
+    for (const frame of frames) {
+      const output = path.join(outDir, `f${String(frame).padStart(4, "0")}.png`);
+      await renderStill({ composition, serveUrl, output, frame, scale: Number(scaleArg), chromiumOptions: { gl }, timeoutInMilliseconds: 180000, puppeteerInstance });
+      files.push(output);
+      process.stdout.write(`${frame} `);
+    }
+  } finally {
+    // after a WebGL crash the tab may already be gone; closing must not hide the original error
+    await puppeteerInstance.close({ silent: true }).catch(() => {});
+  }
+};
+const gl = glMode();
+try {
+  await renderAll(gl);
+} catch (e) {
+  if (gl === "swangle" || !isWebGLError(e)) throw e;
+  await renderAll(switchToSoftware());
+}
+console.log();
+cleanup();
+
+// contact sheet (needs ffmpeg; skipped if missing)
+try {
+  const w = Math.round(composition.width * Number(scaleArg)), h = Math.round(composition.height * Number(scaleArg));
+  const cols = Math.min(4, files.length), rows = Math.ceil(files.length / cols), n = cols * rows;
+  if (n > 1) {
+    const inputs = files.flatMap((f) => ["-i", f]);
+    const pads = Array.from({ length: n - files.length }, () => ["-f", "lavfi", "-i", `color=c=black:s=${w}x${h}`]).flat();
+    const filter =
+      Array.from({ length: n }, (_, i) => `[${i}:v]scale=${w}:${h},setsar=1[v${i}]`).join(";") + ";" +
+      Array.from({ length: n }, (_, i) => `[v${i}]`).join("") +
+      `xstack=inputs=${n}:layout=` + Array.from({ length: n }, (_, i) => `${(i % cols) * w}_${Math.floor(i / cols) * h}`).join("|") +
+      `,scale='min(2160,iw)':-2`;
+    execFileSync("ffmpeg", ["-v", "error", "-y", ...inputs, ...pads, "-filter_complex", filter, "-frames:v", "1", path.join(outDir, "_sheet.jpg")]);
+    console.log(`sheet: ${path.join(outDir, "_sheet.jpg")}`);
+  }
+} catch {
+  console.log("(contact sheet skipped: ffmpeg not available)");
+}
+// a render that failed on the GPU path leaves its timeout timer behind; do not wait for it
+process.exit(0);
+
+==== 6294 project/scripts/transcribe.mjs
+// Word timings for a voice-over → JSON [[word, start, end], …] (VO seconds).
+//   node scripts/transcribe.mjs <vo.mp3> --out=stories/<id>/words.json [--script=script.txt] [--lang=id]
+//   node scripts/transcribe.mjs <any/path/vo.mp3> --id=<id> [--script=…]   copies the VO to public/audio/<id>.<ext>
+//                                                                          and writes stories/<id>/words.json
+//
+// 1. whisper.cpp when available (WHISPER_CLI + WHISPER_MODEL, or `whisper-cli` on PATH with a model in
+//    ~/.cache/whisper.cpp or ./models) — real word timings; with --script the script's words are kept
+//    (names and numbers spelled as written) and timed by whisper.
+// 2. otherwise, with the script text: every speech segment of the VO (silence detection) is given its run of
+//    script words by a global alignment (scripts/align.mjs) — sentence starts land on the right pause from
+//    the first to the last line (no drift), word timing inside a phrase ≈ ±0.3 s.
+// --method=script forces 2 even when whisper.cpp is installed.
+// Without whisper and without a script there is nothing to align: the script text must be provided.
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { alignScript, scriptOnWhisper, speechSegments } from "./align.mjs";
+// whisper-cli installed by the skill's scripts/setup-tools (~/.kreatorlab/env, or ./.kreatorlab when the home folder is read-only)
+const VY_WHISPER = [os.homedir(), process.cwd()].flatMap((b) => process.platform === "win32"
+  ? [path.join(b, ".kreatorlab", "env", "Library", "bin", "whisper-cli.exe"), path.join(b, ".kreatorlab", "env", "bin", "whisper-cli.exe")]
+  : [path.join(b, ".kreatorlab", "env", "bin", "whisper-cli")]);
+
+const args = process.argv.slice(2);
+const file = args.find((a) => !a.startsWith("--"));
+const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `=${d ?? ""}`).split("=").slice(1).join("=");
+const id = opt("id");
+if (id && !/^[a-z0-9-]+$/.test(id)) { console.error(`--id "${id}" must use only a-z, 0-9 and "-"`); process.exit(1); }
+const out = opt("out") || (id ? `stories/${id}/words.json` : "");
+if (file && fs.existsSync(file) && id) {
+  const dst = path.join("public", "audio", `${id}${path.extname(file).toLowerCase() || ".mp3"}`);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  if (path.resolve(dst) !== path.resolve(file)) fs.copyFileSync(file, dst);
+  console.log(`vo: ${dst}  →  story.json "vo": { "file": "${path.relative("public", dst)}", "offset": 1.5 }`);
+}
+if (!file || !fs.existsSync(file) || !out) {
+  console.error("usage: node scripts/transcribe.mjs <vo.mp3> (--id=<id> | --out=stories/<id>/words.json) [--script=script.txt] [--lang=id] [--method=script]");
+  process.exit(1);
+}
+const run = (cmd, a) => spawnSync(cmd, a, { encoding: "utf8", maxBuffer: 1 << 28 });
+const duration = Number(run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).stdout.trim());
+
+const findWhisper = () => {
+  const home = os.homedir();
+  const cands = [process.env.WHISPER_CLI, (run("sh", ["-c", "command -v whisper-cli"]).stdout || "").trim(), ...VY_WHISPER, "/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"].filter(Boolean);
+  const cli = cands.find((c) => fs.existsSync(c));
+  const modelDirs = [path.join(home, ".cache/whisper.cpp"), path.resolve("models"), "/opt/homebrew/share/whisper-cpp"];
+  let model = process.env.WHISPER_MODEL && fs.existsSync(process.env.WHISPER_MODEL) ? process.env.WHISPER_MODEL : null;
+  if (!model) for (const d of modelDirs) { if (!fs.existsSync(d)) continue; const m = fs.readdirSync(d).filter((f) => f.endsWith(".bin")).sort((a, b) => (b.includes("large") ? 1 : 0) - (a.includes("large") ? 1 : 0))[0]; if (m) { model = path.join(d, m); break; } }
+  return cli && model ? { cli, model } : null;
+};
+
+let words = null, method = "";
+const method0 = opt("method", "auto");
+const W = method0 === "script" ? null : findWhisper();
+if (W) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-vo-"));
+  const wav = path.join(tmp, "vo16k.wav");
+  run("ffmpeg", ["-v", "error", "-y", "-i", file, "-ar", "16000", "-ac", "1", wav]);
+  run(W.cli, ["-m", W.model, "-f", wav, "-l", opt("lang", "id"), "-ml", "1", "-sow", "-ojf", "-of", path.join(tmp, "w")]);
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(tmp, "w.json"), "utf8"));
+    words = j.transcription.map((s) => [s.text.trim(), s.offsets.from / 1000, s.offsets.to / 1000]).filter((w) => w[0]);
+    method = `whisper.cpp (${path.basename(W.model)})`;
+    const sf = opt("script");
+    if (sf && fs.existsSync(sf) && words.length) {
+      const m = scriptOnWhisper(fs.readFileSync(sf, "utf8"), words);
+      if (m.matched >= 0.6) { words = m.words; method += `, script words timed by whisper (${Math.round(m.matched * 100)} % matched)`; }
+      else method += ` — the script matches only ${Math.round(m.matched * 100)} % of what was heard: whisper's own words kept (is it the right script?)`;
+    }
+  } catch { words = null; }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+if (!words) {
+  const scriptFile = opt("script");
+  if (!scriptFile || !fs.existsSync(scriptFile)) {
+    console.error("No whisper.cpp found and no --script given. Provide the narration text (e.g. --script=stories/<id>/script.txt) or install whisper.cpp (see the skill's references/cinestory/qa.md › Setup).");
+    process.exit(2);
+  }
+  const segs = speechSegments(file, duration);
+  const r = alignScript(fs.readFileSync(scriptFile, "utf8"), segs);
+  if (!r) { console.error("Could not align: no speech found in the VO, or the script is empty."); process.exit(3); }
+  words = r.words;
+  method = `script aligned to ${r.segments} speech segments (${r.clauses} script phrases, ${r.rate.toFixed(1)} syllables/s); word timing inside a phrase ≈ ±0.3 s`;
+  for (const w of r.warnings) console.log(`  ⚠ ${w}`);
+}
+
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, JSON.stringify(words.map(([w, a, b]) => [w, +a.toFixed(2), +b.toFixed(2)])));
+console.log(`words: ${out} — ${words.length} words, ${duration.toFixed(2)} s, via ${method}`);
+console.log(words.map(([w, a]) => `${a.toFixed(2)} ${w}`).join("  "));
+
+==== 2032 project/scripts/tts.mjs
+// Offline narration with the operating system's voice (only with the user's approval — it is a
+// stand-in for a real voice-over). macOS: `say` (Indonesian voice "Damayanti"). Writes an MP3 and,
+// because the text is known, the word timings too.
+//   node scripts/tts.mjs <script.txt> <public/audio/<id>.mp3> --words=stories/<id>/words.json [--voice=Damayanti] [--rate=170]
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const [scriptFile, outMp3] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `=${d ?? ""}`).split("=").slice(1).join("=");
+if (!scriptFile || !outMp3) {
+  console.error("usage: node scripts/tts.mjs <script.txt> <out.mp3> --words=stories/<id>/words.json [--voice=Damayanti] [--rate=170]");
+  process.exit(1);
+}
+if (process.platform !== "darwin") {
+  console.error("Built-in TTS is only wired for macOS (`say`). On other systems record or generate the voice-over elsewhere and use scripts/transcribe.mjs.");
+  process.exit(2);
+}
+const voice = opt("voice", "Damayanti"), rate = opt("rate", "170");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-tts-"));
+const aiff = path.join(tmp, "vo.aiff");
+const r = spawnSync("say", ["-v", voice, "-r", rate, "-o", aiff, "-f", scriptFile], { encoding: "utf8" });
+if (r.status !== 0) { console.error(r.stderr || `say failed (voice "${voice}" installed?)`); process.exit(3); }
+fs.mkdirSync(path.dirname(outMp3), { recursive: true });
+spawnSync("ffmpeg", ["-v", "error", "-y", "-i", aiff, "-af", "apad=pad_dur=0.2", "-ar", "44100", "-ac", "1", "-b:a", "160k", outMp3]);
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`tts: ${outMp3} (${voice}, rate ${rate})`);
+const words = opt("words");
+if (words) {
+  const t = spawnSync("node", [path.join("scripts", "transcribe.mjs"), outMp3, `--out=${words}`, `--script=${scriptFile}`], { stdio: "inherit" });
+  process.exit(t.status ?? 0);
+}
+
+==== 3047 project/scripts/vo-analyze.mjs
+// Read the real timing of a voice-over: duration, pauses and phrases (stretches of speech between
+// pauses). Optional word timings when whisper.cpp is available (set WHISPER_CLI and WHISPER_MODEL).
+// Write cuts in VO seconds from this output — never from a guessed script length.
+//   node scripts/vo-analyze.mjs public/audio/vo.mp3 [--noise=-38] [--pause=0.25] [--lang=id]
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const args = process.argv.slice(2);
+const file = args.find((a) => !a.startsWith("--"));
+const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split("=")[1];
+if (!file || !fs.existsSync(file)) {
+  console.error("usage: node scripts/vo-analyze.mjs <audio.mp3|wav> [--noise=-38] [--pause=0.25] [--lang=id]");
+  process.exit(1);
+}
+const run = (cmd, a) => spawnSync(cmd, a, { encoding: "utf8" });
+const duration = Number(run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).stdout.trim());
+const log = run("ffmpeg", ["-v", "info", "-i", file, "-af", `silencedetect=n=${opt("noise", -38)}dB:d=${opt("pause", 0.25)}`, "-f", "null", "-"]).stderr;
+const starts = [...log.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
+const ends = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+const pauses = starts.map((s, i) => ({ start: s, end: ends[i] ?? duration }));
+// phrases = speech between pauses
+const phrases = [];
+let cur = 0;
+for (const p of pauses) {
+  if (p.start - cur > 0.15) phrases.push({ start: +cur.toFixed(2), end: +p.start.toFixed(2) });
+  cur = p.end;
+}
+if (duration - cur > 0.15) phrases.push({ start: +cur.toFixed(2), end: +duration.toFixed(2) });
+
+let words = null;
+const cli = process.env.WHISPER_CLI, model = process.env.WHISPER_MODEL;
+if (cli && model && fs.existsSync(cli) && fs.existsSync(model)) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vo-"));
+  const wav = path.join(tmp, "vo16k.wav");
+  run("ffmpeg", ["-v", "error", "-y", "-i", file, "-ar", "16000", "-ac", "1", wav]);
+  run(cli, ["-m", model, "-f", wav, "-l", opt("lang", "id"), "-ml", "1", "-sow", "-ojf", "-of", path.join(tmp, "w")]);
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(tmp, "w.json"), "utf8"));
+    words = j.transcription.map((s) => ({ t: s.offsets.from / 1000, w: s.text.trim() })).filter((x) => x.w);
+  } catch {}
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+const out = { file, duration: +duration.toFixed(3), firstSpeech: phrases[0]?.start ?? 0, pauses, phrases, words };
+const json = file.replace(/\.[^.]+$/, "") + ".timing.json";
+fs.writeFileSync(json, JSON.stringify(out, null, 2));
+console.log(`duration ${out.duration} s · speech starts ${out.firstSpeech} s · ${phrases.length} phrases · ${pauses.length} pauses${words ? ` · ${words.length} words` : ""}`);
+for (const p of phrases) console.log(`  ${p.start.toFixed(2).padStart(7)} – ${p.end.toFixed(2).padStart(7)} s`);
+console.log(`timing: ${json}`);
+
+==== 4209 project/scripts/worlds.mjs
+// The world catalog: every reusable world in this project, so a film starts from a finished set instead of a
+// new one. Without an id it lists them; with an id it prints what a story can name in that world.
+//   node scripts/worlds.mjs            → id, times, places and a one-line description of every world
+//   node scripts/worlds.mjs rumah      → its places with marks, seats / beds, POIs and set props
+
+import fs from "node:fs";
+import path from "node:path";
+
+const ls = (dir, ext) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(ext)).map((f) => path.join(dir, f)) : []);
+const files = [...ls("worlds", ".world.json"), ...(fs.existsSync("stories") ? fs.readdirSync("stories", { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => ls(path.join("stories", e.name), ".world.json")) : [])];
+const worlds = files.map((f) => { try { return { file: f, ...JSON.parse(fs.readFileSync(f, "utf8")) }; } catch (e) { console.error(`✗ ${f}: ${e.message}`); return null; } }).filter(Boolean);
+// object anchors decide the automatic marks (<id>:seat, <id>:bed, <id>:behind …)
+const anchors = {};
+for (const f of [...ls("library/objects", ".json"), ...ls("assets/objects", ".json")]) { try { const o = JSON.parse(fs.readFileSync(f, "utf8")); anchors[o.id] = Object.keys(o.anchors ?? {}); } catch { /* not an object file */ } }
+const BUILTIN = { kos: "boarding house (kos): room, long hallway, front yard — see references/cinestory/worlds.md", coast: "rocky headland with a lighthouse, the keeper's cottage and the sea — see references/cinestory/worlds.md" };
+
+const id = process.argv[2];
+if (!id) {
+  console.log("Built-in worlds:");
+  for (const [k, v] of Object.entries(BUILTIN)) console.log(`  ${k.padEnd(14)} ${v}`);
+  console.log("\nReady-made worlds (world.json):");
+  for (const w of worlds) console.log(`  ${String(w.id).padEnd(14)} [${(w.times ?? []).join(", ")}] places: ${Object.keys(w.places ?? {}).join(", ")}\n  ${"".padEnd(14)} ${w.doc ?? ""}\n  ${"".padEnd(14)} ${w.file}`);
+  console.log("\nDetails: node scripts/worlds.mjs <id>   ·   use it in story.json: \"world\": \"<id>\"");
+  process.exit(0);
+}
+if (BUILTIN[id]) { console.log(`${id}: ${BUILTIN[id]}`); process.exit(0); }
+const w = worlds.find((x) => x.id === id);
+if (!w) { console.error(`✗ no world "${id}" — available: ${[...Object.keys(BUILTIN), ...worlds.map((x) => x.id)].join(", ")}`); process.exit(1); }
+
+const inRect = (p, r) => p[0] >= r[0] && p[0] <= r[2] && p[1] >= r[1] && p[1] <= r[3];
+const rooms = Object.fromEntries((w.rooms ?? []).map((r) => [r.id, r.rect]));
+const where = (pl, at) => (pl.kind === "interior" ? (pl.rooms ?? []).some((r) => rooms[r] && inRect(at, rooms[r])) : pl.area ? inRect(at, pl.area) : false);
+const xz = (o) => (o.at.length === 3 ? [o.at[0], o.at[2]] : o.at);
+console.log(`# ${w.id} — ${w.doc}\n\nfile: ${w.file}\ntimes: ${(w.times ?? []).join(", ")}\n`);
+for (const [pid, pl] of Object.entries(w.places ?? {})) {
+  console.log(`## place "${pid}" (${pl.kind}) — ${pl.doc ?? ""}`);
+  for (const [m, v] of Object.entries(pl.marks ?? {})) console.log(`  mark   ${m.padEnd(22)} ${v.doc ?? ""}`);
+  const here = (w.objects ?? []).filter((o) => o.id && where(pl, xz(o)));
+  const auto = here.flatMap((o) => (anchors[o.use] ?? []).filter((a) => ["seat", "bed", "behind", "push"].includes(a)).map((a) => `${o.id}:${a}`));
+  if (auto.length) console.log(`  seats / beds / sides: ${auto.join(", ")}`);
+  if (here.length) console.log(`  objects (targets, <id>:front): ${here.map((o) => `${o.id} (${o.use})`).join(", ")}`);
+  const doors = (pl.rooms ?? []).flatMap((r) => ((w.rooms ?? []).find((x) => x.id === r)?.openings ?? []).filter((o) => o.id && o.type !== "arch" && o.type !== "window").map((o) => o.id));
+  if (doors.length) console.log(`  doors (set "<id>": 1 opens): ${[...new Set(doors)].join(", ")}`);
+  console.log(`  ambience ${pl.ambience ?? "room"} · footsteps ${pl.surface ?? "-"} · view ${pl.view ?? "-"}\n`);
+}
+if (w.props && Object.keys(w.props).length) {
+  console.log("## set props (scene / beat \"set\")");
+  for (const [k, v] of Object.entries(w.props)) console.log(`  ${k.padEnd(18)} default ${v.default} — ${v.doc ?? ""}`);
+}
+
+==== 6139 project/src/cine/character/looks.ts
+// Character looks library: ready-made people for any story. A story picks a `look` and may override
+// colours / features per person (story.cast[].custom); identity then never changes between shots.
+
+import type { CharSpec } from "./Character.tsx";
+
+type Look = Omit<CharSpec, "key">;
+
+export const LOOKS: Record<string, Look> = {
+  /** young man, dark blue hoodie, sandals */
+  pemuda: {
+    skin: "#c08a62", hair: "#120e0b", iris: "#6a4024", lip: "#7c4236", brow: "#120d0a",
+    scale: 0.92, headScale: 1.08,
+    top: "hoodie", topColor: "#2b3f66", trim: "#eceae4",
+    legs: "#3a3c43", feet: "sandal", sandal: "#1e2a44",
+    hairStyle: "crop",
+    face: { jaw: 0.35, cheek: 0.4, nose: 0.5, brow: 0.45, chin: 0.45 },
+  },
+  /** young man, mustard t-shirt, messy hair */
+  "pemuda-kaos": {
+    skin: "#a8744f", hair: "#0f0b09", iris: "#5a3420", lip: "#6e3a30", brow: "#0e0a08",
+    scale: 0.95, headScale: 1.1,
+    top: "tee", topColor: "#c8962e", trim: "#b5862a",
+    legs: "#2c3b55", feet: "sandal", sandal: "#151515",
+    hairStyle: "messy",
+    face: { jaw: 0.75, cheek: 0.75, nose: 0.35, brow: 0.8, chin: 0.3 },
+  },
+  /** young woman, long hair, sage jacket */
+  pemudi: {
+    skin: "#c99572", hair: "#160f0b", iris: "#5b3a22", lip: "#9a4a46", brow: "#1a120d",
+    scale: 0.86, headScale: 1.08,
+    top: "jacket", topColor: "#7d8f74", trim: "#e9e3d6",
+    legs: "#2d3240", feet: "shoe", sandal: "#e8e4dc",
+    hairStyle: "long",
+    face: { jaw: 0.15, cheek: 0.6, nose: 0.3, brow: 0.25, chin: 0.35 },
+  },
+  /** young woman, hijab, long-sleeved top */
+  "pemudi-hijab": {
+    skin: "#c48f68", hair: "#160f0b", iris: "#4d3020", lip: "#94473f", brow: "#1a120d",
+    scale: 0.85, headScale: 1.08,
+    top: "jacket", topColor: "#b4677a", trim: "#f0e8e2",
+    legs: "#33384a", feet: "shoe", sandal: "#2c2c30",
+    hairStyle: "crop", hijab: "#e6dccd",
+    face: { jaw: 0.2, cheek: 0.65, nose: 0.3, brow: 0.3, chin: 0.35 },
+  },
+  /** middle-aged man, batik shirt, glasses */
+  bapak: {
+    skin: "#a7704c", hair: "#3a3632", iris: "#3a2416", lip: "#6a3a30", brow: "#2d2824",
+    scale: 0.9, headScale: 1.08,
+    top: "tee", topColor: "#7a4a2a", trim: "#5e3820", batik: "#e0b56a", glasses: true,
+    legs: "#4a3f35", feet: "sandal", sandal: "#3a2c22",
+    hairStyle: "crop",
+    face: { jaw: 0.6, cheek: 0.35, nose: 0.6, brow: 0.5, chin: 0.55 },
+  },
+  /** middle-aged woman, hijab, batik top */
+  ibu: {
+    skin: "#b98260", hair: "#1a1410", iris: "#4a2e1c", lip: "#8a4440", brow: "#2a2018",
+    scale: 0.84, headScale: 1.08,
+    top: "jacket", topColor: "#5c3a5e", trim: "#d9c7a8", batik: "#d9b46a",
+    legs: "#2f2a33", feet: "sandal", sandal: "#3a2c22",
+    hairStyle: "crop", hijab: "#3b4a6b",
+    face: { jaw: 0.4, cheek: 0.75, nose: 0.4, brow: 0.35, chin: 0.45 },
+  },
+  /** old man, grey hair, white beard, cardigan */
+  kakek: {
+    skin: "#a06e4e", hair: "#c9c6c0", iris: "#3a2a1e", lip: "#6a3c34", brow: "#b8b4ae",
+    scale: 0.87, headScale: 1.07,
+    top: "jacket", topColor: "#6b5a48", trim: "#d8cdb8",
+    legs: "#3d3a36", feet: "sandal", sandal: "#2a2522",
+    hairStyle: "crop", beard: "#bdb8b0", glasses: true,
+    face: { jaw: 0.55, cheek: 0.3, nose: 0.65, brow: 0.6, chin: 0.5 },
+  },
+  /** child (about 9), striped tee */
+  anak: {
+    skin: "#c28c64", hair: "#120e0b", iris: "#5a3a22", lip: "#9a5048", brow: "#16100c",
+    scale: 0.66, headScale: 1.22,
+    top: "tee", topColor: "#d0573f", trim: "#f2eee6",
+    legs: "#2f3f63", feet: "shoe", sandal: "#e8e6e0",
+    hairStyle: "messy",
+    face: { jaw: 0.1, cheek: 0.85, nose: 0.15, brow: 0.2, chin: 0.2 },
+  },
+  /** nurse: white hijab, teal scrubs, white shoes */
+  perawat: {
+    skin: "#c08b66", hair: "#160f0b", iris: "#4d3020", lip: "#9a4a46", brow: "#1a120d",
+    scale: 0.85, headScale: 1.08,
+    top: "jacket", topColor: "#8fcac6", trim: "#eef6f5",
+    legs: "#8fcac6", feet: "shoe", sandal: "#f2f2ee",
+    hairStyle: "crop", hijab: "#d6dfe0",
+    face: { jaw: 0.25, cheek: 0.6, nose: 0.3, brow: 0.3, chin: 0.35 },
+  },
+  /** doctor: white coat, glasses, short hair */
+  dokter: {
+    skin: "#b98262", hair: "#1a1410", iris: "#3a2416", lip: "#7a4036", brow: "#1a1410",
+    scale: 0.92, headScale: 1.07,
+    top: "jacket", topColor: "#f2f3f0", trim: "#cfd6dc",
+    legs: "#2d3240", feet: "shoe", sandal: "#2a2522",
+    hairStyle: "crop", glasses: true,
+    face: { jaw: 0.55, cheek: 0.4, nose: 0.55, brow: 0.5, chin: 0.5 },
+  },
+  /** market seller: patterned top, apron-coloured jacket, hijab */
+  pedagang: {
+    skin: "#a8724e", hair: "#1a1410", iris: "#4a2e1c", lip: "#8a4440", brow: "#2a2018",
+    scale: 0.84, headScale: 1.09,
+    top: "jacket", topColor: "#2f6f6a", trim: "#e8d7b0",
+    legs: "#3a3340", feet: "sandal", sandal: "#2a2522",
+    hairStyle: "crop", hijab: "#c98a3a",
+    face: { jaw: 0.5, cheek: 0.8, nose: 0.45, brow: 0.35, chin: 0.45 },
+  },
+  /** hiker / camper: orange jacket, knit cap */
+  pendaki: {
+    skin: "#b98260", hair: "#120e0b", iris: "#5a3a22", lip: "#8a4a40", brow: "#16100c",
+    scale: 0.92, headScale: 1.08,
+    top: "jacket", topColor: "#d0662a", trim: "#2b2f36",
+    legs: "#3a4250", feet: "shoe", sandal: "#3a3028",
+    hairStyle: "crop", cap: "#2f4a6a",
+    face: { jaw: 0.45, cheek: 0.45, nose: 0.5, brow: 0.5, chin: 0.45 },
+  },
+  /** lighthouse keeper / fisherman: knit cap, grey beard, navy jacket */
+  "penjaga-mercusuar": {
+    skin: "#9c6646", hair: "#8f8b85", iris: "#3a2a1e", lip: "#6a3a30", brow: "#77736d",
+    scale: 0.92, headScale: 1.07,
+    top: "jacket", topColor: "#26354d", trim: "#c9b48a",
+    legs: "#3b3a38", feet: "shoe", sandal: "#2b2420",
+    hairStyle: "crop", cap: "#8a3a2c", beard: "#77726c",
+    face: { jaw: 0.7, cheek: 0.35, nose: 0.65, brow: 0.7, chin: 0.55 },
+  },
+};
+
+export type CustomLook = Partial<Omit<CharSpec, "key" | "face">> & { face?: Partial<CharSpec["face"]> };
+
+export const lookSpec = (key: string, look: string, custom?: CustomLook): CharSpec => {
+  const base = LOOKS[look];
+  if (!base) throw new Error(`unknown look "${look}" (use one of: ${Object.keys(LOOKS).join(", ")})`);
+  return { ...base, ...custom, face: { ...base.face, ...(custom?.face ?? {}) }, key };
+};
+
+==== 5875 project/src/cine/character/rig.ts
+// Performance helpers shared by every character: walking along plan paths with exact arrival times,
+// world → chest space for arm IK, aiming the head, and the exact eye position (mirrors Character.tsx's
+// transform chain) for POV cameras and eye close-ups. All pure functions of time.
+
+import { Euler, Object3D, Vector3 } from "three";
+import { planPath, type P2, type PlanPath } from "../../kits/worldforge/path.ts";
+import { lerpN, type Pose } from "./pose.ts";
+import type { CharSpec } from "./Character.tsx";
+import type { V3 } from "../Lights.tsx";
+
+export { planPath, type P2, type PlanPath };
+
+/** Distance along a path with a trapezoid speed profile that ends exactly at the path end at t1. */
+export const along = (path: PlanPath, t: number, t0: number, t1: number, acc: number, dec: number, v0 = 0) => {
+  const T = t1 - t0, L = path.length;
+  const v = (L - (v0 * acc) / 2) / (T - acc / 2 - dec / 2);
+  const u = Math.min(Math.max(t - t0, 0), T);
+  let s: number;
+  if (u < acc) s = v0 * u + ((v - v0) * u * u) / (2 * acc);
+  else if (u < T - dec) s = (v0 + v) * acc / 2 + v * (u - acc);
+  else {
+    const w = u - (T - dec);
+    s = (v0 + v) * acc / 2 + v * (T - dec - acc) + v * w - (v * w * w) / (2 * dec);
+  }
+  return { s: Math.min(s, L), speed: u < acc ? v0 + ((v - v0) * u) / acc : u < T - dec ? v : v * (1 - (u - (T - dec)) / dec) };
+};
+
+export const yawOf = (d: P2) => Math.atan2(d[0], d[1]);
+
+export const walkState = (path: PlanPath, t: number, t0: number, t1: number, acc: number, dec: number, stride: number, amt: number, v0 = 0) => {
+  const { s, speed } = along(path, t, t0, t1, acc, dec, v0);
+  const { p, dir } = path.at(s);
+  return { p, yaw: yawOf(dir), phase: s / stride, moving: Math.min(1, speed / 0.5) * amt, speed };
+};
+
+const headH = (c: CharSpec) => (0.96 + 0.1 + 0.2 + 0.27 + 0.09 + 0.09) * c.scale;
+
+/** World point → the character's chest space (unscaled rig units), for arm IK. Right arm: negate x. */
+export const toChest = (p: Pose, w: V3, c: CharSpec): [number, number, number] => {
+  // through the real hips → spine → chest rotations (a leaning or seated body moves its shoulders)
+  trunk(p, c);
+  const v = chain.chest.worldToLocal(new Vector3(w[0], w[1], w[2]));
+  return [v.x, v.y, v.z];
+};
+
+/** Aim neck+head at a world point (k blends from the current pose). */
+export const lookAt = (p: Pose, w: V3, c: CharSpec, k = 1) => {
+  const dx = w[0] - p.x, dy = w[1] - (p.y + headH(c) + p.hipY * c.scale), dz = w[2] - p.z;
+  const co = Math.cos(-p.yaw), s = Math.sin(-p.yaw);
+  const lx = dx * co + dz * s, lz = -dx * s + dz * co;
+  let yaw = Math.atan2(lx, lz);
+  yaw = Math.max(-1.4, Math.min(1.4, yaw));
+  const pitch = Math.max(-0.7, Math.min(0.7, Math.atan2(-dy, Math.hypot(lx, lz))));
+  p.neck = [lerpN(p.neck[0], pitch * 0.4, k), lerpN(p.neck[1], yaw * 0.35, k), p.neck[2]];
+  p.head = [lerpN(p.head[0], pitch * 0.6, k), lerpN(p.head[1], yaw * 0.65, k), p.head[2]];
+};
+
+const chain = (() => {
+  const root = new Object3D(), hips = new Object3D(), spine = new Object3D(), chest = new Object3D(), neck = new Object3D(), head = new Object3D(), content = new Object3D(), eye = new Object3D();
+  root.add(hips); hips.add(spine); spine.add(chest); chest.add(neck); neck.add(head); head.add(content); content.add(eye);
+  return { root, hips, spine, chest, neck, head, content, eye };
+})();
+
+/** Pose the root → hips → spine → chest part of the chain exactly like Character.tsx does. */
+const trunk = (p: Pose, c: CharSpec) => {
+  const k = chain;
+  k.root.position.set(p.x, p.y, p.z);
+  k.root.rotation.set(0, p.yaw, 0);
+  k.root.scale.setScalar(c.scale);
+  k.hips.position.set(0, 0.96 + p.hipY, 0);
+  k.hips.rotation.copy(new Euler(p.hips[0], p.hips[1], -p.hips[2], "YXZ"));
+  k.spine.position.set(0, 0.1, 0);
+  k.spine.rotation.copy(new Euler(p.spine[0], p.spine[1], -p.spine[2], "YXZ"));
+  k.chest.position.set(0, 0.2, 0);
+  k.chest.rotation.copy(new Euler(p.chest[0], p.chest[1], -p.chest[2], "YXZ"));
+  k.root.updateMatrixWorld(true);
+};
+
+/** World position of the character's left eye (or any head-local point) and the head's forward direction. */
+export const eyeExact = (p: Pose, c: CharSpec, local: V3 = [0.0375, 0.009, 0.0905]): { pos: V3; dir: V3; head: V3 } => {
+  const k = chain;
+  k.root.position.set(p.x, p.y, p.z);
+  k.root.rotation.set(0, p.yaw, 0);
+  k.root.scale.setScalar(c.scale);
+  k.hips.position.set(0, 0.96 + p.hipY, 0);
+  k.hips.rotation.copy(new Euler(p.hips[0], p.hips[1], -p.hips[2], "YXZ"));
+  k.spine.position.set(0, 0.1, 0);
+  k.spine.rotation.copy(new Euler(p.spine[0], p.spine[1], -p.spine[2], "YXZ"));
+  k.chest.position.set(0, 0.2, 0);
+  k.chest.rotation.copy(new Euler(p.chest[0], p.chest[1], -p.chest[2], "YXZ"));
+  k.neck.position.set(0, 0.27, -0.01);
+  k.neck.rotation.copy(new Euler(p.neck[0], p.neck[1], -p.neck[2], "YXZ"));
+  k.head.position.set(0, 0.09, 0.01);
+  k.head.rotation.copy(new Euler(p.head[0], p.head[1], -p.head[2], "YXZ"));
+  k.content.position.set(0, 0.09, 0.01);
+  k.content.scale.setScalar(c.headScale);
+  k.eye.position.set(...local);
+  k.root.updateMatrixWorld(true);
+  const pos = new Vector3().setFromMatrixPosition(k.eye.matrixWorld);
+  const ahead = new Vector3(local[0], local[1], local[2] + 0.2).applyMatrix4(k.content.matrixWorld);
+  const dir = ahead.sub(pos).normalize();
+  const hc = new Vector3(0, 0, 0).applyMatrix4(k.content.matrixWorld);
+  return { pos: [pos.x, pos.y, pos.z], dir: [dir.x, dir.y, dir.z], head: [hc.x, hc.y, hc.z] };
+};
+
+/** Chest space (rig units, as used by IK targets) → world. Inverse of toChest. */
+export const fromChest = (p: Pose, l: [number, number, number], c: CharSpec): V3 => {
+  trunk(p, c);
+  const v = new Vector3(l[0], l[1], l[2]).applyMatrix4(chain.chest.matrixWorld);
+  return [v.x, v.y, v.z];
+};
+
+export const add3 = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+
+==== 6214 project/src/cine/env/Ocean.tsx
+// Open sea: a graded grid (dense near `center`, coarse to the horizon) displaced every frame by a sum of
+// Gerstner waves — a pure function of time, so any frame renders the same. Fine ripples come from a
+// scrolling procedural normal map, which also makes the moon/sun glitter path. `waveHeight` exposes the
+// same surface for boats, floating lights and sound.
+
+import React, { useMemo } from "react";
+import { BufferAttribute, BufferGeometry, CanvasTexture, RepeatWrapping, Sphere, Vector2, Vector3 } from "three";
+import { expAxis } from "../../kits/worldforge/heightfield.ts";
+import { mulberry32 } from "../../kits/worldforge/noise.ts";
+import { phys } from "../mats.ts";
+
+const G = 9.81;
+type Wave = { dx: number; dz: number; k: number; w: number; A: number; ph: number };
+const WAVES: Wave[] = [
+  [0.3, 62, 0.42, 0.0], [-0.5, 33, 0.24, 1.3], [0.9, 18, 0.13, 2.1], [-1.2, 9.5, 0.07, 0.4], [0.1, 5.2, 0.035, 3.3], [1.7, 2.7, 0.016, 5.1],
+].map(([a, L, A, ph]) => {
+  const k = (Math.PI * 2) / L;
+  return { dx: Math.sin(a - Math.PI), dz: Math.cos(a - Math.PI), k, w: Math.sqrt(G * k), A, ph };
+});
+const Q = 0.55; // crest sharpness
+
+/** Height of the sea surface at (x, z) and time t (amp scales every wave). */
+export const waveHeight = (x: number, z: number, t: number, amp = 1) => {
+  let y = 0;
+  for (const v of WAVES) y += amp * v.A * Math.sin(v.k * (v.dx * x + v.dz * z) - v.w * t + v.ph);
+  return y;
+};
+/** Surface slope (for boats to pitch/roll with the swell). */
+export const waveSlope = (x: number, z: number, t: number, amp = 1): [number, number] => {
+  let sx = 0, sz = 0;
+  for (const v of WAVES) {
+    const c = amp * v.A * v.k * Math.cos(v.k * (v.dx * x + v.dz * z) - v.w * t + v.ph);
+    sx += c * v.dx; sz += c * v.dz;
+  }
+  return [sx, sz];
+};
+
+const rippleTex = () => {
+  const n = 256, c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d")!;
+  const r = mulberry32(17);
+  const h = new Float32Array(n * n);
+  for (let o = 0; o < 4; o++) {
+    const cells = 4 << o, amp = 1 / (1 + o * 1.4), grid = Array.from({ length: cells * cells }, () => r());
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const fx = (x / n) * cells, fy = (y / n) * cells, ix = Math.floor(fx), iy = Math.floor(fy);
+      const ux = fx - ix, uy = fy - iy, sx = ux * ux * (3 - 2 * ux), sy = uy * uy * (3 - 2 * uy);
+      const at = (i: number, j: number) => grid[((j % cells) * cells + (i % cells))];
+      h[y * n + x] += amp * ((at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx) * (1 - sy) + (at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx) * sy);
+    }
+  }
+  const img = g.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const hx = h[y * n + ((x + 1) % n)] - h[y * n + ((x + n - 1) % n)], hy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x];
+    const v = new Vector3(-hx * 6, -hy * 6, 1).normalize(), i = (y * n + x) * 4;
+    img.data[i] = (v.x * 0.5 + 0.5) * 255; img.data[i + 1] = (v.y * 0.5 + 0.5) * 255; img.data[i + 2] = (v.z * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(220, 220);
+  return t;
+};
+
+let ripple: CanvasTexture | null = null;
+
+export const Ocean: React.FC<{ t: number; amp?: number; color?: string; size?: number; level?: number }> = ({ t, amp = 1, color = "#0a1824", size = 900, level = 0 }) => {
+  const geo = useMemo(() => {
+    const ax = expAxis(-size, size, 0.7, 0.032), az = expAxis(-size, size, 0.7, 0.032);
+    const nx = ax.n, nz = az.n;
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(nx * nz * 3), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(nx * nz * 3), 3));
+    const uv = new Float32Array(nx * nz * 2);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { uv[(j * nx + i) * 2] = (ax.coord[i] + size) / (2 * size); uv[(j * nx + i) * 2 + 1] = (az.coord[j] + size) / (2 * size); }
+    g.setAttribute("uv", new BufferAttribute(uv, 2));
+    const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+    let n = 0;
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      idx[n++] = a; idx[n++] = c; idx[n++] = b; idx[n++] = b; idx[n++] = c; idx[n++] = d;
+    }
+    g.setIndex(new BufferAttribute(idx, 1));
+    g.boundingSphere = new Sphere(new Vector3(0, 0, 0), size * 1.5);
+    return { g, ax, az };
+  }, [size]);
+  useMemo(() => {
+    const { g, ax, az } = geo;
+    const P = g.attributes.position.array as Float32Array, N = g.attributes.normal.array as Float32Array;
+    const nx = ax.n;
+    for (let j = 0; j < az.n; j++) {
+      const z0 = az.coord[j];
+      for (let i = 0; i < nx; i++) {
+        const x0 = ax.coord[i];
+        // waves shorter than ~3 grid cells alias at the horizon: fade them with distance
+        const cell = 0.7 + 0.032 * Math.max(Math.abs(x0), Math.abs(z0));
+        let x = x0, y = 0, z = z0, nX = 0, nY = 1, nZ = 0;
+        for (const v of WAVES) {
+          const keep = Math.min(1, Math.max(0, ((2 * Math.PI) / v.k / cell - 3) / 3));
+          if (keep <= 0) continue;
+          const A = amp * v.A * keep, th = v.k * (v.dx * x0 + v.dz * z0) - v.w * t + v.ph, s = Math.sin(th), c = Math.cos(th);
+          x += Q * A * v.dx * c; z += Q * A * v.dz * c; y += A * s;
+          nX -= v.dx * v.k * A * c; nZ -= v.dz * v.k * A * c; nY -= Q * v.k * A * s;
+        }
+        const k = (j * nx + i) * 3, l = Math.hypot(nX, nY, nZ);
+        P[k] = x; P[k + 1] = level + y; P[k + 2] = z;
+        N[k] = nX / l; N[k + 1] = nY / l; N[k + 2] = nZ / l;
+      }
+    }
+    g.attributes.position.needsUpdate = true;
+    g.attributes.normal.needsUpdate = true;
+  }, [geo, t, amp, level]);
+  if (!ripple) ripple = rippleTex();
+  ripple.offset.set((t * 0.011) % 1, (t * 0.0067) % 1);
+  const m = phys(`ocean${color}`, { color, roughness: 0.3, metalness: 0, ior: 1.33, specularIntensity: 0.32, normalMap: ripple, normalScale: new Vector2(0.5, 0.5), envMapIntensity: 0.6 });
+  return <mesh geometry={geo.g} material={m} receiveShadow frustumCulled={false} />;
+};
+
+==== 3122 project/src/cine/neural/glow.ts
+// Additive "light" materials for the neural world: fresnel glow shells, soft point sprites, 3D noise.
+
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, PointsMaterial, ShaderMaterial, type Side } from "three";
+
+const h3 = (x: number, y: number, z: number) => {
+  let n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+const sm = (t: number) => t * t * (3 - 2 * t);
+/** Smooth 3D value noise in 0..1. */
+export const noise3 = (x: number, y: number, z: number) => {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = sm(x - xi), yf = sm(y - yi), zf = sm(z - zi);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  const c = (dx: number, dy: number, dz: number) => h3(xi + dx, yi + dy, zi + dz);
+  return l(
+    l(l(c(0, 0, 0), c(1, 0, 0), xf), l(c(0, 1, 0), c(1, 1, 0), xf), yf),
+    l(l(c(0, 0, 1), c(1, 0, 1), xf), l(c(0, 1, 1), c(1, 1, 1), xf), yf),
+    zf,
+  );
+};
+
+export type GlowOpts = { color: string; rim?: number; core?: number; power?: number; side?: Side; opacity?: number };
+
+/** Fresnel glow (additive): bright silhouettes, faint faces. Uniform `uOpacity` fades it. */
+export const glowMat = (o: GlowOpts) =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: o.side ?? DoubleSide,
+    fog: false,
+    uniforms: {
+      uColor: { value: new Color(o.color) },
+      uRim: { value: o.rim ?? 1.0 },
+      uCore: { value: o.core ?? 0.15 },
+      uPow: { value: o.power ?? 2.0 },
+      uOpacity: { value: o.opacity ?? 1 },
+    },
+    vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vV;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform vec3 uColor; uniform float uRim; uniform float uCore; uniform float uPow; uniform float uOpacity;
+      varying vec3 vN; varying vec3 vV;
+      void main(){ float f = clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
+        float g = uCore + uRim * pow(f, uPow);
+        gl_FragColor = vec4(uColor * g * uOpacity, 1.0); }`,
+  });
+
+let sprite: CanvasTexture | null = null;
+/** Soft round sprite for points (never square). */
+export const spriteTex = () => {
+  if (sprite) return sprite;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(0.25, "rgba(255,255,255,0.55)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  sprite = new CanvasTexture(c);
+  return sprite;
+};
+
+export const pointsMat = (size: number, opacity = 1) =>
+  new PointsMaterial({
+    size, map: spriteTex(), vertexColors: true, transparent: true, opacity, depthWrite: false, blending: AdditiveBlending, sizeAttenuation: true, fog: false,
+  });
+
+export const CYAN = "#5fe3ff";
+export const ORANGE = "#ff9a3d";
+export const BLUE = "#2f7bff";
+
+==== 4889 project/src/cine/neural/silhouettes.ts
+// 2D silhouettes shared by the memory shadows, the expectation templates and the ending ghosts.
+// Drawn on canvases (alpha masks, white on transparent) and as polylines in a unit box
+// (x −0.5…0.5, y 0…1, y up), so the same shape can be a shadow, a glowing outline or points.
+
+import { canvasTex } from "../mats.ts";
+
+export type Poly = [number, number][];
+
+/** Human standing figure outline (the "pattern" the brain completes). */
+export const HUMAN: Poly = [
+  [0, 1.0], [0.07, 0.985], [0.1, 0.93], [0.09, 0.87], [0.05, 0.835], [0.06, 0.81], [0.2, 0.78], [0.24, 0.72], [0.26, 0.5], [0.24, 0.42],
+  [0.2, 0.44], [0.19, 0.62], [0.16, 0.55], [0.15, 0.3], [0.13, 0.02], [0.03, 0.02], [0.02, 0.3], [0, 0.4], [-0.02, 0.3], [-0.03, 0.02],
+  [-0.13, 0.02], [-0.15, 0.3], [-0.16, 0.55], [-0.19, 0.62], [-0.2, 0.44], [-0.24, 0.42], [-0.26, 0.5], [-0.24, 0.72], [-0.2, 0.78],
+  [-0.06, 0.81], [-0.05, 0.835], [-0.09, 0.87], [-0.1, 0.93], [-0.07, 0.985], [0, 1.0],
+];
+
+/** Kuntilanak: long hair, long gown, floating, arms hanging. */
+export const KUNTI: Poly = [
+  [0, 1.0], [0.08, 0.98], [0.12, 0.92], [0.15, 0.8], [0.19, 0.66], [0.27, 0.55], [0.3, 0.42], [0.26, 0.4], [0.24, 0.5], [0.22, 0.38],
+  [0.28, 0.12], [0.36, 0.0], [0.18, 0.05], [0.06, 0.0], [-0.05, 0.04], [-0.2, 0.0], [-0.34, 0.03], [-0.27, 0.14], [-0.22, 0.38],
+  [-0.24, 0.5], [-0.26, 0.4], [-0.3, 0.42], [-0.27, 0.55], [-0.19, 0.66], [-0.15, 0.8], [-0.12, 0.92], [-0.08, 0.98], [0, 1.0],
+];
+
+/** Pocong: a wrapped shroud tied above the head and at the feet. */
+export const POCONG: Poly = [
+  [0, 1.0], [0.05, 0.96], [0.03, 0.92], [0.11, 0.88], [0.15, 0.78], [0.17, 0.62], [0.17, 0.4], [0.15, 0.2], [0.1, 0.09], [0.06, 0.06],
+  [0.1, 0.0], [-0.1, 0.0], [-0.06, 0.06], [-0.1, 0.09], [-0.15, 0.2], [-0.17, 0.4], [-0.17, 0.62], [-0.15, 0.78], [-0.11, 0.88],
+  [-0.03, 0.92], [-0.05, 0.96], [0, 1.0],
+];
+
+/** Haunted house: crooked roof, a broken shutter, a dead tree. */
+export const RUMAH: Poly = [
+  [-0.5, 0.0], [-0.5, 0.42], [-0.56, 0.42], [-0.2, 0.78], [-0.16, 0.74], [-0.12, 0.9], [-0.05, 0.9], [-0.05, 0.82], [0.12, 0.98],
+  [0.52, 0.5], [0.44, 0.5], [0.46, 0.0], [-0.5, 0.0],
+];
+
+const drawPoly = (g: CanvasRenderingContext2D, poly: Poly, w: number, h: number, pad = 0.06) => {
+  const s = Math.min(w, h) * (1 - pad * 2);
+  g.beginPath();
+  poly.forEach(([x, y], i) => {
+    const px = w / 2 + x * s, py = h - (pad * h + y * s);
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  });
+  g.closePath();
+};
+
+/** Soft-edged white mask of a silhouette (for shadows on walls and dissolving ghosts). */
+export const silhouetteTex = (key: string, poly: Poly, extra?: (g: CanvasRenderingContext2D, w: number, h: number) => void) =>
+  canvasTex(`sil${key}`, 512, 512, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.filter = "blur(6px)";
+    g.fillStyle = "#fff";
+    drawPoly(g, poly, w, h);
+    g.fill();
+    if (extra) extra(g, w, h);
+    g.filter = "none";
+  });
+
+export const KUNTI_TEX = () =>
+  silhouetteTex("kunti", KUNTI, (g, w, h) => {
+    // hair strands falling past the shoulders
+    g.strokeStyle = "#fff";
+    g.lineWidth = 6;
+    for (let i = -3; i <= 3; i++) {
+      g.beginPath();
+      g.moveTo(w / 2 + i * 9, h * 0.1);
+      g.bezierCurveTo(w / 2 + i * 14, h * 0.3, w / 2 + i * 22, h * 0.42, w / 2 + i * 18, h * 0.58);
+      g.stroke();
+    }
+  });
+export const POCONG_TEX = () => silhouetteTex("pocong", POCONG);
+export const RUMAH_TEX = () =>
+  silhouetteTex("rumah", RUMAH, (g, w, h) => {
+    // windows cut out like eyes
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = "#000";
+    g.fillRect(w * 0.3, h * 0.55, w * 0.1, h * 0.12);
+    g.fillRect(w * 0.58, h * 0.5, w * 0.1, h * 0.15);
+    g.fillRect(w * 0.45, h * 0.78, w * 0.1, h * 0.16);
+    g.globalCompositeOperation = "source-over";
+  });
+export const HUMAN_TEX = () => silhouetteTex("human", HUMAN);
+
+/** Resample a closed polyline to n evenly spaced points. */
+export const resample = (poly: Poly, n: number): Poly => {
+  const seg: number[] = [];
+  let L = 0;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const d = Math.hypot(poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]);
+    seg.push(d);
+    L += d;
+  }
+  const out: Poly = [];
+  for (let k = 0; k < n; k++) {
+    let s = (k / (n - 1)) * L, i = 0;
+    while (i < seg.length - 1 && s > seg[i]) { s -= seg[i]; i++; }
+    const f = seg[i] > 0 ? Math.min(1, s / seg[i]) : 0;
+    out.push([poly[i][0] + (poly[i + 1][0] - poly[i][0]) * f, poly[i][1] + (poly[i + 1][1] - poly[i][1]) * f]);
+  }
+  return out;
+};
+
+/** Even-odd point-in-polygon test. */
+export const inside = (poly: Poly, x: number, y: number) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+
+==== 2434 project/src/cine/Stage.tsx
+// CINÉSTORY stage: waits for the bundled font, mounts a Remotion-synchronised ThreeCanvas (PCF shadows,
+// dpr 1, MSAA in the post chain) and lays the 2D overlay on top — designed at 1080 × 1920 for portrait
+// (the default) or 1920 × 1080 for landscape, scaled to the render size. Everything inside must be a pure
+// function of the frame.
+
+import React, { useEffect, useState } from "react";
+import { AbsoluteFill, continueRender, delayRender, useVideoConfig } from "remotion";
+import { ThreeCanvas } from "@remotion/three";
+import { QaProbe, qaNoOverlay } from "../core/qa/scene-qa.tsx";
+import { PCFShadowMap } from "three";
+import { fontReady } from "../core/type/fonts.ts";
+
+/** overlay design space per orientation */
+export const designOf = (width: number, height: number) => (height > width ? { W: 1080, H: 1920 } : { W: 1920, H: 1080 });
+
+/** Draft (fast look checks) and final (delivery) presets per format. */
+export const PRESETS = {
+  portrait: { draft: { width: 540, height: 960, fps: 30 }, final: { width: 1080, height: 1920, fps: 60 } },
+  landscape: { draft: { width: 960, height: 540, fps: 30 }, final: { width: 1920, height: 1080, fps: 60 } },
+} as const;
+
+export const Stage: React.FC<{ children: React.ReactNode; overlay?: () => React.ReactNode }> = ({ children, overlay }) => {
+  const { width, height } = useVideoConfig();
+  const { W, H } = designOf(width, height);
+  const [handle] = useState(() => delayRender("font"));
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    fontReady().then(() => {
+      setReady(true);
+      continueRender(handle);
+    });
+  }, [handle]);
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#000" }}>
+      {ready ? (
+        <>
+          <ThreeCanvas
+            width={width}
+            height={height}
+            shadows={{ type: PCFShadowMap }}
+            dpr={1}
+            gl={{ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
+            camera={{ fov: 30, near: 0.05, far: 400, position: [0, 1.6, 4] }}
+          >
+            {children}
+            <QaProbe />
+          </ThreeCanvas>
+          {overlay && !qaNoOverlay() ? (
+            <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, transform: `scale(${width / W})`, transformOrigin: "0 0" }}>
+              {overlay()}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
+==== 1982 project/src/cine/types.ts
+// Plain data types + constants shared by the picture (TSX) and Node scripts (director, sound): light rig
+// state, camera, grade. No React / WebGL imports here, so Node's type stripping can load it.
+
+export type V3 = [number, number, number];
+export type PointL = { pos: V3; color: string; i: number; dist: number };
+export type SpotL = { pos: V3; target: V3; color: string; i: number; angle: number; penumbra: number; dist: number };
+export type LightState = {
+  bg: string;
+  fog: { color: string; density: number };
+  env: number;
+  hemi: { sky: string; ground: string; i: number };
+  moon: { dir: V3; color: string; i: number; box: { min: V3; max: V3 } };
+  spots: [SpotL, SpotL];
+  pts: [PointL, PointL, PointL, PointL, PointL, PointL];
+};
+
+export const P_OFF: PointL = { pos: [0, -50, 0], color: "#ffffff", i: 0, dist: 1 };
+export const S_OFF: SpotL = { pos: [0, 40, 0], target: [0, 0, 0], color: "#ffffff", i: 0, angle: 0.6, penumbra: 0.6, dist: 10 };
+
+export type Cam = { pos: V3; target: V3; fov: number; roll?: number; focus?: number; aperture?: number; maxBlur?: number; near?: number; far?: number };
+
+export type Grade = {
+  exposure: number;
+  /** additive lift in the shadows, multiplicative gain */
+  lift: V3; gain: V3;
+  sat: number; contrast: number;
+  vignette: number; grain: number;
+  bloom: number; bloomRadius: number; bloomThreshold: number;
+  /** 0..1 flash toward `flashColor`, 0..1 fade to black */
+  flash: number; flashColor: string; black: number;
+  ao: number;
+  /** lens chromatic fringe at the frame edge (0 = off) */
+  ca: number;
+  /** HD split toning: small RGB offsets added to the shadows / highlights (0 = off) */
+  splitLo: V3; splitHi: V3;
+};
+
+export const GRADE0: Grade = {
+  exposure: 1, lift: [0, 0, 0], gain: [1, 1, 1], sat: 1, contrast: 1, vignette: 0.22, grain: 0.016,
+  bloom: 0.22, bloomRadius: 0.45, bloomThreshold: 1.05, flash: 0, flashColor: "#ffffff", black: 0, ao: 1, ca: 0.0012,
+  splitLo: [0, 0, 0], splitHi: [0, 0, 0],
+};
+
+
+==== 2937 project/src/core/motion/easing.ts
+// PRECISION easing vocabulary. Every curve is a pure function of normalised time, so the
+// whole film stays deterministic: same frame in, same pose out.
+
+export const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const remap = (x: number, a: number, b: number) => clamp((x - a) / (b - a));
+
+export const smoothstep = (t: number) => {
+  const x = clamp(t);
+  return x * x * (3 - 2 * x);
+};
+
+/** C2-continuous: zero velocity and acceleration at both ends. The house curve. */
+export const smootherstep = (t: number) => {
+  const x = clamp(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+};
+
+/** CSS-style cubic bezier easing (x1,y1,x2,y2), solved by Newton + bisection. */
+export const bezier = (x1: number, y1: number, x2: number, y2: number) => {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t: number) => ((ax * t + bx) * t + cx) * t;
+  const sy = (t: number) => ((ay * t + by) * t + cy) * t;
+  const dx = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x: number) => {
+    const X = clamp(x);
+    let t = X;
+    for (let i = 0; i < 8; i++) {
+      const e = sx(t) - X;
+      const d = dx(t);
+      if (Math.abs(e) < 1e-6) return sy(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= e / d;
+    }
+    let lo = 0, hi = 1;
+    t = X;
+    for (let i = 0; i < 30; i++) {
+      const v = sx(t);
+      if (Math.abs(v - X) < 1e-6) break;
+      if (v < X) lo = t;
+      else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return sy(t);
+  };
+};
+
+// Named curves, tuned for product cinematography (long, confident tails; no bounce).
+export const ease = {
+  /** Default move: decisive start, very long settle. */
+  glide: bezier(0.45, 0, 0.12, 1),
+  /** Symmetric, weighty. Camera and large objects. */
+  inOut: bezier(0.65, 0, 0.35, 1),
+  /** Soft symmetric for subtle drifts. */
+  sine: (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t)),
+  /** Starts with energy (a magnet letting go), long deceleration. */
+  release: bezier(0.2, 0.7, 0.1, 1),
+  /** Gathers speed and arrives fast (magnetic pull into a dock). */
+  attract: bezier(0.55, 0, 0.95, 0.55),
+  /** Typographic reveal. */
+  type: bezier(0.2, 0, 0, 1),
+  out: bezier(0, 0, 0.2, 1),
+  in: bezier(0.6, 0, 1, 1),
+  smoother: smootherstep,
+};
+
+/** Eased progress of `frame` through [start, end]. */
+export const seg = (frame: number, start: number, end: number, curve: (t: number) => number = ease.inOut) =>
+  curve(remap(frame, start, end));
+
+/**
+ * Critically damped settle used after a mechanical stop: decays to zero with at most one
+ * tiny overshoot. `t` in frames since the stop, `amp` the initial offset.
+ */
+export const settle = (t: number, amp: number, freq = 0.11, damping = 0.16) =>
+  t <= 0 ? 0 : amp * Math.exp(-damping * t) * Math.cos(freq * t * Math.PI);
+
+==== 1804 project/src/core/type/fonts.ts
+import { continueRender, delayRender, staticFile } from "remotion";
+
+// Default typeface: Manrope (SIL Open Font License, see public/fonts/OFL-manrope.txt).
+// Bundled locally in public/fonts so rendering never depends on Google Fonts being reachable
+// and every OS renders the same glyph metrics.
+const FAMILY = "Manrope";
+/** HD title face */
+export const SERIF = "DM Serif Display";
+const WEIGHTS = ["200", "300", "400", "500", "600"] as const;
+
+let ready: Promise<void> | null = null;
+const load = (): Promise<void> => {
+  if (ready) return ready;
+  if (typeof document === "undefined") return (ready = Promise.resolve());
+  const handle = delayRender("Loading bundled Manrope font");
+  ready = Promise.all([
+    // HD title cards: DM Serif Display (SIL OFL, public/fonts/OFL-dm-serif-display.txt)
+    (async () => {
+      const face = new FontFace(SERIF, `url(${staticFile("fonts/DMSerifDisplay-Regular.ttf")}) format("truetype")`, { weight: "400", style: "normal" });
+      await face.load();
+      (document.fonts as unknown as { add(f: FontFace): void }).add(face);
+    })(),
+    ...WEIGHTS.map(async (w) => {
+      const face = new FontFace(FAMILY, `url(${staticFile(`fonts/manrope-latin-${w}-normal.woff2`)}) format("woff2")`, {
+        weight: w,
+        style: "normal",
+      });
+      await face.load();
+      (document.fonts as unknown as { add(f: FontFace): void }).add(face);
+    }),
+  ]).then(
+    () => continueRender(handle),
+    (err) => {
+      continueRender(handle);
+      throw err;
+    },
+  );
+  return ready;
+};
+load();
+
+export const MANROPE = FAMILY;
+export const manropeReady = load;
+
+/** The font every overlay and canvas texture uses. */
+export const FONT = MANROPE;
+export const fontReady = manropeReady;
+
+export const INK = "#1f2426";
+export const INK_SOFT = "#6a7174";
+
+==== 3105 project/src/director/cues.ts
+// Spoken-word cues → VO seconds, and the VO's pauses (where cuts like to land).
+
+import type { Cue, Word } from "./story.ts";
+
+export const norm = (w: string) => w.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+
+export type Cues = {
+  words: Word[];
+  offset: number;
+  voEnd: number;
+  /** VO seconds of a cue (throws a plain-language error when the word isn't spoken) */
+  at: (c: Cue, label?: string, after?: number) => number;
+  /** pauses in the VO: [start, end] VO seconds, gaps ≥ 0.18 s */
+  pauses: [number, number][];
+  /** the best cut time (VO s) for an action that starts at `v`: a pause just before it, else v − 0.12 */
+  cutFor: (v: number) => number;
+};
+
+export const makeCues = (words: Word[], offset: number): Cues => {
+  const map = new Map<string, number[]>();
+  words.forEach(([w, s]) => {
+    const k = norm(w);
+    if (!k) return;
+    if (!map.has(k)) map.set(k, []);
+    map.get(k)!.push(s);
+  });
+  const pauses: [number, number][] = [];
+  for (let i = 1; i < words.length; i++) if (words[i][1] - words[i - 1][2] >= 0.18) pauses.push([words[i - 1][2], words[i][1]]);
+  const voEnd = words.length ? words[words.length - 1][2] : 0;
+  const toks = words.map(([w]) => norm(w));
+  /** VO seconds of a cue. Without "#n" the first occurrence at/after `after` (VO s) is used, so beats
+   *  written in order never need counting. A cue may be a short phrase ("di balik"). */
+  const at = (c: Cue, label = "cue", after = -1) => {
+    if (typeof c === "number") return c;
+    const [w, n] = c.split("#");
+    const parts = w.split(/\s+/).map(norm).filter(Boolean);
+    if (!parts.length) throw new Error(`${label}: empty cue`);
+    const hits: number[] = [];
+    for (let i = 0; i + parts.length <= toks.length; i++) if (parts.every((p, k) => toks[i + k] === p)) hits.push(words[i][1]);
+    if (!hits.length) {
+      const k = parts[0];
+      const near = [...map.keys()].filter((x) => x.startsWith(k.slice(0, 3))).slice(0, 6);
+      throw new Error(`${label}: "${w}" is not spoken in the VO${near.length ? ` (similar words: ${near.join(", ")})` : ""}`);
+    }
+    if (n !== undefined) {
+      const i = Number(n);
+      if (!(i >= 0 && i < hits.length)) throw new Error(`${label}: "${w}" is spoken ${hits.length}× — "${c}" asks for occurrence #${n} (use #0…#${hits.length - 1}, or leave "#n" out to take the next one in order)`);
+      return hits[i];
+    }
+    const next = hits.find((h) => h >= after - 0.05);
+    if (next === undefined) throw new Error(`${label}: "${w}" is not spoken again after ${after.toFixed(2)} s in the VO (beats must be in VO order; spoken at ${hits.map((h) => h.toFixed(2)).join(", ")} s)`);
+    return next;
+  };
+  const cutFor = (v: number) => {
+    // the latest pause that ends just before (or at) the word: cut inside it, shortly before the word
+    let best: [number, number] | null = null;
+    for (const p of pauses) if (p[1] <= v + 0.05 && p[1] >= v - 0.9 && (!best || p[1] > best[1])) best = p;
+    return best ? Math.max(best[0] + 0.05, best[1] - 0.15) : v - 0.12;
+  };
+  return { words, offset, voEnd, at, pauses, cutFor };
+};
+
+==== 4275 project/src/director/grade.ts
+// Mood × time of day → film grade and letterbox. Night stories keep CINÉSTORY's readable moonlight
+// (never crushed blacks); explanation moods open the frame to full 16:9.
+
+import { GRADE0, type Grade } from "../cine/types.ts";
+import type { Mood } from "./story.ts";
+
+const NIGHT: Grade = { ...GRADE0, exposure: 1.5, lift: [0.02, 0.03, 0.058], gain: [0.96, 1.0, 1.07], sat: 0.9, contrast: 1.05, vignette: 0.36, grain: 0.022, bloom: 0.32, bloomRadius: 0.55, bloomThreshold: 0.92, ca: 0.0016 };
+const DAY: Grade = { ...GRADE0, exposure: 0.98, lift: [0.01, 0.01, 0.012], gain: [1.02, 1.0, 0.98], sat: 1.0, contrast: 1.03, vignette: 0.2, grain: 0.012, bloom: 0.18, bloomThreshold: 1.05, ca: 0.0008 };
+
+const MOOD: Record<Mood, (g: Grade) => Grade> = {
+  mystery: (g) => g,
+  tense: (g) => ({ ...g, contrast: g.contrast + 0.08, sat: g.sat * 0.88, vignette: g.vignette + 0.1, grain: g.grain + 0.008 }),
+  calm: (g) => ({ ...g, sat: g.sat * 1.04, vignette: g.vignette - 0.05 }),
+  memory: (g) => ({ ...g, lift: [0.045, 0.035, 0.02], gain: [1.06, 0.98, 0.86], sat: 0.7, vignette: 0.48, grain: 0.04, bloom: g.bloom + 0.1 }),
+  told: (g) => ({ ...g, lift: [0.01, 0.03, 0.04], gain: [0.86, 0.98, 1.0], sat: 0.55, contrast: 1.12, vignette: 0.5, grain: 0.045 }),
+  reveal: (g) => ({ ...g, exposure: g.exposure * 1.06, sat: 1.0, contrast: 1.0, vignette: 0.22, grain: 0.012, bloom: g.bloom * 0.7 }),
+  science: (g) => ({ ...g, sat: 1.05, contrast: 1.04, vignette: 0.24, grain: 0.01 }),
+  warm: (g) => ({ ...g, lift: [0.035, 0.025, 0.012], gain: [1.07, 1.0, 0.9], sat: 1.05, vignette: 0.3 }),
+  cctv: () => ({ ...GRADE0, exposure: 1.35, lift: [0.04, 0.05, 0.04], gain: [0.92, 1.0, 0.9], sat: 0.0, contrast: 1.18, vignette: 0.5, grain: 0.06, bloom: 0.1, bloomThreshold: 1.2, ca: 0.003 }),
+};
+
+const MIND: Grade = { ...GRADE0, exposure: 1.1, lift: [0.0, 0.01, 0.02], sat: 1.05, contrast: 1.05, vignette: 0.3, grain: 0.014, bloom: 0.45, bloomRadius: 0.6, bloomThreshold: 0.75, ca: 0.0012, ao: 0 };
+
+/** HD finish on top of the mood grade: split toning (cool shade, warm light), a touch more depth. Night keeps
+ *  CINÉSTORY's readable moonlight; dawn / dusk get a warmer top end; interiors stay lamp-warm. */
+const hdFinish = (g: Grade, mood: Mood, dark: number, interior: boolean): Grade => {
+  if (mood === "cctv") return g;
+  const night = dark > 0.5;
+  const lo: [number, number, number] = night ? [-0.006, 0.002, 0.012] : [-0.008, 0.004, 0.012];
+  // interiors: the warm top end is luma-neutral and the contrast stays — a lamp-lit sheet of paper in an insert sits
+  // right at white, and a brighter top end burnt it (qa.mjs blown highlights: mercusuar 0.2 → 0.5 s, perpustakaan
+  // 0.6 → 1.7 s against v1.12)
+  const hi: [number, number, number] = interior ? [0.014, 0.0, -0.022] : night ? [0.01, 0.004, -0.008] : [0.02, 0.008, -0.014];
+  return { ...g, splitLo: lo, splitHi: hi, contrast: g.contrast + (interior ? 0 : 0.03), sat: g.sat * (night ? 1.0 : 1.04), bloom: g.bloom * 1.1 };
+};
+
+/** `dark` 1 = night, 0 = full day (from the world's time of day). */
+export const gradeFor = (mood: Mood, dark: number, interior: boolean, studio = false, mobile = false, hd = false): Grade => {
+  if (hd) return hdFinish(gradeFor(mood, dark, interior, studio, mobile, false), mood, dark, interior || studio);
+  if (studio) return mood === "science" ? MIND : MOOD[mood](MIND);
+  const b = dark > 0.5 ? { ...NIGHT, exposure: NIGHT.exposure * (interior ? 1.0 : 1.0) } : dark > 0.2 ? { ...DAY, exposure: 1.12, sat: 0.95 } : DAY;
+  const g = MOOD[mood](b);
+  if (!mobile || mood === "cctv") return g;
+  // a phone screen (small, often bright surroundings): open the shadows and ease the corners — the night
+  // stays a night (blue, low key), but faces and the important shapes read
+  const lift = dark > 0.5 ? 0.024 : 0.008;
+  return { ...g, exposure: g.exposure * (dark > 0.5 ? 1.16 : 1.04), lift: [g.lift[0] + lift * 0.8, g.lift[1] + lift, g.lift[2] + lift * 1.2], contrast: Math.max(0.98, g.contrast - 0.04), vignette: g.vignette * 0.72 };
+};
+
+export const BARS: Record<Mood, number> = { mystery: 1, tense: 1, calm: 1, memory: 1, told: 1, reveal: 1, science: 0, warm: 1, cctv: 0 };
+
+export const DARK: Record<string, number> = { night: 1, storm: 1, dusk: 0.6, dawn: 0.35, day: 0 };
+
+==== 5744 project/src/director/story.ts
+// story.json — the ONE file written per video. Everything else (blocking, acting, cameras, light, grade,
+// letterbox, UI, sound) is derived from it by the director (compile.ts). Plain data, validated with
+// plain-language errors (validate.ts). Cues: a spoken word ("cahaya", "cahaya#1" = its 2nd occurrence,
+// 0-based) or a number = VO seconds.
+
+import type { CustomLook } from "../cine/character/looks.ts";
+import type { HoldKind } from "../cine/character/pose.ts";
+
+export type Cue = string | number;
+export type Word = [string, number, number];
+
+export const MOODS = ["mystery", "tense", "calm", "memory", "told", "reveal", "science", "warm", "cctv"] as const;
+export type Mood = (typeof MOODS)[number];
+export const CUTS = ["cut", "fade", "dip", "flash"] as const;
+export type Transition = (typeof CUTS)[number];
+
+export const ACTIONS = [
+  "stand", "look", "turn", "walk", "run", "startle", "freeze", "peer", "point", "reach", "wave",
+  "phone", "binoculars", "raise", "think", "nod", "shake", "sigh", "talk", "shiver",
+  "sit", "standUp", "write", "lie", "sleep", "wake", "sitUp",
+  "push", "pickUp", "putDown", "give", "receive", "open", "close", "kneel",
+] as const;
+export type ActionName = (typeof ACTIONS)[number];
+
+export const SHOTS = [
+  "establish", "drone", "wide", "mediumWide", "medium", "cu", "ecu", "ots", "pov", "long", "track", "lead", "profile",
+  "low", "high", "insert", "orbit", "push", "pull", "reveal", "map", "twoShot",
+] as const;
+export type ShotName = (typeof SHOTS)[number];
+
+export const FACES = ["neutral", "calm", "alert", "fear", "panic", "squint", "read", "sleep", "drowsy", "smile", "laugh", "sad", "think", "uneasy", "serious", "relief", "surprised", "curious"] as const;
+export type FaceName = (typeof FACES)[number];
+
+export const PROPS = ["phone", "binoculars", "lantern", "flashlight", "mug", "book"] as const;
+export type PropName = (typeof PROPS)[number];
+export type { HoldKind };
+
+export type Ui =
+  | { type: "title"; text: string; sub?: string; kicker?: string }
+  | { type: "lower"; text: string; sub?: string }
+  | { type: "tag"; text: string; sub?: string; pos?: "tl" | "tr" | "bl" | "br" | "c" }
+  | { type: "callout"; text: string; sub?: string; poi: string }
+  | { type: "card"; title?: string; lines: string[]; pos?: "l" | "r" }
+  | { type: "stamp"; text: string }
+  | { type: "clock"; text: string; sub?: string }
+  | { type: "steps"; items: string[] };
+
+export type ShotSpec = { type: ShotName; subject?: string; target?: string; side?: "left" | "right"; fov?: number };
+
+export type Beat = {
+  at: Cue;
+  /** optional end (otherwise the next beat / scene end) */
+  until?: Cue;
+  do?: ActionName;
+  who?: string | string[];
+  /** a mark name (walk/run/sit destination) */
+  to?: string;
+  /** what to look at / point at / show: a POI name, a mark, or a cast id */
+  target?: string;
+  /** a camera-only beat: show this POI or person (no acting needed) */
+  show?: string;
+  face?: FaceName;
+  shot?: ShotName | ShotSpec;
+  set?: Record<string, number>;
+  /** seconds for set changes to fade (default 0.6) */
+  fade?: number;
+  sfx?: string | string[];
+  ui?: Ui | Ui[];
+  /** music accent + sound hit on this beat */
+  hit?: boolean;
+  /** music drops out during this beat */
+  quiet?: boolean;
+  /** an object moves on its own (rolling, sliding): to a mark / POI / [x, z], over `dur` seconds */
+  move?: { obj: string; to: string | [number, number]; dur?: number; yaw?: number };
+  /** what the action handles: the object pushed / picked up / given, or the door opened */
+  obj?: string;
+};
+
+export type SceneCast = { at: string; do?: "stand" | "sit" | "lie"; face?: FaceName; /** object id held in the hand from the scene start */ holding?: string };
+
+export type Scene = {
+  at: Cue;
+  place: string;
+  time?: string;
+  mood?: Mood;
+  set?: Record<string, number>;
+  cast?: Record<string, SceneCast>;
+  cut?: Transition;
+  beats: Beat[];
+};
+
+export type CastMember = {
+  id: string; look: string; name?: string; custom?: CustomLook; prop?: PropName;
+  /** what the phone shows when this person reads it ("phone" action) */
+  phoneText?: { from?: string; text?: string; time?: string; date?: string };
+};
+
+export type Story = {
+  id: string;
+  title: string;
+  /** resolved by make.mjs when `world` names a world.json (dynamic world) */
+  worldSpec?: import("../gen/spec.ts").WorldSpec;
+  objectSpecs?: import("../gen/spec.ts").ObjectSpec[];
+  vo: { file: string; offset?: number };
+  words: string | Word[];
+  world: string;
+  cast: CastMember[];
+  scenes: Scene[];
+  titleCard?: { at: Cue; until?: Cue; text: string; sub?: string; kicker?: string };
+  disclaimer?: { at: Cue; until?: Cue; text: string };
+  endCard?: { text?: string; sub?: string; seconds?: number };
+  /** seconds of picture after the VO ends before the end card (default 1.2) */
+  tail?: number;
+  /** VO loudness envelope (filled in by make.mjs; 60 values per second) */
+  voenv?: number[];
+  /** the mixed soundtrack in public/ (filled in by make.mjs once the sound step ran) */
+  audio?: string;
+  /** "portrait" 1080×1920 (default) or "landscape" 1920×1080 */
+  format?: "portrait" | "landscape";
+  /** picture finish: "hd" (default — sky light, rim, split tone, camera drift, detailed sets) or "klasik" (the v1.12 look) */
+  look?: "hd" | "klasik";
+  /** "burn" = captions in the picture (portrait default), "off" = only the .srt (landscape default) */
+  captions?: "burn" | "off";
+  /** the user's brand kit (kreatorlab-brand.json), resolved by make.mjs; false in story.json = no branding */
+  brand?: { brand?: string; handle?: string; cta?: string; colors?: { primary?: string; accent?: string; background?: string }; logoFile?: string; watermark?: boolean; intro?: { seconds?: number } };
+};
+
+==== 6587 project/src/film/Film.tsx
+// One generic renderer for every story: compile once, then per frame — scene, set state, light rig
+// (+ props carried by people), the world's set, the people, the camera, the grade, the overlay, audio.
+
+import React, { useMemo } from "react";
+import { Html5Audio, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Stage } from "../cine/Stage.tsx";
+import { Lights, type LightState, type RimL } from "../cine/Lights.tsx";
+import { SKIES_HD } from "../cine/env/Sky.tsx";
+import { HdLook } from "../cine/hd.ts";
+import { CameraRig, FilmPost } from "../cine/Post.tsx";
+import { Character } from "../cine/character/Character.tsx";
+import { fromChest } from "../cine/character/rig.ts";
+import { phys } from "../cine/mats.ts";
+import { phoneScreenTex, type PhoneMsg } from "../cine/set/tex.ts";
+import { compile } from "../director/compile.ts";
+import type { Story } from "../director/story.ts";
+import { SETS } from "../worlds/sets.tsx";
+import { studioLight } from "../worlds/studio/data.ts";
+import { MindStudio } from "../worlds/studio/Mind.tsx";
+import { GenSet } from "../gen/GenSet.tsx";
+import { FilmOverlay } from "./Overlay.tsx";
+import { Solid } from "../core/qa/scene-qa.tsx";
+
+const phoneScreen = (msg?: PhoneMsg) => phys(`phoneOn${JSON.stringify(msg ?? {})}`, { color: "#000000", emissive: "#ffffff", emissiveMap: phoneScreenTex("notif", msg), emissiveIntensity: 0.62, roughness: 0.08, clearcoat: 1 });
+
+/** HD sky-light strength per time of day (the sky PMREM is far darker than the neutral room it replaces). */
+const HD_ENV: Record<string, number> = { night: 1.2, dusk: 0.6, dawn: 0.8, day: 0.7, storm: 0.9 };
+
+export const Film: React.FC<{ story: Story; audio?: string }> = ({ story, audio }) => {
+  const plan = useMemo(() => compile(story), [story]);
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  const S = plan.sceneAt(t);
+  const shot = plan.shotAt(t);
+  const cam = plan.cam(t);
+  const s = plan.setAt(t);
+  const Set = SETS[plan.world.id] ?? (() => null);
+  const people = S.cast.map((who) => ({ who, p: plan.poseOf(who, t) })).filter((x) => x.p);
+  const studio = S.place.kind === "studio";
+  let L: LightState = studio ? studioLight() : plan.world.light(S.place.id, S.time, s, t);
+  // light carried by people: a lantern glows (point 4), a flashlight throws a spot (spot 1)
+  for (const { who, p } of people) {
+    if (!p?.hold) continue;
+    const hand = fromChest(p, p.armR.ik && p.armR.ik.w > 0.3 ? [-p.armR.ik.t[0], p.armR.ik.t[1], p.armR.ik.t[2]] : [-0.2, -0.4, 0.1], plan.specs[who]);
+    if (p.hold.kind === "lantern") L = { ...L, pts: [L.pts[0], L.pts[1], L.pts[2], L.pts[3], { pos: [hand[0], hand[1] - 0.15, hand[2]], color: "#ffb45e", i: 2.4, dist: 6 }, L.pts[5]] };
+    if (p.hold.kind === "flashlight") {
+      const f = [Math.sin(p.yaw), 0, Math.cos(p.yaw)];
+      const aim: [number, number, number] = p.aim ?? [hand[0] + f[0] * 6, hand[1] - 0.9, hand[2] + f[2] * 6];
+      L = { ...L, spots: [L.spots[0], { pos: hand, target: aim, color: "#fff4dc", i: 55, angle: 0.3, penumbra: 0.55, dist: 26 }] };
+    }
+  }
+  // overview shots (establish, drone, map) see through the haze a little more: cinematic licence
+  if (shot.kind === "map" || shot.kind === "drone" || shot.kind === "establish") L = { ...L, fog: { ...L.fog, density: L.fog.density * 0.45 } };
+  // HD finish: outdoors the sky itself lights the scene (PMREM of the frozen sky, reflections that match it), the
+  // far air takes the sky's horizon colour (no grey band between sea / land and sky), the hemisphere fill steps back
+  // for the sky light; every shot gets a shadowless rim from behind the subject (moon-cool at night, sun-warm by day).
+  const hd = plan.hd && !studio;
+  const sk = hd ? plan.world.sky?.(S.place.id, S.time) ?? null : null;
+  const skyHd = sk ? { look: SKIES_HD[sk.look] ?? SKIES_HD.night, dir: sk.dir } : null;
+  if (skyHd) {
+    const haze = skyHd.look.haze ?? skyHd.look.horizon;
+    L = { ...L, env: HD_ENV[S.time] ?? 1, bg: haze, fog: { ...L.fog, color: haze }, hemi: { ...L.hemi, i: L.hemi.i * 0.92 } };
+  }
+  let rim: RimL | undefined;
+  if (hd) {
+    const f = [cam.target[0] - cam.pos[0], cam.target[2] - cam.pos[2]], fl = Math.hypot(f[0], f[1]) || 1;
+    const night = S.dark > 0.5, inside = S.place.kind === "interior";
+    rim = { dir: [f[0] / fl - (f[1] / fl) * 0.35, 0.7, f[1] / fl + (f[0] / fl) * 0.35], color: inside ? "#ffc890" : night ? "#a9c2ff" : "#ffd3a0", i: inside ? 0.7 : night ? 1.6 : 1.9 };
+  }
+  const pov = shot.kind === "pov" ? shot.who : undefined;
+  // portrait / phone: a soft eye-light from the camera side on the subject's face in dark scenes, short
+  // reach (it lights the face, not the room) — the night stays dark, the face reads on a small screen
+  let fill = { pos: [0, -60, 0] as [number, number, number], i: 0 };
+  const fp = shot.who ? people.find((x) => x.who === shot.who)?.p : undefined;
+  if (plan.format === "portrait" && fp && S.dark > 0.3 && !studio && !["pov", "long", "establish", "drone", "map"].includes(shot.kind)) {
+    const head: [number, number, number] = [fp.x, fp.y + 1.45 + fp.hipY, fp.z];
+    const d = [cam.pos[0] - head[0], cam.pos[1] - head[1], cam.pos[2] - head[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1;
+    const k = Math.min(1.1, dl);
+    fill = { pos: [head[0] + (d[0] / dl) * k, head[1] + (d[1] / dl) * k + 0.28, head[2] + (d[2] / dl) * k], i: 1.5 * Math.min(1, S.dark) };
+  }
+  return (
+    <Stage overlay={() => <FilmOverlay plan={plan} t={t} cam={cam} />}>
+      <HdLook.Provider value={plan.hd}>
+      <Lights s={L} sky={skyHd} rim={rim} />
+      <pointLight position={fill.pos} intensity={fill.i} distance={3.2} decay={2} color="#dfe8ff" />
+      {studio ? <MindStudio t={t} /> : plan.built ? (
+        <GenSet b={plan.built} place={S.place.id} time={S.time} s={s} t={t} cam={cam} dyn={plan.objectsAt(t)} area={[S.place.box.min[0], S.place.box.min[2], S.place.box.max[0], S.place.box.max[2]]} />
+      ) : <Set place={S.place.id} time={S.time} s={s} t={t} cam={cam} />}
+      {/* <Solid>: the people for the scene QA (scripts/qa-scene.mjs) — what they carry is part of them */}
+      {people.map(({ who, p }) => <Solid key={who} id={who}><Character spec={plan.specs[who]} pose={p!} t={t} visible={who !== pov} phoneScreen={phoneScreen(plan.story.cast.find((c) => c.id === who)?.phoneText)} /></Solid>)}
+      <CameraRig cam={cam} />
+      <FilmPost cam={cam} grade={plan.grade(t)} frame={frame} />
+      {audio ? <Html5Audio src={staticFile(audio)} /> : null}
+      </HdLook.Provider>
+    </Stage>
+  );
+};
+
+==== 4099 project/src/kits/worldforge/geo.ts
+// Small geometry kit for architecture: struts between points, merged lattices, lathe and
+// arch profiles, geodesic frames. Geometries are cached by key so a film builds each once.
+
+import {
+  BufferGeometry,
+  CylinderGeometry,
+  IcosahedronGeometry,
+  LatheGeometry,
+  Matrix4,
+  Quaternion,
+  Shape,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+} from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+const cache = new Map<string, BufferGeometry>();
+export const cached = <G extends BufferGeometry>(key: string, make: () => G): G => {
+  let g = cache.get(key);
+  if (!g) {
+    g = make();
+    cache.set(key, g);
+  }
+  return g as G;
+};
+
+export const cyl = (rt: number, rb: number, h: number, seg = 32, open = false, ts = 0, tl = Math.PI * 2) =>
+  cached(`cyl${rt},${rb},${h},${seg},${open},${ts},${tl}`, () => new CylinderGeometry(rt, rb, h, seg, 1, open, ts, tl));
+export const box = (w: number, h: number, d: number, r = 0.04, seg = 2) =>
+  cached(`box${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
+export const sphere = (r: number, ws = 32, hs = 16, phiLen = Math.PI * 2, thetaLen = Math.PI) =>
+  cached(`sph${r},${ws},${hs},${phiLen},${thetaLen}`, () => new SphereGeometry(r, ws, hs, 0, phiLen, 0, thetaLen));
+export const torus = (R: number, r: number, rs = 8, ts = 48, arc = Math.PI * 2) =>
+  cached(`tor${R},${r},${rs},${ts},${arc}`, () => new TorusGeometry(R, r, rs, ts, arc));
+export const lathe = (key: string, pts: [number, number][], seg = 64) =>
+  cached(`lathe${key}`, () => new LatheGeometry(pts.map(([x, y]) => new Vector2(x, y)), seg));
+
+const UP = new Vector3(0, 1, 0);
+/** A cylinder from p to q (world-free; positions in the caller's frame). */
+export const strutGeo = (p: Vector3, q: Vector3, r: number, seg = 6) => {
+  const d = new Vector3().subVectors(q, p);
+  const len = d.length();
+  const g = new CylinderGeometry(r, r, len, seg, 1, false);
+  const m = new Matrix4().compose(
+    new Vector3().addVectors(p, q).multiplyScalar(0.5),
+    new Quaternion().setFromUnitVectors(UP, d.normalize()),
+    new Vector3(1, 1, 1),
+  );
+  g.applyMatrix4(m);
+  return g;
+};
+
+export const merged = (key: string, make: () => BufferGeometry[]) =>
+  cached(key, () => {
+    const parts = make().map((g) => (g.index ? g.toNonIndexed() : g));
+    for (const p of parts) {
+      for (const name of Object.keys(p.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") p.deleteAttribute(name);
+    }
+    return mergeGeometries(parts, false)!;
+  });
+
+/** Geodesic frame over the upper hemisphere (edges of a subdivided icosahedron). */
+export const geodesicFrame = (R: number, detail: number, strutR: number) =>
+  merged(`geo${R},${detail},${strutR}`, () => {
+    const ico = new IcosahedronGeometry(R, detail);
+    const p = ico.attributes.position;
+    const key = (v: Vector3) => `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
+    const edges = new Map<string, [Vector3, Vector3]>();
+    for (let i = 0; i < p.count; i += 3) {
+      const tri = [0, 1, 2].map((k) => new Vector3(p.getX(i + k), p.getY(i + k), p.getZ(i + k)));
+      for (let k = 0; k < 3; k++) {
+        const a = tri[k], b = tri[(k + 1) % 3];
+        if (a.y < -0.01 || b.y < -0.01) continue;
+        const ka = key(a), kb = key(b);
+        const id = ka < kb ? ka + "|" + kb : kb + "|" + ka;
+        if (!edges.has(id)) edges.set(id, [a, b]);
+      }
+    }
+    return [...edges.values()].map(([a, b]) => strutGeo(a, b, strutR, 5));
+  });
+
+/** Arch outline (flat sides, rounded roof) in the x-y plane, base on y = 0. */
+export const archShape = (w: number, h: number, shoulder: number, inset = 0) => {
+  const s = new Shape();
+  const hw = w / 2 - inset;
+  s.moveTo(-hw, inset > 0 ? 0 : 0);
+  s.lineTo(-hw, h - shoulder);
+  s.quadraticCurveTo(-hw, h - inset, 0, h - inset);
+  s.quadraticCurveTo(hw, h - inset, hw, h - shoulder);
+  s.lineTo(hw, 0);
+  s.lineTo(-hw, 0);
+  return s;
+};
+
+==== 6674 project/src/kits/worldforge/heightfield.ts
+// Height-field toolkit: graded grids, bilinear lookup, baked sun visibility + ambient occlusion.
+//
+// A WORLDFORGE terrain is one analytic height function sampled on two graded grids: a dense
+// "near" patch where the camera travels (sub-metre at the hero location, coarser toward its
+// edges) and a coarse "far" patch out to the horizon. Grid spacing grows exponentially away
+// from the origin, so detail is spent where the camera is. Because the sun never moves within
+// a film, terrain self-shadowing and AO are baked once per grid vertex (pure CPU, seeded) —
+// long mountain and dune shadows cost nothing per frame and can never flicker.
+
+export type Axis = {
+  n: number;
+  /** Index of coordinate 0. */
+  c: number;
+  coord: Float64Array;
+  /** Fractional index of a coordinate (inverse of the spacing map). */
+  inv: (x: number) => number;
+};
+
+/** Spacing s(x) = s0 + k·|x|: a graded axis covering [min, max] with x = 0 on a grid line. */
+export const expAxis = (min: number, max: number, s0: number, k: number): Axis => {
+  const uOf = (x: number) => (Math.sign(x) * Math.log(1 + (k * Math.abs(x)) / s0)) / k;
+  const lo = Math.ceil(-uOf(min));
+  const hi = Math.ceil(uOf(max));
+  const n = lo + hi + 1;
+  const coord = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = i - lo;
+    coord[i] = (Math.sign(u) * (s0 / k)) * (Math.exp(k * Math.abs(u)) - 1);
+  }
+  return { n, c: lo, coord, inv: (x: number) => lo + uOf(x) };
+};
+
+export type Grid = {
+  ax: Axis;
+  az: Axis;
+  /** Heights, row-major: index = j * ax.n + i (i along x, j along z). */
+  h: Float32Array;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+};
+
+export const makeGrid = (ax: Axis, az: Axis, height: (x: number, z: number) => number): Grid => {
+  const h = new Float32Array(ax.n * az.n);
+  for (let j = 0; j < az.n; j++) {
+    const z = az.coord[j];
+    for (let i = 0; i < ax.n; i++) h[j * ax.n + i] = height(ax.coord[i], z);
+  }
+  return { ax, az, h, minX: ax.coord[0], maxX: ax.coord[ax.n - 1], minZ: az.coord[0], maxZ: az.coord[az.n - 1] };
+};
+
+export const inside = (g: Grid, x: number, z: number, margin = 0) =>
+  x > g.minX + margin && x < g.maxX - margin && z > g.minZ + margin && z < g.maxZ - margin;
+
+/** Bilinear height lookup in grid-index space (clamped to the grid). */
+export const lookup = (g: Grid, x: number, z: number) => {
+  const nx = g.ax.n, nz = g.az.n;
+  let fi = g.ax.inv(x), fj = g.az.inv(z);
+  if (fi < 0) fi = 0; else if (fi > nx - 1.0001) fi = nx - 1.0001;
+  if (fj < 0) fj = 0; else if (fj > nz - 1.0001) fj = nz - 1.0001;
+  const i = fi | 0, j = fj | 0;
+  // Linear in true coordinates within the cell (the mesh is linear there too).
+  const x0 = g.ax.coord[i], x1 = g.ax.coord[i + 1];
+  const z0 = g.az.coord[j], z1 = g.az.coord[j + 1];
+  let tx = (x - x0) / (x1 - x0), tz = (z - z0) / (z1 - z0);
+  tx = tx < 0 ? 0 : tx > 1 ? 1 : tx;
+  tz = tz < 0 ? 0 : tz > 1 ? 1 : tz;
+  const k = j * nx + i;
+  const a = g.h[k] + (g.h[k + 1] - g.h[k]) * tx;
+  const b = g.h[k + nx] + (g.h[k + nx + 1] - g.h[k + nx]) * tx;
+  return a + (b - a) * tz;
+};
+
+/** Height at any point: the near grid where it exists, otherwise the far grid. */
+export const makeWorldHeight = (near: Grid, far: Grid) => (x: number, z: number) =>
+  inside(near, x, z) ? lookup(near, x, z) : lookup(far, x, z);
+
+export type BakeOpts = {
+  /** Unit vector toward the sun. */
+  sun: [number, number, number];
+  /** Highest point in the world: rays above it can stop. */
+  maxH: number;
+  maxDist: number;
+  /** Penumbra half-width as a slope (tan of angle). */
+  soft: number;
+};
+
+/**
+ * Sun visibility per grid vertex, 0..1 with soft penumbrae: march toward the sun and keep the
+ * smallest clearance angle between the ray and the terrain.
+ */
+export const bakeSun = (g: Grid, height: (x: number, z: number) => number, o: BakeOpts) => {
+  const [lx, ly, lz] = o.sun;
+  const lh = Math.hypot(lx, lz);
+  const dx = lx / lh, dz = lz / lh, tanE = ly / lh;
+  const nx = g.ax.n, nz = g.az.n;
+  const out = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    const z = g.az.coord[j];
+    const sz = j > 0 ? z - g.az.coord[j - 1] : g.az.coord[1] - z;
+    for (let i = 0; i < nx; i++) {
+      const x = g.ax.coord[i];
+      const sx = i > 0 ? x - g.ax.coord[i - 1] : g.ax.coord[1] - x;
+      const spacing = Math.max(sx, sz);
+      const h0 = g.h[j * nx + i] + 0.12 + 0.04 * spacing;
+      let vis = 1;
+      let s = spacing * 0.8;
+      while (s < o.maxDist) {
+        const ry = h0 + s * tanE;
+        if (ry > o.maxH) break;
+        const th = height(x + dx * s, z + dz * s);
+        const v = 0.5 + (ry - th) / s / (2 * o.soft);
+        if (v < vis) {
+          vis = v;
+          if (vis <= 0) { vis = 0; break; }
+        }
+        s = s * 1.045 + 0.3 * spacing;
+      }
+      out[j * nx + i] = vis > 1 ? 1 : vis;
+    }
+  }
+  return out;
+};
+
+/** Horizon-based ambient occlusion per vertex (8 directions, exponential steps). */
+export const bakeAO = (g: Grid, height: (x: number, z: number) => number, radius: number, strength: number) => {
+  const nx = g.ax.n, nz = g.az.n;
+  const out = new Float32Array(nx * nz);
+  const dirs = Array.from({ length: 8 }, (_, k) => [Math.cos((k / 8) * Math.PI * 2 + 0.3), Math.sin((k / 8) * Math.PI * 2 + 0.3)]);
+  const steps: number[] = [];
+  for (let s = 1.2; s < radius; s *= 1.6) steps.push(s);
+  for (let j = 0; j < nz; j++) {
+    const z = g.az.coord[j];
+    for (let i = 0; i < nx; i++) {
+      const x = g.ax.coord[i];
+      const h0 = g.h[j * nx + i];
+      let occ = 0;
+      for (const [cx, cz] of dirs) {
+        let m = 0;
+        for (const s of steps) {
+          const t = (height(x + cx * s, z + cz * s) - h0) / s;
+          if (t > m) m = t;
+        }
+        occ += m / Math.sqrt(1 + m * m);
+      }
+      const ao = 1 - (occ / 8) * strength;
+      out[j * nx + i] = ao < 0 ? 0 : ao;
+    }
+  }
+  return out;
+};
+
+/** Grid-space normal (world units), written into `out` as xyz per vertex. */
+export const gridNormals = (g: Grid) => {
+  const nx = g.ax.n, nz = g.az.n;
+  const out = new Float32Array(nx * nz * 3);
+  for (let j = 0; j < nz; j++) {
+    const j0 = j > 0 ? j - 1 : j, j1 = j < nz - 1 ? j + 1 : j;
+    const dz = g.az.coord[j1] - g.az.coord[j0];
+    for (let i = 0; i < nx; i++) {
+      const i0 = i > 0 ? i - 1 : i, i1 = i < nx - 1 ? i + 1 : i;
+      const dx = g.ax.coord[i1] - g.ax.coord[i0];
+      const gx = (g.h[j * nx + i1] - g.h[j * nx + i0]) / dx;
+      const gz = (g.h[j1 * nx + i] - g.h[j0 * nx + i]) / dz;
+      const l = Math.hypot(gx, 1, gz);
+      const k = (j * nx + i) * 3;
+      out[k] = -gx / l;
+      out[k + 1] = 1 / l;
+      out[k + 2] = -gz / l;
+    }
+  }
+  return out;
+};
+
+==== 3442 project/src/kits/worldforge/noise.ts
+// Seeded, deterministic noise for world-building. Every function is a pure function of its
+// inputs (no Math.random), so terrain, scatter and textures are identical in every render tab.
+
+export const mulberry32 = (seed: number) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+/** Integer hash → [0, 1). */
+export const hash2 = (x: number, y: number, seed = 0) => {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
+
+// 2D gradient (Perlin) noise with a seeded permutation table.
+const P = new Uint16Array(512);
+const GX = new Float32Array(256);
+const GY = new Float32Array(256);
+{
+  const rnd = mulberry32(0x6a52);
+  const p = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  for (let i = 0; i < 512; i++) P[i] = p[i & 255];
+  for (let i = 0; i < 256; i++) {
+    const a = rnd() * Math.PI * 2;
+    GX[i] = Math.cos(a);
+    GY[i] = Math.sin(a);
+  }
+}
+
+/** Perlin noise, roughly in [-1, 1]. */
+export const noise2 = (x: number, y: number) => {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const X = xi & 255, Y = yi & 255;
+  const a = P[X] + Y, b = P[X + 1] + Y;
+  const g00 = P[a], g01 = P[a + 1], g10 = P[b], g11 = P[b + 1];
+  const d00 = GX[g00] * xf + GY[g00] * yf;
+  const d10 = GX[g10] * (xf - 1) + GY[g10] * yf;
+  const d01 = GX[g01] * xf + GY[g01] * (yf - 1);
+  const d11 = GX[g11] * (xf - 1) + GY[g11] * (yf - 1);
+  const u = xf * xf * xf * (xf * (xf * 6 - 15) + 10);
+  const v = yf * yf * yf * (yf * (yf * 6 - 15) + 10);
+  const x0 = d00 + (d10 - d00) * u;
+  const x1 = d01 + (d11 - d01) * u;
+  return (x0 + (x1 - x0) * v) * 1.414;
+};
+
+// Octaves are rotated ~37° against each other so the lattice never lines up.
+const RC = 0.8, RS = 0.6;
+
+/** Fractal sum, roughly in [-1, 1]. */
+export const fbm = (x: number, y: number, oct: number, gain = 0.5) => {
+  let s = 0, a = 1, n = 0;
+  for (let i = 0; i < oct; i++) {
+    s += a * noise2(x, y);
+    n += a;
+    const nx = (RC * x - RS * y) * 2.03 + 17.1;
+    y = (RS * x + RC * y) * 2.03 + 3.7;
+    x = nx;
+    a *= gain;
+  }
+  return s / n;
+};
+
+/** Ridged multifractal in [0, 1]: sharp crests, eroded-looking valleys. */
+export const ridged = (x: number, y: number, oct: number, gain = 0.5) => {
+  let s = 0, a = 1, n = 0, w = 1;
+  for (let i = 0; i < oct; i++) {
+    let r = 1 - Math.abs(noise2(x, y));
+    r *= r;
+    r *= w;
+    w = Math.min(1, r * 1.8);
+    s += a * r;
+    n += a;
+    const nx = (RC * x - RS * y) * 2.07 + 31.3;
+    y = (RS * x + RC * y) * 2.07 + 7.9;
+    x = nx;
+    a *= gain;
+  }
+  return s / n;
+};
+
+export const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+export const smooth = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Polynomial smooth minimum. */
+export const smin = (a: number, b: number, k: number) => {
+  const h = clamp01(0.5 + (0.5 * (b - a)) / k);
+  return lerp(b, a, h) - k * h * (1 - h);
+};
+
+==== 2090 project/src/kits/worldforge/path.ts
+// Plan-view paths for vehicles and people: Catmull-Rom through the points, sampled by arc
+// length so speed along the path is exact (wheels and footsteps can be derived from distance).
+
+export type P2 = [number, number];
+
+export type PlanPath = {
+  length: number;
+  /** Position and unit direction at arc length s (clamped). */
+  at: (s: number) => { p: P2; dir: P2 };
+};
+
+const cr = (a: number, b: number, c: number, d: number, t: number) =>
+  0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+
+export const planPath = (pts: P2[], perSeg = 40): PlanPath => {
+  const n = pts.length;
+  const get = (i: number) => pts[Math.max(0, Math.min(n - 1, i))];
+  const samples: P2[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = get(i - 1), b = get(i), c = get(i + 1), d = get(i + 2);
+    for (let k = 0; k < perSeg; k++) {
+      const t = k / perSeg;
+      samples.push([cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t)]);
+    }
+  }
+  samples.push(pts[n - 1]);
+  const cum = [0];
+  for (let i = 1; i < samples.length; i++) cum.push(cum[i - 1] + Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]));
+  const length = cum[cum.length - 1];
+  const at = (s: number) => {
+    const x = Math.max(0, Math.min(length - 1e-6, s));
+    let lo = 0, hi = cum.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (cum[m] <= x) lo = m;
+      else hi = m;
+    }
+    const f = (x - cum[lo]) / Math.max(1e-9, cum[hi] - cum[lo]);
+    const A = samples[lo], B = samples[hi];
+    const dx = B[0] - A[0], dz = B[1] - A[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return { p: [A[0] + dx * f, A[1] + dz * f] as P2, dir: [dx / l, dz / l] as P2 };
+  };
+  return { length, at };
+};
+
+/** Distance travelled with a smooth start: rest until t0, accelerate over `ramp`, then speed v. */
+export const travel = (t: number, t0: number, ramp: number, v: number) => {
+  if (t <= t0) return 0;
+  const u = t - t0;
+  if (u < ramp) return (v * u * u) / (2 * ramp);
+  return v * (u - ramp / 2);
+};
+
+==== 2106 project/src/lookdev/CastSheet.tsx
+// Character bible sheet: frame 2k = look k full body (3/4), frame 2k+1 = its face. Neutral studio light.
+import React from "react";
+import { useCurrentFrame } from "remotion";
+import { Stage } from "../cine/Stage.tsx";
+import { Lights, P_OFF, S_OFF, type LightState } from "../cine/Lights.tsx";
+import { CameraRig, FilmPost, GRADE0, type Cam } from "../cine/Post.tsx";
+import { Character } from "../cine/character/Character.tsx";
+import { restPose } from "../cine/character/pose.ts";
+import { LOOKS, lookSpec } from "../cine/character/looks.ts";
+import { phys } from "../cine/mats.ts";
+import { box } from "../kits/worldforge/geo.ts";
+
+export const CAST_SHEET_FRAMES = Object.keys(LOOKS).length * 2;
+
+const L: LightState = {
+  bg: "#9aa3ad", fog: { color: "#9aa3ad", density: 0.0 }, env: 0.5,
+  hemi: { sky: "#dfe6ee", ground: "#5a5048", i: 0.9 },
+  moon: { dir: [0.5, 0.8, 0.6], color: "#fff4e6", i: 2.6, box: { min: [-1.5, 0, -1.5], max: [1.5, 2.2, 1.5] } },
+  spots: [S_OFF, S_OFF],
+  pts: [{ pos: [-1.6, 1.8, 1.4], color: "#cfe0ff", i: 2.2, dist: 6 }, P_OFF, P_OFF, P_OFF, P_OFF, P_OFF],
+};
+
+export const CastSheet: React.FC<{ hold?: string }> = () => {
+  const f = useCurrentFrame();
+  const names = Object.keys(LOOKS);
+  const name = names[Math.floor(f / 2) % names.length];
+  const face = f % 2 === 1;
+  const spec = lookSpec(name, name);
+  const p = restPose();
+  p.yaw = -0.45;
+  const h = 1.8 * spec.scale;
+  const cam: Cam = face
+    ? { pos: [-0.25, h * 0.93, 0.62], target: [0, h * 0.91, 0], fov: 24 }
+    : { pos: [-1.0, h * 0.62, 3.6], target: [0, h * 0.5, 0], fov: 32 };
+  return (
+    <Stage overlay={() => <div style={{ position: "absolute", left: 40, top: 30, font: "600 40px Manrope", color: "#1d232b" }}>{name}</div>}>
+      <Lights s={L} />
+      <mesh geometry={box(8, 0.1, 8, 0.01)} material={phys("sheetFloor", { color: "#8a9099", roughness: 0.9 })} position={[0, -0.05, 0]} receiveShadow />
+      <Character spec={spec} pose={p} t={1} />
+      <CameraRig cam={cam} />
+      <FilmPost cam={cam} grade={{ ...GRADE0, vignette: 0.1, grain: 0.004 }} frame={f} />
+    </Stage>
+  );
+};
+
+==== 2210 project/src/lookdev/views.ts
+import type { LookView } from "./WorldLook.tsx";
+
+export const COAST_VIEWS: LookView[] = [
+  { label: "establish (night)", place: "cliff", time: "night", cam: { pos: [26, 24, 22], target: [2, 16, -2], fov: 38 }, s: { seaLight: 1 } },
+  { label: "from the sea", place: "cliff", time: "night", cam: { pos: [-10, 6, -48], target: [2, 18, 0], fov: 40 } },
+  { label: "edge looking out", place: "cliff", time: "night", cam: { pos: [4.2, 13.6, -3.5], target: [-40, 2, -200], fov: 40 }, s: { seaLight: 1, fog: 0.6 } },
+  { label: "long lens sea light", place: "cliff", time: "night", cam: { pos: [2.4, 13.6, -6.8], target: [-48, 4, -235], fov: 6 }, s: { seaLight: 1, fog: 0.4 } },
+  { label: "gallery", place: "gallery", time: "night", cam: { pos: [3.6, 29.6, -3.8], target: [0, 29.5, 0], fov: 40 }, s: { seaLight: 1 } },
+  { label: "cottage interior", place: "cottage", time: "night", cam: { pos: [8.0, 13.55, 1.9], target: [10.6, 12.95, -1.6], fov: 50 } },
+  { label: "boat at night", place: "sea", time: "night", cam: { pos: [-36, 5, -215], target: [-48, 2.5, -235], fov: 35 }, s: { boat: 1, seaLight: 1, fog: 0.4 } },
+  { label: "boat revealed (dawn)", place: "sea", time: "dawn", cam: { pos: [-30, 6, -205], target: [-48, 2, -235], fov: 35 }, s: { boat: 1, seaLight: 1, fog: 0.3 } },
+  { label: "day establish", place: "cliff", time: "day", cam: { pos: [26, 24, 22], target: [2, 16, -2], fov: 38 } },
+];
+
+export const KOS_VIEWS: LookView[] = [
+  { label: "hall night", place: "hall", time: "night", cam: { pos: [0.3, 1.55, -1.0], target: [-0.2, 1.4, -15], fov: 40 } },
+  { label: "hall lamps on", place: "hall", time: "night", s: { tubes: 1 }, cam: { pos: [0.3, 1.55, -1.0], target: [-0.2, 1.4, -15], fov: 40 } },
+  { label: "room night", place: "room", time: "night", cam: { pos: [-1.3, 1.6, -4.2], target: [-3.4, 0.9, -6.2], fov: 50 } },
+  { label: "room day", place: "room", time: "day", cam: { pos: [-1.3, 1.6, -4.2], target: [-3.4, 0.9, -6.2], fov: 50 } },
+  { label: "yard night", place: "yard", time: "night", cam: { pos: [2.5, 2.2, 7.5], target: [0, 1.6, 0.5], fov: 42 } },
+  { label: "end of hall", place: "hall", time: "night", cam: { pos: [0.1, 1.55, -9.5], target: [-0.3, 1.45, -15], fov: 26 } },
+];
+
+==== 1876 project/src/lookdev/WorldLook.tsx
+// World lookdev: one camera per frame over a world's places (establishing views + a few angles), with
+// the set state given in props. Render with: node scripts/stills.mjs out/look/<world> 0,1,2,… world-<id>
+import React from "react";
+import { useCurrentFrame } from "remotion";
+import { Stage } from "../cine/Stage.tsx";
+import { Lights } from "../cine/Lights.tsx";
+import { CameraRig, FilmPost, GRADE0, type Cam, type Grade } from "../cine/Post.tsx";
+import { WORLDS } from "../worlds/index.ts";
+import { SETS } from "../worlds/sets.tsx";
+import { legalCam, type SetState } from "../worlds/types.ts";
+
+export type LookView = { place: string; time: string; cam: Cam; s?: SetState; t?: number; label?: string };
+export const NIGHT_GRADE: Grade = { ...GRADE0, exposure: 1.45, lift: [0.02, 0.03, 0.055], gain: [0.96, 1.0, 1.06], sat: 0.92, contrast: 1.06, vignette: 0.32, grain: 0.02, bloom: 0.3, bloomRadius: 0.55, bloomThreshold: 0.9 };
+
+export const WorldLook: React.FC<{ world: string; views: LookView[] }> = ({ world, views }) => {
+  const f = useCurrentFrame();
+  const v = views[f % views.length];
+  const W = WORLDS[world];
+  const Set = SETS[world];
+  const pl = W.places[v.place];
+  const s: SetState = { ...Object.fromEntries(Object.entries(W.props).map(([k, p]) => [k, p.default])), ...v.s };
+  const cam = { ...v.cam, pos: legalCam(pl, v.cam.pos) };
+  const t = v.t ?? 3;
+  return (
+    <Stage overlay={() => <div style={{ position: "absolute", left: 30, top: 24, font: "600 30px Manrope", color: "#fff", textShadow: "0 2px 6px #000" }}>{v.label ?? `${v.place} · ${v.time}`}</div>}>
+      <Lights s={W.light(v.place, v.time, s, t)} />
+      <Set place={v.place} time={v.time} s={s} t={t} cam={cam} />
+      <CameraRig cam={cam} />
+      <FilmPost cam={cam} grade={v.time === "day" ? { ...GRADE0, exposure: 1.0 } : NIGHT_GRADE} frame={f} />
+    </Stage>
+  );
+};
+
+==== 2971 project/src/Root.tsx
+import React from "react";
+import { Composition } from "remotion";
+import { PRESETS } from "./cine/Stage.tsx";
+import { CAST_SHEET_FRAMES, CastSheet } from "./lookdev/CastSheet.tsx";
+import { WorldLook } from "./lookdev/WorldLook.tsx";
+import { OBJECT_SHEET_FRAMES, ObjectSheet } from "./lookdev/ObjectSheet.tsx";
+import { COAST_VIEWS, KOS_VIEWS } from "./lookdev/views.ts";
+import { Film } from "./film/Film.tsx";
+import { compile } from "./director/compile.ts";
+import { STORIES } from "./stories/registry.ts";
+
+const { final } = PRESETS.landscape;
+
+// Every story in src/stories/data (written by scripts/make.mjs) becomes <id>-preview and <id>-final:
+// portrait (default) 540×960 @ 30 / 1080×1920 @ 60, landscape 960×540 @ 30 / 1920×1080 @ 60.
+// Lookdev: cast-sheet, world-<id>, object-sheet (landscape).
+// a story that does not compile (being edited, a typo) is left out instead of breaking every other story's render
+const durationOf = (s: (typeof STORIES)[number]) => { try { return compile(s).duration; } catch (e) { console.warn(`story "${s.id}" skipped: ${(e as Error).message.split("\n")[0]}`); return null; } };
+
+export const RemotionRoot: React.FC = () => (
+  <>
+    {STORIES.map((s) => {
+      const d = durationOf(s);
+      if (d === null) return null;
+      const { draft, final } = PRESETS[s.format === "landscape" ? "landscape" : "portrait"];
+      return (
+        <React.Fragment key={s.id}>
+          <Composition id={`${s.id}-preview`} component={Film} defaultProps={{ story: s, audio: s.audio }} durationInFrames={Math.round(d * draft.fps)} fps={draft.fps} width={draft.width} height={draft.height} />
+          <Composition id={`${s.id}-final`} component={Film} defaultProps={{ story: s, audio: s.audio }} durationInFrames={Math.round(d * final.fps)} fps={final.fps} width={final.width} height={final.height} />
+          {/* HD final: composed at 1.5× (1620×2880 / 2880×1620), downscaled with lanczos by scripts/render-final.mjs --hd */}
+          <Composition id={`${s.id}-finalHD`} component={Film} defaultProps={{ story: s, audio: s.audio }} durationInFrames={Math.round(d * final.fps)} fps={final.fps} width={final.width * 1.5} height={final.height * 1.5} />
+        </React.Fragment>
+      );
+    })}
+    <Composition id="object-sheet" component={ObjectSheet} durationInFrames={OBJECT_SHEET_FRAMES} fps={1} width={final.width / 2} height={final.height / 2} />
+    <Composition id="cast-sheet" component={CastSheet} durationInFrames={CAST_SHEET_FRAMES} fps={1} width={final.width / 2} height={final.height / 2} />
+    <Composition id="world-coast" component={WorldLook} defaultProps={{ world: "coast", views: COAST_VIEWS }} durationInFrames={COAST_VIEWS.length} fps={1} width={final.width / 2} height={final.height / 2} />
+    <Composition id="world-kos" component={WorldLook} defaultProps={{ world: "kos", views: KOS_VIEWS }} durationInFrames={KOS_VIEWS.length} fps={1} width={final.width / 2} height={final.height / 2} />
+  </>
+);
+
+==== 2394 project/src/worlds/kos/Kos.tsx
+// Kos world, picture side: the EP01 boarding-house set driven by the story's set state, plus the moonlit
+// atmosphere (shafts through the small window and the bedroom window, dust).
+
+import React from "react";
+import { Dust, Shaft } from "../../cine/FX.tsx";
+import type { Cam } from "../../cine/types.ts";
+import type { SetState, V3 } from "../types.ts";
+import { Kos, type KosState } from "./set/Kos.tsx";
+import { Exterior } from "./set/Exterior.tsx";
+import { MOON } from "./looks.ts";
+import { ROOM, ROOM_WIN, SMALL_WIN, WALL } from "./layout.ts";
+
+const into: V3 = [-MOON[0], -MOON[1], -MOON[2]];
+const SMALL_CORNERS: V3[] = [[SMALL_WIN.x - 0.1, SMALL_WIN.y0, SMALL_WIN.z0], [SMALL_WIN.x - 0.1, SMALL_WIN.y0, SMALL_WIN.z1], [SMALL_WIN.x - 0.1, SMALL_WIN.y1, SMALL_WIN.z1], [SMALL_WIN.x - 0.1, SMALL_WIN.y1, SMALL_WIN.z0]];
+const RX = ROOM.x0 - WALL / 2;
+const ROOM_CORNERS: V3[] = [[RX, ROOM_WIN.y0, ROOM_WIN.z0], [RX, ROOM_WIN.y0, ROOM_WIN.z1], [RX, ROOM_WIN.y1, ROOM_WIN.z1], [RX, ROOM_WIN.y1, ROOM_WIN.z0]];
+
+export const KosSet: React.FC<{ place: string; time: string; s: SetState; t: number; cam: Cam }> = ({ place, time, s, t }) => {
+  const day = time === "day";
+  const vent = s.vent ?? 0;
+  const k: KosState = {
+    roomDoor: (s.door ?? 0) * 1.55, key: 0, lever: 0,
+    vent: 0.004 * Math.sin(t * 3.1) + vent * 0.22 * Math.max(0, Math.sin(t * 9.4)) ** 6,
+    tubes: s.tubes ?? 0, led: Math.floor(t) % 2 === 0 ? 1 : 0.2, colon: Math.floor(t * 2) % 2 === 0,
+    fan: t * Math.PI * 2 * 3.3 * (s.fan ?? 1), coat: 0.012 * Math.sin(t * 0.9), coatOn: (s.coat ?? 1) > 0.5,
+    room: true, hall: true, roof: true, gudang: s.gudang ?? 0, pile: (s.pile ?? 0) > 0.5, day,
+  };
+  const hall = place === "hall";
+  return (
+    <group>
+      <Kos s={k} />
+      <Exterior visible={place === "yard" || day} lamp={day ? 0 : 1} day={day} roof />
+      <Shaft corners={SMALL_CORNERS} dir={into} len={2.6} spread={0.3} color="#9fb8ff" i={hall && !day && (s.tubes ?? 0) < 0.5 ? 0.05 : 0} />
+      <Shaft corners={ROOM_CORNERS} dir={into} len={2.8} spread={0.2} color={day ? "#fff2d8" : "#9fb8ff"} i={place === "room" ? 0.07 : 0} />
+      <Dust min={[-0.78, 0.15, -15.0]} max={[0.78, 2.7, -11.5]} n={260} t={t} i={hall ? 0.32 : 0} size={0.01} />
+      <Dust min={[-4.2, 0.2, -6.6]} max={[-2.0, 2.6, -4.4]} n={160} t={t} i={place === "room" ? 0.28 : 0} size={0.009} seed={9} />
+    </group>
+  );
+};
+
+==== 4198 project/src/worlds/kos/layout.ts
+// Kos world (from Dunia Nabel EP01): one coordinate module for the boarding house — the kos plan, every story-critical prop, character marks.
+// Geometry, performances, cameras and the Act 5 reveal all read these numbers, so the building never
+// changes between the mystery and the reveal. Units metres, y up. The hallway runs along −Z from the
+// entrance (z = ENTRANCE_Z) to the end wall (z = END_Z); the hallway centre line is x = 0.
+
+export type V3 = [number, number, number];
+
+
+export const CEIL = 2.8;
+export const HALL = { x0: -0.8, x1: 0.8, z0: 1.0, z1: -15.0 };
+export const ENTRANCE_Z = HALL.z0;
+export const END_Z = HALL.z1;
+export const WALL = 0.15;
+
+export type Door = { id: string; side: -1 | 1; z: number; w: number; h: number; label: string; hinge: -1 | 1 };
+/** Room doors on the hallway walls (side −1 = left wall x = −0.8, +1 = right wall). `hinge` = which z end. */
+export const DOORS: Door[] = [
+  { id: "K1", side: -1, z: -2.0, w: 0.82, h: 2.05, label: "1", hinge: 1 },
+  { id: "K2", side: -1, z: -5.5, w: 0.82, h: 2.05, label: "2", hinge: 1 },
+  { id: "K3", side: -1, z: -9.0, w: 0.82, h: 2.05, label: "3", hinge: 1 },
+  { id: "K5", side: 1, z: -3.5, w: 0.82, h: 2.05, label: "5", hinge: 1 },
+  { id: "K6", side: 1, z: -7.0, w: 0.82, h: 2.05, label: "6", hinge: 1 },
+  { id: "K7", side: 1, z: -10.5, w: 0.82, h: 2.05, label: "7", hinge: 1 },
+  { id: "K8", side: 1, z: -13.6, w: 0.82, h: 2.05, label: "8", hinge: 1 },
+];
+export const ROOM_DOOR = DOORS[1];
+export const EMPTY_ROOM_DOOR = DOORS[6];
+
+/** the bedroom (K2) interior box. Door on its +X wall (the hallway wall). */
+export const ROOM = { x0: -4.3, x1: HALL.x0, z0: -7.2, z1: -3.8 };
+export const ROOM_WIN = { z0: -6.2, z1: -4.8, y0: 0.95, y1: 2.15 }; // on the outer wall x = ROOM.x0
+export const BED = { x0: -4.25, x1: -2.25, z0: -7.15, z1: -6.2, top: 0.46 };
+export const DESK = { x0: -3.75, x1: -2.55, z: -3.85, d: 0.55, top: 0.74 };
+export const CLOCK: V3 = [-2.68, DESK.top, -4.17];
+export const CLOCK_YAW = 0.42;
+export const BOTTLE: V3 = [-3.08, DESK.top, -4.24];
+export const FAN: V3 = [-3.95, 0, -5.3];
+export const WARDROBE = { x0: -1.95, x1: -0.95, z: -7.15, d: 0.55, h: 1.95 };
+export const SOCKET: V3 = [-4.3 + 0.012, 0.32, -4.25];
+/** Key in the lock on the room side of the bedroom door (door closed). */
+export const KEY: V3 = [HALL.x0 - WALL - 0.035, 0.955, ROOM_DOOR.z - ROOM_DOOR.w / 2 + 0.1];
+/** Door handle (latch side), hallway face. */
+export const HANDLE_Z = ROOM_DOOR.z - ROOM_DOOR.w / 2 + 0.085;
+
+/** The end of the hallway: gudang door in the end wall, the vent above it, the raincoat on its hook. */
+export const GUDANG = { x: 0.22, w: 0.8, h: 2.0 };
+export const VENT = { x: GUDANG.x, y0: 2.18, y1: 2.5, w: 0.56 };
+/** Hook position on the end wall; the raincoat hangs from here (hood up). */
+export const RAINCOAT_HOOK: V3 = [-0.5, 2.0, END_Z + 0.02];
+/** Small high window on the left wall near the end, opening onto the side passage (motorbike light enters here). */
+export const SMALL_WIN = { x: HALL.x0, z0: -14.45, z1: -13.95, y0: 1.72, y1: 2.22 };
+/** Water dispenser against the right wall between K7 and K8. */
+export const DISPENSER: V3 = [HALL.x1 - 0.22, 0, -12.05];
+/** Left rooms K1–K3 end here; beyond it, outside the left wall, an open side passage (gang samping). */
+export const LEFT_ROOMS_END = -10.8;
+export const PASSAGE = { x0: -3.4, x1: HALL.x0 - WALL, z0: LEFT_ROOMS_END, z1: END_Z - 1.2 };
+
+/** Ceiling tube lamps (off at night) and the CCTV camera at the entrance. */
+export const TUBES: V3[] = [[0, CEIL - 0.03, -4.0], [0, CEIL - 0.03, -10.0]];
+export const CCTV: V3 = [0.6, 2.42, 0.25];
+export const CCTV_LOOK: V3 = [-0.1, 0.6, -13.5];
+
+/** Outside. Terrace + yard at the entrance side, gate further out; side alley along the left. */
+export const TERRACE_LAMP: V3 = [0.95, 2.55, 1.6];
+export const YARD = { z0: 1.0, z1: 6.5, x0: -4.6, x1: 4.6 };
+export const GATE = { z: 6.5, x0: -1.4, x1: 1.4, h: 1.75 };
+export const ALLEY_X = -6.2;
+export const STREET_LAMP: V3 = [5.6, 4.2, 8.4];
+
+/** Character marks in the hallway (Act 1). */
+export const MARK_STOP: [number, number] = [0.08, -7.6];
+export const MARK_CREEP: [number, number] = [0.04, -8.6];
+
+==== 4725 project/src/worlds/kos/set/Gudang.tsx
+// The gudang (storage room) behind the end wall — used for the "two people, same room" experiment.
+// Same building: its door is the gudang door at the end of the hallway, its vent is the hallway vent.
+
+import React from "react";
+import { box, cyl, sphere, torus } from "../../../kits/worldforge/geo.ts";
+import { basic, phys } from "../../../cine/mats.ts";
+import { CEIL, END_Z, GUDANG, VENT, WALL } from "../layout.ts";
+import { HoledWall, MAT, Slab } from "./parts.tsx";
+import type { KosState } from "./Kos.tsx";
+
+export const GUD = { x0: -0.95, x1: 1.75, z0: -18.2, z1: END_Z - WALL };
+export const GUD_SWITCH: [number, number, number] = [GUDANG.x - GUDANG.w / 2 - 0.22, 1.3, GUD.z1 - 0.012];
+export const GUD_BULB: [number, number, number] = [0.4, CEIL - 0.35, -16.7];
+
+export const Gudang: React.FC<{ s: KosState }> = ({ s }) => {
+  const wood = MAT.matte("#6b5440", 0.8);
+  const card = (c: string) => MAT.matte(c, 0.9);
+  const bulbOn = (s.gudang ?? 0) > 1.5 ? 1 : 0;
+  return (
+    <group>
+      <Slab min={[GUD.x0, -0.1, GUD.z0]} max={[GUD.x1, 0, GUD.z1]} m={MAT.concrete([2, 2])} cast={false} />
+      <group visible={s.roof !== false}>
+        <Slab min={[GUD.x0, CEIL, GUD.z0]} max={[GUD.x1, CEIL + 0.08, GUD.z1]} m={MAT.matte("#8d8a80", 0.95)} />
+      </group>
+      <HoledWall axis="z" c={GUD.x0 - WALL / 2} a0={GUD.z1} a1={GUD.z0} holes={[]} dado={false} />
+      <HoledWall axis="z" c={GUD.x1 + WALL / 2} a0={GUD.z1} a1={GUD.z0} holes={[]} dado={false} />
+      <HoledWall axis="x" c={GUD.z0 - WALL / 2} a0={GUD.x0 - WALL} a1={GUD.x1 + WALL} holes={[{ a0: 0.2, a1: 1.0, y0: 1.5, y1: 2.2 }]} dado={false} />
+      {/* back window glow + bars */}
+      <mesh geometry={box(0.8, 0.7, 0.001, 0)} material={basic("gudWin", { color: "#26395c" })} position={[0.6, 1.85, GUD.z0 - 0.2]} />
+      {[0.3, 0.5, 0.7, 0.9].map((x) => (
+        <mesh key={x} geometry={cyl(0.008, 0.008, 0.7, 6)} material={MAT.steel()} position={[x, 1.85, GUD.z0 - 0.05]} castShadow />
+      ))}
+      {/* shelves with boxes along the left wall */}
+      {[0.35, 0.95, 1.55].map((y, i) => (
+        <group key={y}>
+          <Slab min={[GUD.x0, y - 0.02, -17.9]} max={[GUD.x0 + 0.45, y, -15.6]} m={wood} />
+          {[0, 1, 2].map((k) => (
+            <mesh key={k} geometry={box(0.36, 0.28 + 0.06 * ((i + k) % 2), 0.4 + 0.1 * (k % 2), 0.01)} material={card(["#a88a5e", "#8f7550", "#b49a6a"][(i + k) % 3])} position={[GUD.x0 + 0.22, y + 0.15, -17.5 + k * 0.7]} rotation={[0, (k - 1) * 0.06, 0]} castShadow receiveShadow />
+          ))}
+        </group>
+      ))}
+      {[-17.9, -15.6].map((z) => (
+        <Slab key={z} min={[GUD.x0, 0, z - 0.02]} max={[GUD.x0 + 0.45, 1.6, z + 0.02]} m={wood} />
+      ))}
+      {/* an old bicycle against the right wall */}
+      <group position={[GUD.x1 - 0.25, 0, -17.0]} rotation={[0, Math.PI / 2, 0.06]}>
+        {[-0.5, 0.5].map((z) => (
+          <mesh key={z} geometry={torus(0.32, 0.02, 8, 36)} material={MAT.matte("#151515", 0.8)} position={[z, 0.34, 0]} castShadow />
+        ))}
+        <mesh geometry={cyl(0.015, 0.015, 1.0, 8)} material={MAT.matte("#7a2a24", 0.4)} position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2 + 0.15]} castShadow />
+        <mesh geometry={cyl(0.015, 0.015, 0.6, 8)} material={MAT.matte("#7a2a24", 0.4)} position={[-0.25, 0.5, 0]} rotation={[0, 0, 0.6]} castShadow />
+        <mesh geometry={box(0.22, 0.05, 0.1, 0.02)} material={MAT.matte("#222", 0.6)} position={[-0.28, 0.82, 0]} castShadow />
+      </group>
+      {/* a rolled mattress, paint cans, a bucket */}
+      <mesh geometry={cyl(0.22, 0.22, 0.9, 20)} material={phys("matt", { color: "#9aa6a0", roughness: 0.9 })} position={[1.2, 0.22, -15.8]} rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow />
+      {[0, 1, 2].map((k) => (
+        <mesh key={k} geometry={cyl(0.1, 0.1, 0.22, 20)} material={phys(`can${k}`, { color: ["#c9c4b8", "#d8d0b0", "#b5bcc4"][k], metalness: 0.5, roughness: 0.4 })} position={[0.1 + k * 0.23, 0.11, -17.85]} castShadow />
+      ))}
+      {/* hanging bulb + switch by the door */}
+      <mesh geometry={cyl(0.004, 0.004, 0.3, 6)} material={MAT.black()} position={[GUD_BULB[0], CEIL - 0.15, GUD_BULB[2]]} />
+      <mesh geometry={sphere(0.045, 16, 12)} material={phys(`gbulb${bulbOn}`, { color: "#f5efe2", emissive: "#ffd9a0", emissiveIntensity: 5 * bulbOn, roughness: 0.3 })} position={GUD_BULB} />
+      <mesh geometry={box(0.07, 0.11, 0.012, 0.004)} material={MAT.plastic("#efeee8")} position={GUD_SWITCH} />
+      {/* the vent seen from inside (its flap faces the hallway) */}
+      <mesh geometry={box(VENT.w + 0.06, VENT.y1 - VENT.y0 + 0.06, 0.02, 0.004)} material={MAT.frame()} position={[VENT.x, (VENT.y0 + VENT.y1) / 2, GUD.z1 - 0.01]} />
+    </group>
+  );
+};
+
+==== 1720 project/src/worlds/studio/data.ts
+// Studio places available in EVERY world (for the explanation passages): "mind" — a deep-blue neural
+// space with the glass brain from Dunia Nabel EP01. Far away from every set, never shares a frame with it.
+
+import { P_OFF, S_OFF, type LightState } from "../../cine/types.ts";
+import type { Place, V3 } from "../types.ts";
+
+export const MIND_O: V3 = [0, 0, 500];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+const mind: Place = {
+  id: "mind", doc: "studio: the glass brain floating in a deep-blue neural space (any world) — for explaining perception, memory, fear",
+  kind: "studio", floor: MIND_O[1],
+  marks: {},
+  pois: { brain: MIND_O, front: add(MIND_O, [0, 0.1, 0.9]), top: add(MIND_O, [0, 0.8, 0]), back: add(MIND_O, [0, 0.1, -0.9]), left: add(MIND_O, [-0.9, 0, 0]), right: add(MIND_O, [0.9, 0, 0]) },
+  box: { min: add(MIND_O, [-12, -6, -12]), max: add(MIND_O, [12, 8, 12]) },
+  solids: [{ min: add(MIND_O, [-1.1, -0.9, -1.1]), max: add(MIND_O, [1.1, 1.0, 1.1]) }],
+  establish: { center: MIND_O, radius: 4.2, height: 0.8, yaw: 0.6 },
+  view: "brain", ambience: "studio", surface: "carpet", reverb: 0.6,
+};
+
+export const STUDIO: Record<string, Place> = { mind };
+
+export const studioLight = (): LightState => ({
+  bg: "#061426", fog: { color: "#061426", density: 0.0 }, env: 0.25,
+  hemi: { sky: "#6fa8d8", ground: "#0b1a2c", i: 0.5 },
+  moon: { dir: [0.3, 0.8, 0.5], color: "#cfe6ff", i: 1.6, box: { min: add(MIND_O, [-4, -3, -4]), max: add(MIND_O, [4, 4, 4]) } },
+  spots: [S_OFF, S_OFF],
+  pts: [{ pos: add(MIND_O, [0, 1.5, 3]), color: "#8fdcff", i: 3, dist: 9 }, { pos: add(MIND_O, [-2.5, 0.5, 1]), color: "#ffbf73", i: 1.6, dist: 7 }, P_OFF, P_OFF, P_OFF, P_OFF],
+});
+
+==== 5671 project/src/worlds/types.ts
+// World contract (data side). A world = one consistent place made of named sub-locations ("places").
+// Stories only ever name places, marks (where people stand/sit), POIs (what they look at) and set props
+// (things that change: lamps, doors, a light at sea). Everything here is plain data + pure functions,
+// importable by the director and the sound script (no JSX).
+
+import type { LightState, V3 } from "../cine/types.ts";
+
+export type { V3 };
+export type Box = { min: V3; max: V3 };
+export type Surface = "grass" | "wood" | "tile" | "stone" | "sand" | "metal" | "carpet";
+
+/** A spot a person can stand at. `yaw` = facing (0 = +z), `seat` = seat height (sit), `bed` = lie here. */
+export type Mark = { p: [number, number]; y?: number; yaw?: number; seat?: number; bed?: { head: [number, number]; y: number }; doc?: string };
+
+export type Place = {
+  id: string;
+  doc: string;
+  kind: "interior" | "exterior" | "studio";
+  /** floor height under the people standing here */
+  floor: number;
+  marks: Record<string, Mark>;
+  pois: Record<string, V3>;
+  /** cameras are clamped into `box` and pushed out of every solid */
+  box: Box;
+  /** generated interiors: the camera must also be inside one of these (the rooms of the place) */
+  zones?: Box[];
+  /** walls etc. that block the view (line-of-sight checks only) */
+  occluders?: Box[];
+  solids: Box[];
+  /** foliage (tree crowns, bushes): cameras are kept out, the view may pass through */
+  soft?: Box[];
+  /** the swing of every door leaf (cameras keep off it like off a solid; a shut door is air, so only a small margin) */
+  swings?: Box[];
+  /** ground height for cameras (exteriors with terrain) */
+  ground?: (x: number, z: number) => number;
+  /** hint for establishing shots: what to frame and from how far */
+  establish: { center: V3; radius: number; height: number; yaw: number };
+  /** the default looking direction for wides (a POI name) */
+  view: string;
+  /** interiors: a window POI to shoot far things through (long lens from just outside it) */
+  window?: string;
+  ambience: string;
+  surface: Surface;
+  /** 0 dry … 1 big hall (sound reverb) */
+  reverb: number;
+};
+
+export type PropDoc = { default: number; doc: string; sfx?: { up?: string; down?: string } };
+export type SetState = Record<string, number>;
+
+export type WorldData = {
+  id: string;
+  doc: string;
+  places: Record<string, Place>;
+  times: string[];
+  props: Record<string, PropDoc>;
+  /** light rig for a place at a time of day, given the set state */
+  light: (place: string, time: string, s: SetState, t: number) => LightState;
+  /** HD: the sky a place sees (sky look name = time of day, sun / moon direction) for the image-based light;
+   *  null / absent = no sky light there (interiors keep the neutral room IBL) */
+  sky?: (place: string, time: string) => { look: string; dir: V3 } | null;
+};
+
+export const inBox = (p: V3, b: Box, m = 0) => p[0] > b.min[0] - m && p[0] < b.max[0] + m && p[1] > b.min[1] - m && p[1] < b.max[1] + m && p[2] > b.min[2] - m && p[2] < b.max[2] + m;
+
+/** Keep a camera position legal for a place: inside its box, out of solids, above the ground. */
+/** A camera position the set allows: inside the place, out of solids. `toward` (what the shot looks at) decides the
+ *  side: the lens is pulled into the room the subject is in and pushed out of a wall on the subject's side. Without
+ *  it the nearest room / face wins — and a camera path running through a thick wall then flips from one side to the
+ *  other in a single frame (seen as flash cuts inside ↔ outside). Pure per frame: same input, same side, every frame. */
+export const legalCam = (pl: Place, p: V3, toward?: V3): V3 => {
+  const q: V3 = [
+    Math.min(pl.box.max[0], Math.max(pl.box.min[0], p[0])),
+    Math.min(pl.box.max[1], Math.max(pl.box.min[1], p[1])),
+    Math.min(pl.box.max[2], Math.max(pl.box.min[2], p[2])),
+  ];
+  if (pl.zones?.length && !pl.zones.some((z) => inBox(q, z))) {
+    // pull into the subject's room, else the nearest room
+    const home = toward ? pl.zones.filter((z) => inBox(toward, z)) : [];
+    let best = q, bd = Infinity;
+    for (const z of home.length ? home : pl.zones) {
+      const c: V3 = [Math.min(z.max[0], Math.max(z.min[0], q[0])), Math.min(z.max[1], Math.max(z.min[1], q[1])), Math.min(z.max[2], Math.max(z.min[2], q[2]))];
+      const d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]);
+      if (d < bd) { bd = d; best = c; }
+    }
+    q[0] = best[0]; q[1] = best[1]; q[2] = best[2];
+  }
+  // solids keep 12 cm off the lens; foliage (irregular, bigger than its box) half a metre
+  for (const [s, m] of [...pl.solids.map((b) => [b, 0.12] as const), ...(pl.swings ?? []).map((b) => [b, 0.12] as const), ...(pl.soft ?? []).map((b) => [b, 0.5] as const)]) {
+    if (!inBox(q, s, m)) continue;
+    // push out through the nearest face — among the faces on the subject's side when there are any
+    const d = [q[0] - (s.min[0] - m), s.max[0] + m - q[0], q[1] - (s.min[1] - m), s.max[1] + m - q[1], q[2] - (s.min[2] - m), s.max[2] + m - q[2]];
+    const facing = toward ? [toward[0] < s.min[0], toward[0] > s.max[0], toward[1] < s.min[1], toward[1] > s.max[1], toward[2] < s.min[2], toward[2] > s.max[2]] : [];
+    const pickFrom = facing.some(Boolean) ? d.map((v, i) => (facing[i] ? v : Infinity)) : d;
+    const k = pickFrom.indexOf(Math.min(...pickFrom));
+    if (k === 0) q[0] = s.min[0] - m; else if (k === 1) q[0] = s.max[0] + m;
+    else if (k === 2) q[1] = s.min[1] - m; else if (k === 3) q[1] = s.max[1] + m;
+    else if (k === 4) q[2] = s.min[2] - m; else q[2] = s.max[2] + m;
+  }
+  if (pl.ground) q[1] = Math.max(q[1], pl.ground(q[0], q[2]) + 0.35);
+  return q;
+};
+
+==== 5521 project/worlds/minimarket.world.json
+{
+ "id": "minimarket",
+ "doc": "a city minimarket: a bright shop room with a checkout counter, QRIS standee and gondola shelves of goods; outside a pavement, a street and shop façades across the road.",
+ "times": [
+  "day",
+  "dusk",
+  "night"
+ ],
+ "ground": {
+  "size": 70,
+  "material": "concrete:#3b3e41",
+  "hills": 0.0
+ },
+ "rooms": [
+  {
+   "id": "toko",
+   "rect": [
+    -4,
+    -5,
+    4,
+    4
+   ],
+   "height": 3.0,
+   "floor": "tiles:#cdd2d1",
+   "walls": "paint:#7f9aa3",
+   "wainscot": "#245a6f",
+   "ceiling": "paint:#c7d0d1",
+   "openings": [
+    {
+     "wall": "south",
+     "at": 2,
+     "type": "door",
+     "sign": "MINIMARKET",
+     "w": 1.6,
+     "h": 2.2,
+     "id": "pintu-masuk"
+    },
+    {
+     "wall": "south",
+     "at": -1.5,
+     "type": "window",
+     "w": 2.4,
+     "h": 1.5,
+     "sill": 0.9
+    },
+    {
+     "wall": "east",
+     "at": 2.5,
+     "type": "window",
+     "w": 1.8,
+     "h": 1.3,
+     "sill": 0.9
+    }
+   ]
+  }
+ ],
+ "paths": [
+  {
+   "id": "trotoar-depan",
+   "points": [
+    [
+     -8,
+     5.6
+    ],
+    [
+     8,
+     5.6
+    ]
+   ],
+   "width": 2.2,
+   "material": "concrete:#6a6e70"
+  },
+  {
+   "id": "jalan-raya",
+   "points": [
+    [
+     -30,
+     8.2
+    ],
+    [
+     30,
+     8.2
+    ]
+   ],
+   "width": 5.0,
+   "material": "concrete:#2f3235"
+  }
+ ],
+ "buildings": [
+  {
+   "rect": [
+    -12,
+    10.5,
+    -3,
+    15
+   ],
+   "height": 4.5,
+   "color": "#c9b89a",
+   "sign": "APOTEK",
+   "windows": true
+  },
+  {
+   "rect": [
+    1.5,
+    10.5,
+    11,
+    15.5
+   ],
+   "height": 6.0,
+   "color": "#b0a894",
+   "sign": "RUKO",
+   "windows": true
+  },
+  {
+   "rect": [
+    -26,
+    11,
+    -15,
+    16
+   ],
+   "height": 5.0,
+   "color": "#a8b0b2",
+   "windows": true
+  },
+  {
+   "rect": [
+    14,
+    11,
+    24,
+    16
+   ],
+   "height": 5.5,
+   "color": "#bcae96",
+   "windows": true
+  },
+  {
+   "rect": [
+    -14,
+    -16,
+    -4,
+    -8
+   ],
+   "height": 5.0,
+   "color": "#9aa49a",
+   "windows": true
+  },
+  {
+   "rect": [
+    5,
+    -16,
+    15,
+    -8
+   ],
+   "height": 5.5,
+   "color": "#b2a690",
+   "windows": true
+  }
+ ],
+ "objects": [
+  {
+   "use": "counter",
+   "id": "kasir",
+   "at": [
+    -1.5,
+    -3.4
+   ],
+   "yaw": 0
+  },
+  {
+   "use": "qris",
+   "id": "qris-1",
+   "at": [
+    -2.0,
+    0.95,
+    -3.1
+   ],
+   "yaw": 0
+  },
+  {
+   "use": "store-shelf",
+   "id": "rak-1",
+   "at": [
+    -3.72,
+    -1.2
+   ],
+   "yaw": 1.5708
+  },
+  {
+   "use": "store-shelf",
+   "id": "rak-2",
+   "at": [
+    -3.72,
+    1.0
+   ],
+   "yaw": 1.5708
+  },
+  {
+   "use": "store-shelf",
+   "id": "rak-3",
+   "at": [
+    3.72,
+    -1.2
+   ],
+   "yaw": -1.5708
+  },
+  {
+   "use": "store-shelf",
+   "id": "rak-4",
+   "at": [
+    3.72,
+    1.0
+   ],
+   "yaw": -1.5708
+  },
+  {
+   "use": "store-shelf",
+   "id": "rak-5",
+   "at": [
+    0.9,
+    -1.4
+   ],
+   "yaw": 0
+  },
+  {
+   "use": "store-shelf",
+   "id": "rak-6",
+   "at": [
+    0.9,
+    0.6
+   ],
+   "yaw": 0
+  },
+  {
+   "use": "cash",
+   "id": "cash",
+   "at": [
+    -1.95,
+    0.95,
+    -3.55
+   ],
+   "yaw": 0.3
+  }
+ ],
+ "scatter": [
+  {
+   "use": "tree-broad",
+   "count": 10,
+   "area": [
+    -30,
+    16,
+    30,
+    30
+   ],
+   "minDist": 6,
+   "scale": [
+    0.8,
+    1.1
+   ],
+   "avoid": [
+    "buildings",
+    "paths"
+   ]
+  }
+ ],
+ "lights": [
+  {
+   "type": "panel",
+   "at": [
+    -1.5,
+    2.95,
+    -2.5
+   ],
+   "prop": "lampu-toko"
+  },
+  {
+   "type": "panel",
+   "at": [
+    1.5,
+    2.95,
+    -0.5
+   ],
+   "prop": "lampu-toko"
+  },
+  {
+   "type": "panel",
+   "at": [
+    -1.5,
+    2.95,
+    2.0
+   ],
+   "prop": "lampu-toko"
+  },
+  {
+   "type": "lamp-post",
+   "id": "lampu-jalan-1",
+   "at": [
+    -4,
+    0,
+    6.8
+   ]
+  },
+  {
+   "type": "lamp-post",
+   "id": "lampu-jalan-2",
+   "at": [
+    6,
+    0,
+    6.8
+   ]
+  }
+ ],
+ "props": {
+  "lampu-toko": {
+   "default": 1,
+   "doc": "shop ceiling panels on/off"
+  }
+ },
+ "places": {
+  "toko": {
+   "doc": "inside the minimarket: the checkout counter with QRIS at the back (north), gondola shelves along the walls and a centre aisle, the glass entrance door in the south wall",
+   "kind": "interior",
+   "rooms": [
+    "toko"
+   ],
+   "marks": {
+    "antre-1": {
+     "at": [
+      -1.5,
+      -2.5
+     ],
+     "yaw": 3.1416,
+     "doc": "first in line at the counter, facing the cashier"
+    },
+    "antre-2": {
+     "at": [
+      -1.5,
+      -1.2
+     ],
+     "yaw": 3.1416,
+     "doc": "second in the queue, behind antre-1"
+    },
+    "tengah-toko": {
+     "at": [
+      0.0,
+      0.2
+     ],
+     "yaw": 3.1416,
+     "doc": "in the centre aisle, facing the counter"
+    },
+    "dalam-pintu": {
+     "at": [
+      2.0,
+      3.0
+     ],
+     "yaw": 3.1416,
+     "doc": "just inside the entrance, facing into the shop"
+    }
+   },
+   "view": "kasir",
+   "ambience": "market",
+   "surface": "tile"
+  },
+  "jalan": {
+   "doc": "the pavement and street in front of the minimarket, shop façades across the road",
+   "kind": "exterior",
+   "area": [
+    -10,
+    4.6,
+    10,
+    10
+   ],
+   "marks": {
+    "depan-toko": {
+     "at": [
+      0.5,
+      7.2
+     ],
+     "yaw": 3.1416,
+     "doc": "on the pavement facing the shop, the across-street buildings behind as a backdrop"
+    },
+    "trotoar": {
+     "at": [
+      -0.6,
+      7.2
+     ],
+     "yaw": 3.1416,
+     "doc": "on the pavement facing the shop, across-street buildings behind"
+    }
+   },
+   "view": "pintu-masuk",
+   "ambience": "outdoor",
+   "surface": "stone",
+   "establish": [
+    0.5,
+    1.3,
+    5.4,
+    4.6,
+    2.3,
+    0.35
+   ]
+  }
+ },
+ "fog": 0.05
+}
+==== 5949 project/worlds/perpustakaan.world.json
+{
+  "id": "perpustakaan",
+  "doc": "a small one-room library building in a city park: reading room with shelves, tables and windows; outside a lawn, a gravel path, benches, trees and lamp posts",
+  "times": [
+    "day",
+    "dusk",
+    "night"
+  ],
+  "ground": {
+    "size": 80,
+    "material": "grass:#56703a",
+    "hills": 0.08
+  },
+  "rooms": [
+    {
+      "id": "ruang-baca",
+      "rect": [
+        -5,
+        -4,
+        5,
+        4
+      ],
+      "height": 3.2,
+      "floor": "planks:#b08a5e",
+      "walls": "paint:#ece2cf",
+      "wainscot": "#7a5534",
+      "ceiling": "paint:#f4efe6",
+      "openings": [
+        {
+          "wall": "south",
+          "at": 0,
+          "type": "door",
+          "glass": true,
+          "sign": "PERPUSTAKAAN",
+          "id": "pintu-depan"
+        },
+        {
+          "wall": "south",
+          "at": -3,
+          "type": "window",
+          "w": 1.6,
+          "h": 1.3,
+          "sill": 0.9
+        },
+        {
+          "wall": "south",
+          "at": 3,
+          "type": "window",
+          "w": 1.6,
+          "h": 1.3,
+          "sill": 0.9
+        },
+        {
+          "wall": "east",
+          "at": 0,
+          "type": "window",
+          "w": 2.0,
+          "h": 1.3,
+          "sill": 0.9
+        }
+      ]
+    }
+  ],
+  "paths": [
+    {
+      "id": "jalan-taman",
+      "points": [
+        [
+          0,
+          4.6
+        ],
+        [
+          0.5,
+          9
+        ],
+        [
+          -1.5,
+          15
+        ],
+        [
+          -1,
+          24
+        ]
+      ],
+      "width": 1.6,
+      "material": "dirt:#a89a80"
+    }
+  ],
+  "objects": [
+    {
+      "use": "bookshelf",
+      "id": "rak-1",
+      "at": [
+        -3.2,
+        -3.78
+      ]
+    },
+    {
+      "use": "bookshelf",
+      "id": "rak-2",
+      "at": [
+        -1.1,
+        -3.78
+      ]
+    },
+    {
+      "use": "bookshelf",
+      "id": "rak-3",
+      "at": [
+        1.1,
+        -3.78
+      ]
+    },
+    {
+      "use": "bookshelf",
+      "id": "rak-4",
+      "at": [
+        3.2,
+        -3.78
+      ]
+    },
+    {
+      "use": "bookshelf",
+      "id": "rak-5",
+      "at": [
+        -4.78,
+        -1
+      ],
+      "yaw": 1.5708
+    },
+    {
+      "use": "reading-table",
+      "id": "meja-baca",
+      "at": [
+        -1.6,
+        0.6
+      ]
+    },
+    {
+      "use": "wooden-chair",
+      "id": "kursi-baca",
+      "at": [
+        -1.45,
+        1.18
+      ],
+      "yaw": 3.1416
+    },
+    {
+      "use": "wooden-chair",
+      "at": [
+        -1.6,
+        -0.05
+      ]
+    },
+    {
+      "use": "reading-table",
+      "id": "meja-2",
+      "at": [
+        2.2,
+        0.6
+      ]
+    },
+    {
+      "use": "wooden-chair",
+      "at": [
+        2.2,
+        1.25
+      ],
+      "yaw": 3.1416
+    },
+    {
+      "use": "park-bench",
+      "id": "bangku-taman",
+      "at": [
+        2.4,
+        10
+      ],
+      "yaw": -1.5708
+    },
+    {
+      "use": "park-bench",
+      "at": [
+        -3.6,
+        14
+      ],
+      "yaw": 1.5708
+    },
+    {
+      "use": "tree-broad",
+      "id": "pohon-besar",
+      "at": [
+        8,
+        17
+      ]
+    }
+  ],
+  "scatter": [
+    {
+      "use": "tree-broad",
+      "count": 26,
+      "area": [
+        -30,
+        -30,
+        30,
+        30
+      ],
+      "minDist": 6,
+      "scale": [
+        0.8,
+        1.2
+      ]
+    },
+    {
+      "use": "bush",
+      "count": 30,
+      "area": [
+        -14,
+        -10,
+        14,
+        26
+      ],
+      "minDist": 2
+    },
+    {
+      "use": "grass-tuft",
+      "count": 300,
+      "area": [
+        -12,
+        -8,
+        12,
+        26
+      ],
+      "minDist": 0.4,
+      "avoid": [
+        "paths",
+        "rooms"
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "type": "panel",
+      "at": [
+        -1.8,
+        3.15,
+        0.5
+      ],
+      "prop": "lampu-ruang"
+    },
+    {
+      "type": "panel",
+      "at": [
+        2.0,
+        3.15,
+        0.5
+      ],
+      "prop": "lampu-ruang"
+    },
+    {
+      "type": "lamp-post",
+      "id": "lampu-taman-1",
+      "at": [
+        1.6,
+        0,
+        7.5
+      ],
+      "prop": "lampu-taman"
+    },
+    {
+      "type": "lamp-post",
+      "id": "lampu-taman-2",
+      "at": [
+        -2.8,
+        0,
+        17
+      ],
+      "prop": "lampu-taman"
+    }
+  ],
+  "props": {
+    "lampu-ruang": {
+      "default": 1,
+      "doc": "reading-room ceiling panels on/off"
+    },
+    "lampu-taman": {
+      "default": 0,
+      "doc": "park lamp posts on/off",
+      "sfx": {
+        "up": "click"
+      }
+    }
+  },
+  "places": {
+    "ruang-baca": {
+      "doc": "the reading room: shelves along the back wall, two reading tables, the glass door in the south wall",
+      "kind": "interior",
+      "rooms": [
+        "ruang-baca"
+      ],
+      "marks": {
+        "dalam-pintu": {
+          "at": [
+            0,
+            3.2
+          ],
+          "yaw": 3.1416,
+          "doc": "just inside the door, facing into the room"
+        },
+        "rak": {
+          "at": [
+            -1.1,
+            -2.9
+          ],
+          "yaw": 3.1416,
+          "doc": "in front of the shelves, facing them"
+        }
+      },
+      "view": "rak-2",
+      "ambience": "room",
+      "surface": "wood"
+    },
+    "taman": {
+      "doc": "the park lawn south of the library: the path from the far end to the door",
+      "kind": "exterior",
+      "area": [
+        -12,
+        4.3,
+        12,
+        26
+      ],
+      "marks": {
+        "ujung-jalan": {
+          "at": [
+            -1.0,
+            13.5
+          ],
+          "yaw": 3.0,
+          "doc": "on the path halfway across the park, facing the library"
+        },
+        "depan-pintu": {
+          "at": [
+            0.25,
+            4.75
+          ],
+          "yaw": 3.1416,
+          "doc": "on the path right in front of the door, facing it"
+        }
+      },
+      "view": "pintu-depan",
+      "ambience": "outdoor",
+      "surface": "grass"
+    }
+  }
+}

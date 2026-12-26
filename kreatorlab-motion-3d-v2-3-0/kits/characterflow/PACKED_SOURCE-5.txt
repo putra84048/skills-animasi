@@ -1,0 +1,494 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 162 root.json
+{
+  "marker": "CharacterFlowFilms",
+  "import": "import { CharacterFlowFilms } from \"./kits/characterflow/Films.tsx\";",
+  "element": "<CharacterFlowFilms />"
+}
+
+==== 2032 scripts/tts.mjs
+// Offline narration with the operating system's voice (only with the user's approval — it is a
+// stand-in for a real voice-over). macOS: `say` (Indonesian voice "Damayanti"). Writes an MP3 and,
+// because the text is known, the word timings too.
+//   node scripts/tts.mjs <script.txt> <public/audio/<id>.mp3> --words=stories/<id>/words.json [--voice=Damayanti] [--rate=170]
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const [scriptFile, outMp3] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `=${d ?? ""}`).split("=").slice(1).join("=");
+if (!scriptFile || !outMp3) {
+  console.error("usage: node scripts/tts.mjs <script.txt> <out.mp3> --words=stories/<id>/words.json [--voice=Damayanti] [--rate=170]");
+  process.exit(1);
+}
+if (process.platform !== "darwin") {
+  console.error("Built-in TTS is only wired for macOS (`say`). On other systems record or generate the voice-over elsewhere and use scripts/transcribe.mjs.");
+  process.exit(2);
+}
+const voice = opt("voice", "Damayanti"), rate = opt("rate", "170");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-tts-"));
+const aiff = path.join(tmp, "vo.aiff");
+const r = spawnSync("say", ["-v", voice, "-r", rate, "-o", aiff, "-f", scriptFile], { encoding: "utf8" });
+if (r.status !== 0) { console.error(r.stderr || `say failed (voice "${voice}" installed?)`); process.exit(3); }
+fs.mkdirSync(path.dirname(outMp3), { recursive: true });
+spawnSync("ffmpeg", ["-v", "error", "-y", "-i", aiff, "-af", "apad=pad_dur=0.2", "-ar", "44100", "-ac", "1", "-b:a", "160k", outMp3]);
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`tts: ${outMp3} (${voice}, rate ${rate})`);
+const words = opt("words");
+if (words) {
+  const t = spawnSync("node", [path.join("scripts", "transcribe.mjs"), outMp3, `--out=${words}`, `--script=${scriptFile}`], { stdio: "inherit" });
+  process.exit(t.status ?? 0);
+}
+
+==== 2573 src/kits/characterflow/captions/Cards.tsx
+// Full-frame 2D cards for storytelling beats: a cartoon "time skip" title card and a VHS-style rewind
+// overlay. Laid out at 1080 × 1920 (a 16:9 film passes its own `top` for the 1920 × 1080 canvas); text comes from the topic.
+
+import React from "react";
+import { ease, remap } from "../../../core/motion/easing.ts";
+import { FONT } from "../../../core/type/fonts.ts";
+
+/** Bouncy title card over the shot (e.g. "5 DETIK KEMUDIAN…"). */
+export const TitleCard: React.FC<{ t: number; t0: number; t1: number; text: string; sub?: string; top?: number }> = ({ t, t0, t1, text, sub, top = 300 }) => {
+  if (t < t0 || t > t1) return null;
+  const inK = ease.out(remap(t, t0, t0 + 0.3));
+  const outK = 1 - ease.in(remap(t, t1 - 0.25, t1));
+  const pop = 0.7 + 0.3 * inK + 0.06 * Math.sin(Math.min(1, (t - t0) / 0.5) * Math.PI);
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center", opacity: outK }}>
+      <div style={{ transform: `scale(${pop}) rotate(${-3 + 1.5 * Math.sin(t * 2)}deg)`, background: "#ffd166", color: "#1d2a4d", fontFamily: FONT, fontWeight: 600, fontSize: 78, letterSpacing: "0.02em", padding: "22px 46px 26px", borderRadius: 30, border: "8px solid #1d2a4d", boxShadow: "0 14px 0 #1d2a4d, 0 24px 60px rgba(0,0,0,0.25)", textAlign: "center" }}>
+        {text}
+        {sub ? <div style={{ fontSize: 38, fontWeight: 500, marginTop: 6 }}>{sub}</div> : null}
+      </div>
+    </div>
+  );
+};
+
+/** VHS rewind: scan lines, a rolling bar, ◀◀ icon. */
+export const RewindOverlay: React.FC<{ t: number; t0: number; t1: number; label?: string }> = ({ t, t0, t1, label }) => {
+  if (t < t0 || t > t1) return null;
+  const a = ease.out(remap(t, t0, t0 + 0.12)) * (1 - ease.in(remap(t, t1 - 0.15, t1)));
+  const bar = ((t - t0) * 1.7) % 1;
+  return (
+    <div style={{ position: "absolute", inset: 0, opacity: a, pointerEvents: "none" }}>
+      <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 3px, transparent 3px, transparent 7px)" }} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: `${bar * 100}%`, height: 90, background: "linear-gradient(180deg, transparent, rgba(255,255,255,0.22), transparent)" }} />
+      <div style={{ position: "absolute", left: 70, top: 120, fontFamily: FONT, fontWeight: 600, fontSize: 96, color: "#ffffff", textShadow: "4px 4px 0 #ff4fa3, -4px -2px 0 #4fd8ff", opacity: Math.floor(t * 4) % 2 ? 1 : 0.65 }}>
+        ◀◀ {label ?? ""}
+      </div>
+    </div>
+  );
+};
+
+==== 2599 src/kits/characterflow/character/presets/expressions.ts
+// Expression presets. Each is a full Face (gaze left at 0 — the performance aims the eyes).
+// Names describe the feeling, not a topic, so any script can cast them.
+
+import { FACE0, type Face } from "../pose.ts";
+
+const f = (o: Partial<Face>): Face => ({ ...FACE0, ...o });
+
+export const EXPR = {
+  neutral: f({}),
+  content: f({ smile: 0.35, squint: 0.3, lid: 0.92, browUp: 0.05 }),
+  happy: f({ smile: 0.85, squint: 0.55, lid: 0.9, browUp: 0.3, open: 0.18, blush: 0.4 }),
+  sleepy: f({ lid: 0.32, smile: 0.05, browUp: -0.1, squint: 0.2 }),
+  asleep: f({ lid: 0, smile: 0.12, squint: 0.15, browUp: -0.1 }),
+  asleepSmile: f({ lid: 0, smile: 0.42, squint: 0.35, browUp: 0.05, blush: 0.3 }),
+  startled: f({ lid: 1.32, browUp: 1, browIn: 0.25, smile: -0.1, open: 0.12, squint: 0 }),
+  alert: f({ lid: 1.14, browUp: 0.5, browIn: 0.2, smile: -0.05, squint: 0.05 }),
+  thinking: f({ lid: 0.96, browUp: 0.25, browAsym: 0.7, browIn: 0.1, smile: -0.08, wide: -0.35 }),
+  worried: f({ lid: 1.04, browUp: 0.45, browIn: 0.9, smile: -0.32, wide: -0.1, squint: 0.1 }),
+  anxious: f({ lid: 1.12, browUp: 0.55, browIn: 1, smile: -0.45, open: 0.08, wide: 0.15, squint: 0.15 }),
+  overwhelmed: f({ lid: 0.55, browUp: 0.2, browIn: 1, smile: -0.6, open: 0.22, wide: 0.55, squint: 0.6 }),
+  dread: f({ lid: 1.2, browUp: 0.8, browIn: 1, smile: -0.55, open: 0.32, wide: 0.25 }),
+  exhale: f({ lid: 0.35, browUp: 0.15, browIn: 0.3, smile: 0.0, open: 0.3, wide: -0.45, squint: 0.2 }),
+  calm: f({ lid: 0.88, browUp: 0.05, browIn: 0.1, smile: 0.15, squint: 0.25 }),
+  focused: f({ lid: 0.82, browUp: -0.15, browIn: -0.35, smile: 0.0, wide: -0.15, squint: 0.3 }),
+  relieved: f({ lid: 0.8, browUp: 0.35, browIn: 0.35, smile: 0.45, squint: 0.4, blush: 0.2 }),
+  embarrassed: f({ lid: 0.9, browUp: 0.4, browIn: 0.7, smile: -0.15, wide: 0.25, blush: 1 }),
+  angry: f({ lid: 0.95, browUp: -0.6, browIn: -1, smile: -0.5, open: 0.2, wide: 0.4, squint: 0.35 }),
+  laughing: f({ lid: 0.6, smile: 1, squint: 0.85, open: 0.55, wide: 0.4, browUp: 0.4 }),
+  sad: f({ lid: 0.85, browUp: 0.3, browIn: 1, smile: -0.55, squint: 0.1 }),
+  talk: f({ lid: 1, browUp: 0.3, smile: 0.2, open: 0.3 }),
+  confused: f({ lid: 1.0, browUp: 0.35, browAsym: 0.85, browIn: 0.35, smile: -0.22, wide: -0.3, open: 0.06 }),
+  surprised: f({ lid: 1.36, browUp: 1, browIn: 0.1, smile: 0.05, open: 0.42, wide: -0.2, squint: 0 }),
+  shy: f({ lid: 0.85, browUp: 0.3, browIn: 0.5, smile: 0.3, squint: 0.35, blush: 1 }),
+  proud: f({ lid: 0.9, browUp: 0.2, smile: 0.6, squint: 0.4 }),
+} satisfies Record<string, Face>;
+
+export type ExprName = keyof typeof EXPR;
+
+==== 1224 src/kits/characterflow/env/bedroom.data.ts
+// Bedroom layout data (Node-safe) — the Bedroom component draws it, the director plans on it.
+
+import type { V3 } from "../character/spec.ts";
+import type { BedFrame } from "./Blanket.tsx";
+
+export type BedroomLayout = {
+  room: { x0: number; x1: number; z0: number; z1: number; h: number };
+  bed: BedFrame & { z0: number };
+  pillow: V3;
+  nightstand: { x: number; z: number; w: number; d: number; h: number };
+  lamp: V3;
+  clock: V3;
+  window: { z0: number; z1: number; y0: number; y1: number };
+  palette: { wall: string; floor: string; duvet: string; duvetInk: string; cuff: string; sheet: string; headboard: string; wood: string; accent: string };
+};
+
+export const BEDROOM: BedroomLayout = {
+  room: { x0: -2.4, x1: 2.0, z0: -1.3, z1: 2.8, h: 2.75 },
+  bed: { x: -0.05, z0: -1.14, z1: 1.0, halfW: 0.74, top: 0.56 },
+  pillow: [-0.16, 0.62, -0.86],
+  nightstand: { x: -1.08, z: -0.74, w: 0.48, d: 0.44, h: 0.58 },
+  lamp: [-1.14, 0.58, -0.84],
+  clock: [-0.99, 0.58, -0.6],
+  window: { z0: -0.95, z1: 0.35, y0: 0.95, y1: 2.25 },
+  palette: { wall: "#8ea6c4", floor: "#a77b55", duvet: "#9ec3ea", duvetInk: "#f5d77a", cuff: "#e0dbd0", sheet: "#e3dfd6", headboard: "#2f7d84", wood: "#c89a6a", accent: "#f2b544" },
+};
+
+
+==== 3834 src/kits/characterflow/env/BedSet.tsx
+// The bedroom's bed (frame, mattress, headboard, pillows, nightstand with the touch lamp and a clock) as a piece of a
+// built room (set builder). Same sizes as BEDROOM (bed top 0.56, 2.14 m long, 1.48 m wide) so lying / sitting up / the
+// bed shots / the live blanket work unchanged; everything is shifted by `bedShift` (built.ts) from the bedroom's spot.
+import React from "react";
+import { box, cyl } from "../lib/geo.ts";
+import { BEDROOM, type BedroomLayout } from "./bedroom.data.ts";
+import { bedroomMats, Clock, Lamp } from "./Bedroom.tsx";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import type { V3 } from "../character/spec.ts";
+
+/** The bedroom layout moved so its bed's head end sits at [x, z0] (only the bed group is drawn from it). */
+export const bedLayout = (x: number, z0: number, palette?: Partial<BedroomLayout["palette"]>): { L: BedroomLayout; shift: V3 } => {
+  const B = BEDROOM, dx = x - B.bed.x, dz = z0 - B.bed.z0;
+  const mv = (p: V3): V3 => [p[0] + dx, p[1], p[2] + dz];
+  return {
+    shift: [dx, 0, dz],
+    L: {
+      ...B,
+      room: { ...B.room, x0: B.room.x0 + dx, x1: B.room.x1 + dx, z0: B.room.z0 + dz, z1: B.room.z1 + dz },
+      bed: { ...B.bed, x: B.bed.x + dx, z0: B.bed.z0 + dz, z1: B.bed.z1 + dz },
+      pillow: mv(B.pillow),
+      nightstand: { ...B.nightstand, x: B.nightstand.x + dx, z: B.nightstand.z + dz },
+      lamp: mv(B.lamp),
+      clock: mv(B.clock),
+      palette: { ...B.palette, ...(palette ?? {}) },
+    },
+  };
+};
+
+export const BedSet: React.FC<{ L: BedroomLayout; lamp: number; night: boolean; hd?: boolean }> = ({ L, lamp, night, hd }) => {
+  const M = bedroomMats(L, hd);
+  const bed = L.bed;
+  const bw = bed.halfW * 2 + 0.08, bl = bed.z1 - bed.z0 + 0.06, bz = (bed.z0 + bed.z1) / 2;
+  const ns = L.nightstand;
+  return (
+    <group>
+      <Solid id="bed" kind="set" touch={["*"]} position={[bed.x, 0, bz]}>
+        <mesh geometry={box(bw + 0.06, 0.2, bl + 0.06, 0.03)} material={M.wood} position={[0, 0.2, 0]} castShadow receiveShadow />
+        {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
+          <mesh key={i} geometry={cyl(0.03, 0.025, 0.1, 12)} material={M.woodDark} position={[sx * (bw / 2 - 0.03), 0.05, sz * (bl / 2 - 0.03)]} />
+        ))}
+        <mesh geometry={box(bw - 0.04, bed.top - 0.3, bl - 0.04, 0.07)} material={M.sheet} position={[0, (bed.top + 0.3) / 2, 0]} castShadow receiveShadow />
+      </Solid>
+      <group position={[bed.x, 0, bed.z0 - 0.06]}>
+        <mesh geometry={box(bw + 0.14, 1.1, 0.1, 0.05)} material={M.head} position={[0, 0.55, 0]} castShadow receiveShadow />
+        {[-3, -2, -1, 0, 1, 2, 3].map((k) => <mesh key={k} geometry={box(0.2, 0.52, 0.06, 0.03)} material={M.head} position={[k * 0.22, 0.8, 0.05]} castShadow />)}
+      </group>
+      <mesh geometry={box(0.66, 0.16, 0.42, 0.075)} material={M.sheet} position={L.pillow} scale={[1, 0.85, 1]} castShadow receiveShadow />
+      <mesh geometry={box(0.5, 0.36, 0.14, 0.06)} material={M.accent} position={[bed.x + 0.42, bed.top + 0.2, bed.z0 + 0.12]} rotation={[-0.25, -0.12, 0.03]} castShadow receiveShadow />
+      <Solid id="nightstand" kind="set" touch={["*"]} position={[ns.x, 0, ns.z]}>
+        <mesh geometry={box(ns.w, ns.h - 0.08, ns.d, 0.025)} material={M.wood} position={[0, (ns.h + 0.08) / 2, 0]} castShadow receiveShadow />
+        <mesh geometry={box(ns.w - 0.06, 0.16, 0.01, 0.004)} material={M.woodDark} position={[0, ns.h - 0.14, ns.d / 2 + 0.002]} />
+        {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => <mesh key={i} geometry={cyl(0.016, 0.012, 0.09, 10)} material={M.woodDark} position={[sx * (ns.w / 2 - 0.04), 0.045, sz * (ns.d / 2 - 0.04)]} />)}
+      </Solid>
+      <Lamp at={L.lamp} on={lamp} />
+      <Clock at={L.clock} text={night ? "02:00" : "07:30"} glow={night ? 0.9 : 0.4} />
+    </group>
+  );
+};
+
+==== 1928 src/kits/characterflow/env/campus.data.ts
+// Campus layout data (Node-safe) — the Campus component draws it, the director plans on it.
+
+import { mulberry32 } from "../lib/rng.ts";
+import type { V3 } from "../character/spec.ts";
+
+export type CampusLayout = {
+  /** main walkway along X at z, from x0 to x1 */
+  path: { x0: number; x1: number; z: number; width: number };
+  /** a side path from the walkway to the building entrance at x */
+  entrance: { x: number };
+  building: { z: number; x0: number; x1: number; depth: number; floors: number; sign: string };
+  trees: V3[];
+  benches: { p: V3; yaw: number }[];
+  lamps: V3[];
+  bushes: V3[];
+  bins: V3[];
+  palette: { grass: string; paver: string; curb: string; wall: string; band: string; roof: string; glass: string; trunk: string; leaf: string[]; accent: string };
+};
+
+const ROW = (x0: number, x1: number, step: number, z: number, jitter = 0, seed = 1): V3[] => {
+  const r = mulberry32(seed);
+  const out: V3[] = [];
+  for (let x = x0; x <= x1; x += step) out.push([x + (r() - 0.5) * jitter, 0, z + (r() - 0.5) * jitter]);
+  return out;
+};
+
+export const CAMPUS: CampusLayout = {
+  path: { x0: -34, x1: 34, z: 0, width: 2.8 },
+  entrance: { x: 5.5 },
+  building: { z: -12, x0: -26, x1: 22, depth: 9, floors: 3, sign: "GEDUNG KULIAH B" },
+  // camera-side row only outside the central action zone (cameras live on the +z side)
+  trees: [...ROW(-30, 30, 7.5, -3.3, 1.2, 3), ...ROW(-26.5, 30, 9, 3.6, 1.5, 7).filter((p) => p[0] < -24 || p[0] > 16)],
+  benches: [-19, -5, 9.5, 23].map((x) => ({ p: [x, 0, -2.25] as V3, yaw: 0 })),
+  lamps: ROW(-31, 31, 10, 2.2, 0, 1),
+  bushes: [...ROW(-25, 21, 2.3, -7.1, 0.6, 11), ...ROW(-33, 33, 3.1, 5.6, 1.2, 13)],
+  bins: [[-12.5, 0, -2.2], [16, 0, -2.2]],
+  palette: { grass: "#7cc46b", paver: "#e6d8c3", curb: "#f4efe6", wall: "#f2e6d3", band: "#d9805f", roof: "#8a5a44", glass: "#8fc4ec", trunk: "#8a6243", leaf: ["#4fae5b", "#6cc46a", "#3f9a54"], accent: "#2f7d84" },
+};
+
+
+==== 2674 src/kits/characterflow/env/components.tsx
+// Environment components by id (the drawing side of registry.ts). Add new environments here.
+
+import React from "react";
+import type { Cam } from "../render/FilmPost.tsx";
+import type { EnvId } from "./registry.ts";
+import type { Skeleton } from "../character/skeleton.ts";
+import { Bedroom, bedroomMats, BEDROOM } from "./Bedroom.tsx";
+import { Blanket, bodyCapsules } from "./Blanket.tsx";
+import { Campus, CAMPUS } from "./Campus.tsx";
+import { Room } from "./Room.tsx";
+import { ROOMS } from "./room.data.ts";
+import type { EnvData, TimeOfDay } from "./registry.ts";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import { bedLayout } from "./BedSet.tsx";
+import { SetScene } from "../../../setb/SetScene.tsx";
+import { CF_THEME, ThemeCtx } from "../../../setb/theme.ts";
+
+export const EnvView: React.FC<{ env: EnvData; time: TimeOfDay; t: number; cam: Cam; lamp: number; wide?: boolean; hd?: boolean; bedSk?: { sk: Skeleton; scale: number; edge: number } }> = ({ env, time, t, cam, lamp, wide, hd, bedSk }) => {
+  const id = env.id as EnvId;
+  // a set built for this story (set builder): a room through the kit's room kit (+ the live blanket on its bed), or an
+  // outdoor plan through setb/SetScene in the CHARACTER FLOW theme
+  if (env.built?.kind === "outdoor") return <ThemeCtx.Provider value={CF_THEME}><SetScene plan={env.built.plan} t={t} time={time} wide={wide} /></ThemeCtx.Provider>;
+  if (env.built?.kind === "room") {
+    const bed = env.built.L.pieces.find((p) => p.k === "bed");
+    return (
+      <>
+        <Room L={env.built.L} time={time} hd={hd} lamp={lamp} />
+        {bed ? (() => {
+          const BL = bedLayout(bed.at[0], bed.at[1], { ...(bed.k === "bed" && bed.duvet ? { duvet: bed.duvet } : {}) }).L;
+          const MB = bedroomMats(BL, hd);
+          return <Solid id="blanket" kind="prop" touch={["*"]}><Blanket bed={BL.bed} edge={bedSk ? bedSk.edge : BL.bed.z0 + 0.52} caps={bedSk ? bodyCapsules(bedSk.sk, bedSk.scale) : []} materials={[MB.duvet, MB.cuff]} /></Solid>;
+        })() : null}
+      </>
+    );
+  }
+  if (id === "campus") return <Campus L={CAMPUS} wide={wide} hd={hd} time={time} />;
+  if (id !== "bedroom") return <Room L={ROOMS[id]} time={time} hd={hd} />;
+  const M = bedroomMats(BEDROOM);
+  return (
+    <>
+      <Bedroom L={BEDROOM} lamp={lamp} clockText={time === "night" ? "02:00" : "07:30"} clockGlow={time === "night" ? 0.9 : 0.4} ceiling={cam.pos[1] < 2.6} wide={wide} hd={hd} />
+      <Solid id="blanket" kind="prop" touch={["*"]}><Blanket bed={BEDROOM.bed} edge={bedSk ? bedSk.edge : -0.62} caps={bedSk ? bodyCapsules(bedSk.sk, bedSk.scale) : []} materials={[M.duvet, M.cuff]} /></Solid>
+    </>
+  );
+};
+
+==== 3557 src/kits/characterflow/Films.tsx
+import React from "react";
+import { Composition } from "remotion";
+import { PRESETS, PRESETS_WIDE } from "../../core/film/frame.ts";
+import { STORIES } from "../../stories/registry.ts";
+import { CharLook, CARDS } from "./look/CharLook.tsx";
+import { StoryFilm, productionOf } from "./director/StoryFilm.tsx";
+
+// CHARACTER FLOW compositions. scripts/make.mjs adds <CharacterFlowFilms /> to src/Root.tsx once; every story in
+// src/stories/data is then registered twice: <id>-preview (540 × 960 @ 30, with the mix) and <id>-final
+// (1080 × 1920 @ 60, muted — render-final lays the mastered mix in), and again for 16:9 (`make.mjs --wide`) as
+// <id>-previewWide (960 × 540 @ 30) and <id>-finalWide (1920 × 1080 @ 60): StoryFilm directs those for the wide frame.
+const { preview, final } = PRESETS;
+const W = PRESETS_WIDE;
+
+export const CharacterFlowFilms: React.FC = () => (
+  <>
+    {STORIES.map((s) => {
+      // a story that does not compile (being edited, a typo) is left out instead of breaking every other story's render
+      let d: number;
+      try { d = productionOf(s).duration; } catch (e) { console.warn(`story "${s.id}" skipped: ${(e as Error).message.split("\n")[0]}`); return null; }
+      return (
+        <React.Fragment key={s.id}>
+          <Composition id={`${s.id}-preview`} component={StoryFilm} defaultProps={{ story: s, audio: `audio/${s.id}-mix.wav` }} durationInFrames={Math.round(d * preview.fps)} fps={preview.fps} width={preview.width} height={preview.height} />
+          <Composition id={`${s.id}-final`} component={StoryFilm} defaultProps={{ story: s }} durationInFrames={Math.round(d * final.fps)} fps={final.fps} width={final.width} height={final.height} />
+          <Composition id={`${s.id}-previewWide`} component={StoryFilm} defaultProps={{ story: s, audio: `audio/${s.id}-mix.wav` }} durationInFrames={Math.round(d * W.preview.fps)} fps={W.preview.fps} width={W.preview.width} height={W.preview.height} />
+          <Composition id={`${s.id}-finalWide`} component={StoryFilm} defaultProps={{ story: s }} durationInFrames={Math.round(d * W.final.fps)} fps={W.final.fps} width={W.final.width} height={W.final.height} />
+          {/* maks final (--final --hd): drawn at 1.5× and downscaled with lanczos by make.mjs; the default final is <id>-final (1× + SMAA) */}
+          <Composition id={`${s.id}-finalHD`} component={StoryFilm} defaultProps={{ story: s }} durationInFrames={Math.round(d * final.fps)} fps={final.fps} width={final.width * 1.5} height={final.height * 1.5} />
+          <Composition id={`${s.id}-finalHDWide`} component={StoryFilm} defaultProps={{ story: s }} durationInFrames={Math.round(d * W.final.fps)} fps={W.final.fps} width={W.final.width * 1.5} height={W.final.height * 1.5} />
+          {/* look-dev stills: full size (1080 × 1920) and the HD drawing size (1620 × 2880) */}
+          <Composition id={`${s.id}-still1080`} component={StoryFilm} defaultProps={{ story: s }} durationInFrames={Math.round(d * preview.fps)} fps={preview.fps} width={final.width} height={final.height} />
+          <Composition id={`${s.id}-stillHD`} component={StoryFilm} defaultProps={{ story: s }} durationInFrames={Math.round(d * preview.fps)} fps={preview.fps} width={final.width * 1.5} height={final.height * 1.5} />
+        </React.Fragment>
+      );
+    })}
+    {/* character proof sheet: every look, expression and gesture */}
+    <Composition id="CharacterFlowLook" component={CharLook} durationInFrames={CARDS.length} fps={preview.fps} width={preview.width} height={preview.height} />
+  </>
+);
+
+==== 2853 src/kits/characterflow/hd/sky.ts
+// HD sky: an equirect canvas for the campus dome (and its IBL bake). Three stops — deep zenith, clear mid, pale
+// horizon — with flat-shaded cumulus banks low on the horizon (lit tops, a cooler underside, no glow). Frozen:
+// drawn once from a seed, so nothing shimmers. Sunset: a warm horizon under a pale-blue middle (a cream middle
+// stop mixed with blue reads lilac — avoided).
+
+import { SRGBColorSpace, type Texture } from "three";
+import { canvasTex, mulberry32 } from "../lib/mats.ts";
+
+export const SKY_HD = {
+  day: { zenith: "#2a72d4", mid: "#62a9ea", low: "#a3cff2", horizon: "#d8ecf8", below: "#c6dcea", cloud: "#ffffff", cloudShade: "#dfe8f3" },
+  sunset: { zenith: "#3466ab", mid: "#86aed6", low: "#e9c6ae", horizon: "#ffc996", below: "#f1c7a6", cloud: "#fff2e4", cloudShade: "#efc9b6" },
+} as const;
+
+export const skyCanvas = (time: "day" | "sunset" | "night"): Texture => {
+  const S = time === "sunset" ? SKY_HD.sunset : SKY_HD.day;
+  const t = canvasTex(`cfskyhd${time}`, 2048, 1024, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, S.zenith);
+    gr.addColorStop(0.36, S.mid);
+    gr.addColorStop(0.455, S.low);
+    gr.addColorStop(0.495, S.horizon);
+    gr.addColorStop(0.52, S.below);
+    gr.addColorStop(1, S.below);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+    const r = mulberry32(time === "sunset" ? 61 : 59);
+    // cumulus banks: a row of overlapping puffs, a flat underside, the underside a cooler shade
+    for (let c = 0; c < 11; c++) {
+      const cx = r() * w, base = h * (0.425 + r() * 0.05), cw = 70 + r() * 110, n = 4 + Math.floor(r() * 4);
+      const puffs: [number, number, number][] = [];
+      for (let k = 0; k < n; k++) {
+        // tall middle puffs, small ends: a cumulus, not a strip
+        const px = cx + (k / (n - 1) - 0.5) * cw, pr = (0.22 + 0.42 * Math.sin((k / (n - 1)) * Math.PI) + r() * 0.12) * cw * 0.4;
+        puffs.push([px, base - pr * 0.75, pr]);
+      }
+      for (const dx of [-w, 0, w]) {
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, w, base);
+        g.clip();
+        g.fillStyle = S.cloudShade;
+        for (const [px, py, pr] of puffs) { g.beginPath(); g.ellipse(px + dx, py + pr * 0.14, pr, pr * 0.8, 0, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = S.cloud;
+        for (const [px, py, pr] of puffs) { g.beginPath(); g.ellipse(px + dx - pr * 0.08, py - pr * 0.08, pr * 0.9, pr * 0.72, 0, 0, Math.PI * 2); g.fill(); }
+        g.restore();
+      }
+    }
+    // a few high thin streaks
+    g.fillStyle = time === "sunset" ? "rgba(255,226,200,0.35)" : "rgba(255,255,255,0.32)";
+    for (let k = 0; k < 10; k++) { const x = r() * w, y = h * (0.16 + r() * 0.16); g.beginPath(); g.ellipse(x, y, 120 + r() * 160, 5 + r() * 6, 0, 0, Math.PI * 2); g.fill(); }
+  });
+  t.colorSpace = SRGBColorSpace;
+  return t;
+};
+
+==== 811 src/kits/characterflow/lib/rng.ts
+// Deterministic randomness (Node-safe).
+export const mulberry32 = (seed: number) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+/** Integer hash → [0, 1). */
+export const hash1 = (x: number, seed = 0) => {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(seed | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
+/** Smooth 1-D value noise in [-1, 1]. */
+export const noise1 = (x: number, seed = 0) => {
+  const i = Math.floor(x), f = x - i;
+  const u = f * f * (3 - 2 * f);
+  return (hash1(i, seed) * (1 - u) + hash1(i + 1, seed) * u) * 2 - 1;
+};
+
+==== 2360 src/kits/characterflow/props/grip.ts
+// Hand-prop poses (pure, Node-safe): the phone held in a right palm, the reading pose, and
+// `gripFor` — derive the HAND from where the prop must be (wrist target + hand orientation for IK).
+
+import { Matrix4, Quaternion, Vector3 } from "three";
+import type { V3 } from "../character/spec.ts";
+
+export const PHONE = { w: 0.072, h: 0.152, t: 0.009 };
+export const BAG = { w: 0.3, h: 0.21, d: 0.085 };
+
+/** Phone lying in a RIGHT palm (hand space): back on the palm (+X side), top toward the fingertips. */
+export const PHONE_IN_HAND = (() => {
+  const yAxis = new Vector3(0, -1, 0), zAxis = new Vector3(1, 0, 0);
+  const xAxis = new Vector3().crossVectors(yAxis, zAxis);
+  const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(xAxis, yAxis, zAxis));
+  return new Matrix4().compose(new Vector3(0.024, -0.085, 0.005), q, new Vector3(1, 1, 1));
+})();
+
+/**
+ * Wrist target + hand orientation (world) that put `propInHand` at the world pose `prop`.
+ * `handScale` = character scale × spec.handScale (the wrist frame is scaled by both).
+ */
+export const gripFor = (prop: Matrix4, propInHand: Matrix4, handScale: number) => {
+  const pp = new Vector3(), pq = new Quaternion(), ps = new Vector3();
+  prop.decompose(pp, pq, ps);
+  const lp = new Vector3(), lq = new Quaternion(), ls = new Vector3();
+  propInHand.decompose(lp, lq, ls);
+  const hq = pq.clone().multiply(lq.clone().invert());
+  const wrist = pp.clone().sub(lp.clone().multiplyScalar(handScale).applyQuaternion(hq));
+  return { wrist: [wrist.x, wrist.y, wrist.z] as V3, q: [hq.x, hq.y, hq.z, hq.w] as [number, number, number, number] };
+};
+
+/** Phone held up to read: in front of and below the eyes, screen turned to them. */
+export const phoneReadPose = (eye: V3, forward: V3, right: V3, lower = 0.27, out = 0.27, side = -0.04) => {
+  const f = new Vector3(...forward).setY(0).normalize();
+  const r = new Vector3(...right).normalize();
+  const p = new Vector3(...eye).addScaledVector(f, out).add(new Vector3(0, -lower, 0)).addScaledVector(r, side);
+  const z = new Vector3(...eye).sub(p).normalize();
+  const y = new Vector3(0, 1, 0).addScaledVector(z, -z.y).normalize();
+  const x = new Vector3().crossVectors(y, z).normalize();
+  const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+  return new Matrix4().compose(p, q, new Vector3(1, 1, 1));
+};
+
+
+==== 952 src/setb/geo.ts
+// Metre-UV boxes / planes for the set builder (from the BEDAH kit): a texture with repeat 1/size tiles at `size` metres.
+import { BoxGeometry, PlaneGeometry, type BufferAttribute } from "three";
+
+export const boxUV = (w: number, h: number, d: number, ou = 0, ov = 0) => {
+  const g = new BoxGeometry(w, h, d);
+  const uv = g.getAttribute("uv") as BufferAttribute;
+  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++)
+    for (let i = 0; i < 4; i++) {
+      const k = f * 4 + i;
+      uv.setXY(k, uv.getX(k) * dims[f][0] + ou + f * 0.37, uv.getY(k) * dims[f][1] + ov + f * 0.21);
+    }
+  return g;
+};
+export const planeUV = (w: number, h: number, ou = 0, ov = 0, sx = 1, sy = 1) => {
+  const g = new PlaneGeometry(w, h, sx, sy);
+  const uv = g.getAttribute("uv") as BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w + ou, uv.getY(i) * h + ov);
+  return g;
+};

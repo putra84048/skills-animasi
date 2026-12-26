@@ -1,0 +1,2694 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 15892 project/scripts/lib/negeri-sound.mjs
+// NEGERI sound from a Plan — original synth, no samples, no meme sounds.
+// Music: a bright "city builder" bed, 112 bpm in C (I–V–vi–IV): plucked bass, soft kick + finger snap, a marimba
+// melody on the pentatonic, a bamboo-ish shaker, a light pad; hi-hats join while something is being built; night
+// shots keep only the pad + crickets; a landing chord at the end.
+// SFX follow the plan: a soft air move on cuts, a "bloop" when a card pops in, a two-tone notification for comments,
+// a riser while the counter rolls + a ding when it lands, wooden knocks per build stage + a little fanfare when it is
+// done, ticks as name plates pass, a snore / claps / bonks for gags, a whoosh on time jumps, a chime on the CTA.
+// Mix: −14 LUFS / −1.5 dBTP; the music ducks under the voice.
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { swapCue, nearOctave, voGainDb } from "./sfx-engine.mjs";
+
+export const buildSound = (plan, { voice, outDir, mixFile, music = true }) => {
+  const DUR = plan.duration, SR = 48000, N = Math.ceil(DUR * SR);
+  const mk = () => [new Float32Array(N), new Float32Array(N)];
+  let seed = 1607;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const add = (buf, t, pan, len, fn) => {
+    const i0 = Math.max(0, Math.round(t * SR)), n = Math.min(N - i0, Math.round(len * SR));
+    const gl = Math.cos(((pan + 1) * Math.PI) / 4), gr = Math.sin(((pan + 1) * Math.PI) / 4);
+    for (let i = 0; i < n; i++) { const v = fn(i / SR, i); buf[0][i0 + i] += v * gl; buf[1][i0 + i] += v * gr; }
+  };
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const shotAt = (t) => plan.shots.find((s) => t >= s.t0 && t < s.t1) ?? plan.shots[plan.shots.length - 1];
+  const nightAt = (t) => shotAt(t).time === "malam";
+  const building = (t) => plan.builds.some((b) => b.start !== undefined && t >= b.start && t <= b.end);
+
+  // ---------------------------------------------------------------- music
+  const mus = mk();
+  if (music) {
+    const beat = 60 / 112, bar = beat * 4;
+    const CH = [[48, 52, 55, 60], [43, 47, 50, 55], [45, 48, 52, 57], [41, 45, 48, 53]];
+    const PENTA = [72, 74, 76, 79, 81, 84, 86];
+    const fade = (t) => Math.min(1, Math.max(0, (DUR - 0.35 - t) / 1.4)) * Math.min(1, t / 0.4);
+    const bars = Math.ceil(DUR / bar);
+    for (let b = 0; b < bars; b++) {
+      const c = CH[b % 4], t0 = b * bar;
+      const night = nightAt(t0 + 0.1);
+      const full = night ? 0 : 1;
+      // pluck bass: 1, 2&, 3, 4&
+      if (!night) for (const [bt, m] of [[0, c[0] - 12], [1.5, c[0] - 12], [2, c[0] - 5], [3.5, c[0] - 10]]) {
+        const f = hz(m);
+        add(mus, t0 + bt * beat, -0.05, 0.4, (t) => (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(4 * Math.PI * f * t)) * 0.08 * Math.min(1, t / 0.004) * Math.exp(-t * 8) * fade(t0 + t));
+      }
+      // soft kick on 1 and 3, snap on 2 and 4
+      for (const bt of [0, 2]) if (full) add(mus, t0 + bt * beat, 0, 0.25, (t) => Math.sin(2 * Math.PI * (48 + 70 * Math.exp(-t * 30)) * t) * Math.exp(-t * 16) * 0.11 * fade(t0 + t));
+      for (const bt of [1, 3]) if (full) { let lp = 0; add(mus, t0 + bt * beat, 0.15, 0.09, (t) => { const n = rnd() * 2 - 1; lp += (n - lp) * 0.55; return (n - lp) * 0.07 * Math.exp(-t * 55) * fade(t0 + t); }); }
+      // marimba melody (8ths, with rests), sparser at night
+      for (let e = 0; e < 8; e++) {
+        if (rnd() > (night ? 0.18 : 0.62)) continue;
+        const pool = PENTA.filter((p) => c.some((x) => (p - x) % 12 === 0) || rnd() < 0.3);
+        const m = pool[Math.floor(rnd() * pool.length)] ?? 76;
+        const f = hz(m), vel = (e % 4 === 0 ? 0.055 : 0.04) * (0.8 + rnd() * 0.35), pan = (rnd() - 0.5) * 0.7;
+        add(mus, t0 + (e * beat) / 2 + (rnd() - 0.5) * 0.008, pan, 0.7, (t) => (Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 9) + 0.3 * Math.sin(2 * Math.PI * f * 3.95 * t) * Math.exp(-t * 34)) * vel * Math.min(1, t / 0.002) * fade(t0 + t));
+      }
+      // pad
+      for (const [k, m] of c.entries()) add(mus, t0, (k - 1.5) * 0.25, bar + 0.4, (t) => (Math.sin(2 * Math.PI * hz(m + 12) * t) + 0.3 * Math.sin(2 * Math.PI * hz(m + 12) * 1.003 * t)) * 0.0075 * Math.min(1, t / 0.6) * Math.min(1, (bar + 0.4 - t) / 0.5) * fade(t0 + t));
+      // bamboo shaker on the off-beats; hi-hats while building
+      for (let e = 1; e < 8; e += 2) if (full) { let lp = 0; add(mus, t0 + (e * beat) / 2, 0.35, 0.07, (t) => { const n = rnd() * 2 - 1; lp += (n - lp) * 0.75; return (n - lp) * 0.02 * Math.exp(-t * 60) * fade(t0 + t); }); }
+      for (let e = 0; e < 16; e++) { const tt = t0 + (e * beat) / 4; if (!building(tt)) continue; let hp = 0, prev = 0; add(mus, tt, -0.3, 0.04, (t) => { const n = rnd() * 2 - 1; hp = 0.9 * (hp + n - prev); prev = n; return hp * 0.012 * (e % 2 ? 0.6 : 1) * Math.exp(-t * 90); }); }
+    }
+    const endT = Math.max(0, DUR - 1.9);
+    for (const m of [48, 55, 60, 64, 67, 72]) add(mus, endT, 0, 1.9, (t) => Math.sin(2 * Math.PI * hz(m) * t) * 0.026 * Math.min(1, t / 0.02) * Math.exp(-t * 1.6));
+  }
+
+  // ---------------------------------------------------------------- SFX
+  const sfx = mk();
+  const events = [];
+  const ev = (t, what) => events.push(`${t.toFixed(2)} ${what}`);
+  const noise = (t, len, gain, lpK, hpK, env, pan = 0) => { let lp = 0, hp = 0; add(sfx, t, pan, len, (x) => { const n = rnd() * 2 - 1; lp += (n - lp) * lpK; hp += (lp - hp) * hpK; return (lp - hp) * gain * env(x); }); };
+  const air0 = (t) => noise(t - 0.1, 0.26, 0.05, 0.05, 0.002, (x) => Math.sin(Math.PI * Math.min(1, x / 0.26)) ** 2);
+  const whoosh0 = (t) => noise(t - 0.2, 0.8, 0.13, 0.08, 0.01, (x) => Math.sin(Math.PI * Math.min(1, x / 0.8)) ** 2, 0.2);
+  const bloop0 = (t, m = 76) => add(sfx, t, 0.1, 0.16, (x) => Math.sin(2 * Math.PI * hz(m) * x * (1 + 0.6 * x / 0.16)) * 0.05 * Math.min(1, x / 0.004) * Math.exp(-x * 22));
+  const notif = (t) => { for (const [k, m] of [[0, 84], [1, 91]]) add(sfx, t + k * 0.09, 0.2, 0.5, (x) => Math.sin(2 * Math.PI * hz(m) * x) * 0.04 * Math.min(1, x / 0.003) * Math.exp(-x * 9)); };
+  const ding0 = (t, m = 88) => { for (const [k, mm] of [m, m + 7, m + 12].entries()) add(sfx, t + k * 0.035, 0.15, 1.1, (x) => Math.sin(2 * Math.PI * hz(mm) * x) * (0.035 - k * 0.008) * Math.min(1, x / 0.003) * Math.exp(-x * 4.5)); };
+  const knock = (t, f = 190, g = 0.12, pan = 0) => add(sfx, t, pan, 0.3, (x) => (Math.sin(2 * Math.PI * f * x * (1 + 0.6 * Math.exp(-x * 60))) * Math.exp(-x * 24) + (rnd() * 2 - 1) * 0.25 * Math.exp(-x * 140)) * g * Math.min(1, x / 0.002));
+  const fanfare = (t) => { for (const [k, m] of [[0, 72], [1, 76], [2, 79], [3, 84]]) add(sfx, t + k * 0.08, 0.1, 0.6, (x) => (Math.sin(2 * Math.PI * hz(m) * x) + 0.25 * Math.sin(4 * Math.PI * hz(m) * x)) * 0.03 * Math.min(1, x / 0.004) * Math.exp(-x * 5)); };
+  const tick0 = (t) => add(sfx, t, -0.1, 0.12, (x) => Math.sin(2 * Math.PI * 1900 * x) * Math.exp(-x * 60) * 0.035);
+  const riser0 = (t, len) => { let lp = 0; add(sfx, t, 0, len, (x) => { const n = rnd() * 2 - 1; lp += (n - lp) * (0.02 + 0.2 * (x / len)); const f = 300 + 900 * (x / len) ** 2; return (lp * 0.06 + Math.sin(2 * Math.PI * f * x) * 0.012) * Math.min(1, x / 0.2) * Math.min(1, (len - x) / 0.08); }); };
+  const snore = (t) => { for (let k = 0; k < 2; k++) noise(t + k * 1.1, 0.7, 0.07, 0.03, 0.01, (x) => Math.sin(Math.PI * x / 0.7) ** 2 * (0.6 + 0.4 * Math.sin(x * 2 * Math.PI * 28)), -0.2); };
+  const claps = (t, n) => { for (let k = 0; k < n; k++) { let lp = 0; add(sfx, t + k * 0.21 + rnd() * 0.04, (rnd() - 0.5) * 0.8, 0.08, (x) => { const z = rnd() * 2 - 1; lp += (z - lp) * 0.5; return (z - lp) * 0.05 * Math.exp(-x * 50); }); } };
+  const bonk = (t, m) => add(sfx, t, 0, 0.25, (x) => Math.sin(2 * Math.PI * hz(m) * x * (1 - 0.3 * x)) * Math.exp(-x * 14) * 0.06);
+  const chime0 = (t) => { for (const [k, m] of [[0, 79], [1, 86]]) add(sfx, t + k * 0.12, 0, 1.2, (x) => Math.sin(2 * Math.PI * hz(m) * x) * 0.035 * Math.min(1, x / 0.004) * Math.exp(-x * 3.5)); };
+  // the common effects play the tuned recipes (scripts/lib/sfx-engine.mjs) at the level the effects above had; the
+  // notification, knocks, fanfare and the gags stay this style's own
+  const SW = [{ L: sfx[0], R: sfx[1] }];
+  let cut = 0;
+  const air = (t) => swapCue(SW, { t: t + 0.03, kind: "whoosh", pan: cut++ % 2 ? 0.4 : -0.4 }, () => air0(t));
+  const whoosh = (t) => swapCue(SW, { t: t + 0.2, kind: "whoosh", dur: 0.6, pan: cut++ % 2 ? 0.55 : -0.55 }, () => whoosh0(t));
+  const bloop = (t, m = 76) => swapCue(SW, { t, kind: "pop", f: nearOctave(m, 950), pan: 0.1 }, () => bloop0(t, m));
+  const ding = (t, m = 88) => swapCue(SW, [{ t, kind: "ding", f: nearOctave(m, 2109), pan: 0.15 }, { t: t + 0.035, kind: "ding", f: nearOctave(m, 2109) * 2 ** (7 / 12), pan: 0.15, g: -4 }], () => ding0(t, m));
+  const tick = (t) => swapCue(SW, { t, kind: "tick", pan: -0.1 }, () => tick0(t));
+  const riser = (t, len) => swapCue(SW, { t, kind: "riser", dur: len }, () => riser0(t, len), { after: len + 1 });
+  const chime = (t) => swapCue(SW, [{ t, kind: "ding", f: nearOctave(79, 2109) }, { t: t + 0.12, kind: "ding", f: nearOctave(79, 2109) * 2 ** (7 / 12) }], () => chime0(t));
+  const chirp = (t) => { for (let k = 0; k < 3; k++) add(sfx, t + k * 0.13, 0.4, 0.09, (x) => Math.sin(2 * Math.PI * (3200 + 1800 * Math.sin(Math.PI * x / 0.09)) * x) * 0.012 * Math.sin(Math.PI * x / 0.09)); };
+
+  for (const o of plan.overlays) {
+    if (o.kind === "rules") { o.rules.forEach((_, k) => { bloop(o.t0 + k * 0.3, 74 + k * 3); ev(o.t0 + k * 0.3, "card"); }); }
+    if (o.kind === "comment") { notif(o.t0 + 0.02); ev(o.t0, "comment"); o.comments.slice(1).forEach((_, k) => { bloop(o.t0 + 0.22 * (k + 1), 72); ev(o.t0, "card"); }); }
+    if (o.kind === "build" || o.kind === "tag" || o.kind === "title") { bloop(o.t0, o.kind === "tag" ? 79 : 74); ev(o.t0, `${o.kind} card`); }
+    if (o.kind === "cta") { bloop(o.t0, 76); chime(o.t0 + 0.32); ev(o.t0, "cta"); }
+  }
+  if (plan.pop.t1 > plan.pop.t0) { riser(plan.pop.t0, plan.pop.t1 - plan.pop.t0); ding(plan.pop.t1, 91); ev(plan.pop.t0, "counter riser"); ev(plan.pop.t1, "ding"); }
+  for (const b of plan.builds) {
+    if (b.start === undefined) continue;
+    const len = b.end - b.start, n = Math.max(2, Math.min(5, Math.round(len / 0.9)));
+    for (let k = 0; k < n; k++) { knock(b.start + 0.12 + (len * k) / n, 160 + (k % 3) * 30, 0.11, 0.3 - k * 0.1); ev(b.start + (len * k) / n, "knock"); }
+    fanfare(b.end + 0.05); ev(b.end, "fanfare");
+  }
+  for (const S of plan.shots) if (S.beat === "plates" && S.kind === "truck") {
+    const n = Math.max(1, Math.min(5, plan.plates.filter((p) => p.appear >= 0).length || 3));
+    for (let k = 0; k < n; k++) { tick(S.t0 + ((S.t1 - S.t0) * (k + 0.6)) / (n + 0.4)); ev(S.t0, "plate tick"); }
+  }
+  // gags: what the citizens do in the first shot of each gag
+  const seenGag = new Set();
+  for (const S of plan.shots) {
+    if (S.beat !== "gag") continue;
+    const people = plan.actors.filter((a) => !a.host && a.keys.some((k) => Math.abs(k.t - S.t0) < 0.02));
+    if (!people.length || seenGag.has(S.line)) continue;
+    seenGag.add(S.line);
+    const poses = people.map((a) => a.keys.find((k) => Math.abs(k.t - S.t0) < 0.02).pose);
+    if (poses.some((p) => p.startsWith("sleep"))) { snore(S.t0 + 0.35); ev(S.t0, "snore"); }
+    if (poses.some((p) => p === "cheer" || p === "clap")) { claps(S.t0 + 0.2, 6); fanfare(S.t0 + 0.1); ev(S.t0, "claps"); }
+    if (poses.some((p) => p === "argue")) { bonk(S.t0 + 0.3, 62); bonk(S.t0 + 0.75, 58); ev(S.t0, "bonks"); }
+  }
+  // cuts: a whoosh on time jumps, a soft air move on the others unless another cue already marks the cut
+  const cueT = events.map((e) => parseFloat(e));
+  plan.shots.forEach((S, i) => {
+    if (!i) return;
+    if (S.dissolve) { whoosh(S.t0); ev(S.t0, "whoosh"); }
+    else if (!cueT.some((t) => Math.abs(t - S.t0) < 0.35)) { air(S.t0); ev(S.t0, "air"); }
+  });
+  // night: crickets while it is night; morning after a time jump: a few bird chirps
+  const nightOn = new Float32Array(N);
+  { let on = 0; const step = 1 / (0.6 * SR); for (let i = 0; i < N; i += 1) { const want = nightAt(i / SR) ? 1 : 0; on += Math.max(-step, Math.min(step, want - on)); nightOn[i] = on; } }
+  if (nightOn.some((v) => v > 0)) {
+    ev(0, "crickets");
+    for (let t = 0; t < DUR; t += 0.55 + rnd() * 0.4) {
+      const i = Math.round(t * SR);
+      if (!nightOn[i]) continue;
+      const f = 4300 + rnd() * 500, g = 0.009 * nightOn[i];
+      add(sfx, t, (rnd() - 0.5) * 1.2, 0.18, (x) => Math.sin(2 * Math.PI * f * x) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 38 * x)) * g * Math.sin(Math.PI * x / 0.18));
+    }
+  }
+  for (const S of plan.shots) if (S.beat === "night" && S.dissolve && S.time === "pagi") { chirp(S.t0 + 0.6); chirp(S.t0 + 1.3); ev(S.t0, "birds"); }
+
+  // ---------------------------------------------------------------- write + mix
+  const wav = (file, buf) => {
+    const data = Buffer.alloc(N * 4);
+    for (let i = 0; i < N; i++) for (let c = 0; c < 2; c++) data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, buf[c][i])) * 32767), i * 4 + c * 2);
+    const h = Buffer.alloc(44);
+    h.write("RIFF", 0); h.writeUInt32LE(36 + data.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22);
+    h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(data.length, 40);
+    fs.writeFileSync(file, Buffer.concat([h, data]));
+  };
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(path.dirname(mixFile), { recursive: true });
+  const mf = path.join(outDir, "music.wav"), sf = path.join(outDir, "sfx.wav");
+  wav(mf, mus);
+  wav(sf, sfx);
+  const tail = `apad=whole_dur=${DUR},atrim=0:${DUR},loudnorm=I=-14:TP=-2.0:LRA=11,aresample=192000,alimiter=limit=0.79:level=false:attack=2:release=80,aresample=48000[out]`;
+  const filter = voice
+    ? [`[0:a]volume=${voGainDb(voice).toFixed(1)}dB,highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=140:makeup=3,asplit=2[v][vk]`, "[1:a]volume=1.0[m]", "[m][vk]sidechaincompress=threshold=0.03:ratio=6:attack=25:release=420[md]", "[2:a]volume=0.9[s]", `[v][md][s]amix=inputs=3:normalize=0:duration=longest,${tail}`].join(";")
+    : ["[0:a]volume=1.4[m]", "[1:a]volume=1.0[s]", `[m][s]amix=inputs=2:normalize=0:duration=longest,${tail}`].join(";");
+  execFileSync("ffmpeg", ["-y", "-v", "error", ...(voice ? ["-i", voice] : []), "-i", mf, "-i", sf, "-filter_complex", filter, "-map", "[out]", "-ac", "2", mixFile]);
+  // one-pass loudnorm can land short of −14 when peaks limit it (no voice, punchy SFX): a measured second pass fixes it
+  const measure = () => spawnSync("ffmpeg", ["-hide_banner", "-i", mixFile, "-af", "loudnorm=I=-14:TP=-2.0:LRA=11:print_format=json", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+  const j1 = JSON.parse((measure().match(/\{[\s\S]*\}/) ?? ["{}"])[0]);
+  if (j1.input_i && Math.abs(parseFloat(j1.input_i) + 14) > 0.4) {
+    const tmp = mixFile.replace(/\.wav$/, ".pass1.wav");
+    fs.renameSync(mixFile, tmp);
+    const ln = `loudnorm=I=-14:TP=-2.0:LRA=11:measured_I=${j1.input_i}:measured_TP=${j1.input_tp}:measured_LRA=${j1.input_lra}:measured_thresh=${j1.input_thresh}:offset=${j1.target_offset}:linear=true`;
+    execFileSync("ffmpeg", ["-y", "-v", "error", "-i", tmp, "-af", `${ln},aresample=192000,alimiter=limit=0.79:level=false:attack=2:release=80,aresample=48000`, "-ac", "2", mixFile]);
+    fs.rmSync(tmp, { force: true });
+  }
+  const m = spawnSync("ffmpeg", ["-hide_banner", "-i", mixFile, "-af", "loudnorm=print_format=summary", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+  return { lufs: (m.match(/Input Integrated:\s+(-?[\d.]+)/) ?? [])[1], peak: (m.match(/Input True Peak:\s+(-?[\d.]+)/) ?? [])[1], events: events.length, perMin: Math.round((events.length / DUR) * 60) };
+};
+
+==== 30192 project/scripts/lib/sfx-engine.mjs
+// Kreatorlab sound engine (classic and light styles): one sound plan → a stereo 48 kHz bed = music + room ambience + SFX.
+// Everything is synthesised (no samples, nothing to license). The SFX recipes were tuned against a reference set made with
+// ElevenLabs sound effects: envelope (attack, decay to −20/−40 dB), spectral centroid and band balance of each kind
+// (whoosh ≈ 350 Hz soft / ≈ 1,4 kHz fast; pop = 3,6 kHz click + 1 kHz body; metal impact = inharmonic 0,7–2,5 kHz
+// partials; soft impact = 55 Hz thud; bell = 2,1 kHz + a 5,5 kHz cluster…). A buyer's own ElevenLabs effects can replace
+// any cue (library in ~/.kreatorlab/sfx, see scripts/sound.mjs). Deterministic: the same plan gives the same file.
+//   import { renderPlan, writeWav, KINDS, MOODS, PLACES } from "./sfx-engine.mjs"
+
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+export const KINDS = ["whoosh", "whoosh-fast", "pop", "click", "tick", "impact-hard", "impact-soft", "blade", "riser", "thump", "boom", "ding", "slide", "sparkle", "rain"];
+export const MOODS = ["penasaran", "tegang", "kagum", "tenang", "ceria", "hangat", "misteri"];
+export const PLACES = ["ruangan", "dapur", "teras", "luar", "jalan", "alam", "studio"];
+
+const SR = 48000;
+const TAU = Math.PI * 2;
+const db = (d) => 10 ** (d / 20);
+const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/** Seeded random (Park–Miller), 0…1. */
+const rng = (seed) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** RBJ biquad with per-call coefficient updates (for sweeps). */
+class Biquad {
+  constructor() { this.x1 = this.x2 = this.y1 = this.y2 = 0; this.set("lp", 1000, 0.7); }
+  set(type, f, q) {
+    const w = (TAU * clamp(f, 10, SR * 0.45)) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; } // band-pass, 0 dB peak
+    a0 = 1 + a; a1 = -2 * c; a2 = 1 - a;
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+}
+/** Pink-ish noise (Kellet) and brown noise from one seeded source. */
+const noises = (r) => {
+  let b0 = 0, b1 = 0, b2 = 0, br = 0;
+  return {
+    white: () => r() * 2 - 1,
+    pink: () => { const w = r() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return (b0 + b1 + b2 + w * 0.1848) * 0.18; },
+    brown: () => { br = (br + (r() * 2 - 1) * 0.02) * 0.998; return br * 3.2; },
+  };
+};
+
+// ------------------------------------------------------------------------------------------------ the mix buffer
+class Mix {
+  constructor(seconds) { this.n = Math.ceil(seconds * SR); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
+  /** equal-power pan, −1 … 1 */
+  add(i, v, pan = 0) { if (i < 0 || i >= this.n) return; const a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4); this.L[i] += v * Math.cos(a); this.R[i] += v * Math.sin(a); }
+}
+
+// ------------------------------------------------------------------------------------------------ SFX recipes
+// Each recipe writes one event at t0 (seconds). g = linear gain, r = seeded random for small per-hit variation.
+const env = (t, attack, tau) => (t < attack ? (t / attack) ** 1.5 : Math.exp(-(t - attack) / tau));
+/** 40 ms fade at the end of a recipe's window, so no event is ever cut off with a click. */
+const tail = (j, n) => Math.min(1, (n - j) / (0.04 * SR));
+
+const RECIPES = {
+  /** Soft pass-by: ≈0,23 s swell, centre 500 → 360 → 330 Hz, sub layer, panned across. */
+  whoosh(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lp = new Biquad().set("lp", 1400, 0.7), sub = new Biquad().set("lp", 150, 0.7);
+    const A = o.dur ? o.dur * 0.4 : 0.23, T = A + 0.9, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? -0.6;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 500 - 140 * (t / A) : 360 - 30 * Math.min(1, (t - A) / 0.5), 0.75);
+      const e = env(t, A, 0.15), x = lp.run(bp.run(N.pink())) * 2.4 + sub.run(N.brown()) * 0.16;
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 + (-2 * p0) * Math.min(1, t / T));
+    }
+  },
+  /** Fast swipe: 0,09 s attack, centre 1,6 → 1,4 → 0,8 kHz, a little air on the peak. */
+  "whoosh-fast"(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lo = new Biquad().set("bp", 320, 0.8), air = new Biquad().set("hp", 3200, 0.7);
+    const A = 0.09, T = 0.75, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? 0.5;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 1600 - 200 * (t / A) : 1400 * Math.exp(-(t - A) / 0.35) + 600, 0.9);
+      const e = env(t, A, 0.075 + 0.1 * sm(0.15, 0.5, t)), w = N.pink();
+      const x = bp.run(w) * 1.0 + lo.run(N.pink()) * 1.9 + air.run(N.white()) * 0.07 * Math.exp(-Math.abs(t - A) / 0.05);
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 - 2 * p0 * Math.min(1, t / 0.4));
+    }
+  },
+  /** Bubbly pop: a 3,6 kHz bright ring + a 1 kHz body that drops in pitch. */
+  pop(m, t0, g, r, o) {
+    const f1 = (o.f ?? 950) * (0.96 + r() * 0.08), f2 = 3600 * (0.97 + r() * 0.06), N = noises(r), bp = new Biquad().set("bp", f2, 10), s0 = Math.floor(t0 * SR);
+    let ph1 = 0, ph2 = 0;
+    for (let j = 0; j < 0.4 * SR; j++) {
+      const t = j / SR; ph1 += (TAU * f1 * (1 + 0.25 * Math.exp(-t / 0.008))) / SR; ph2 += (TAU * f2) / SR;
+      const a = Math.min(1, t / 0.0012);
+      const x = Math.sin(ph1) * Math.exp(-t / 0.04) * 0.55 + (Math.sin(ph2) * 0.6 + bp.run(N.white()) * 2.2) * Math.exp(-t / 0.075);
+      m.add(s0 + j, x * a * g, o.pan ?? 0);
+    }
+  },
+  /** UI tap: tiny click + 1,2 kHz tone. */
+  click(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2500, 0.7), f = (o.f ?? 1200) * (0.97 + r() * 0.06), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 0.12 * SR; j++) { const t = j / SR; m.add(s0 + j, (hp.run(N.white()) * Math.exp(-t / 0.002) * 0.9 + Math.sin(TAU * f * t) * Math.exp(-t / 0.015) * 0.5) * g, o.pan ?? 0); }
+  },
+  /** Clock tick: crisp click + wooden body modes (281 / 516 Hz) and two short high partials. */
+  tick(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1500, 0.7), s0 = Math.floor(t0 * SR), d = 0.97 + r() * 0.06;
+    const modes = [[281, 0.4, 0.025], [516, 0.35, 0.02], [1688, 0.8, 0.012], [4523, 0.75, 0.007]];
+    for (let j = 0; j < 0.25 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.003) * 2.6;
+      for (const [f, a, tau] of modes) x += Math.sin(TAU * f * d * t) * a * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0005) * g, o.pan ?? 0);
+    }
+  },
+  /** Hard hit on metal: a bright transient + inharmonic partials 0,7–2,5 kHz (−20 dB in ≈0,16 s) + a short low body. */
+  "impact-hard"(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), body = new Biquad().set("lp", 220, 0.8), s0 = Math.floor(t0 * SR), d = 0.95 + r() * 0.1;
+    const parts = [[727, 0.4, 0.12], [1008, 0.5, 0.1], [1641, 0.65, 0.085], [2016, 1.0, 0.08], [2484, 0.9, 0.07], [3150, 0.75, 0.055], [4210, 0.6, 0.045], [5630, 0.45, 0.035]];
+    for (let j = 0; j < 0.9 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.007) * 2.2 + body.run(N.white()) * Math.exp(-t / 0.03) * 1.6;
+      for (const [f, a, tau] of parts) x += Math.sin(TAU * f * d * t + f) * a * 0.42 * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0004) * g, o.pan ?? 0);
+    }
+  },
+  /** Soft landing: a 75 → 48 Hz thud (−20 dB in ≈0,26 s), faint 160–470 Hz knock, a muffled noise puff. */
+  "impact-soft"(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 320, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.0 * SR; j++) {
+      const t = j / SR; ph += (TAU * (48 + 27 * Math.exp(-t / 0.05))) / SR;
+      let x = Math.sin(ph) * Math.exp(-t / 0.115) * 1.0 + lp.run(N.white()) * Math.exp(-t / 0.03) * 1.2;
+      for (const [f, a] of [[164, 0.16], [211, 0.12], [281, 0.08]]) x += Math.sin(TAU * f * t) * a * Math.exp(-t / 0.07);
+      m.add(s0 + j, x * Math.min(1, t / 0.008) * g, o.pan ?? 0);
+    }
+  },
+  /** Blade through hard plastic: a scraping 3–8 kHz band with resonances at 3,6 / 5,5 / 6,8 kHz. */
+  blade(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2800, 0.7), top = new Biquad().set("lp", 7500, 0.7), rs = [3600, 5500, 6800].map((f) => new Biquad().set("bp", f * (0.97 + r() * 0.06), 6));
+    const T = o.dur ?? 0.16, s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < (T + 0.25) * SR; j++) {
+      const t = j / SR, w = N.white(), scrape = 0.6 + 0.4 * Math.sin(TAU * (55 + 25 * Math.sin(t * 9)) * t);
+      const e = t < 0.015 ? t / 0.015 : t < T ? 1 - 0.3 * (t / T) : 0.7 * Math.exp(-(t - T) / 0.03);
+      const x = top.run(hp.run(w) * 0.6 + rs.reduce((s, b) => s + b.run(w), 0) * 1.6);
+      m.add(s0 + j, x * e * scrape * g * tail(j, (T + 0.25) * SR), o.pan ?? 0);
+    }
+  },
+  /** Tension riser: a 900 → 1450 Hz noise band and a rising tone, swelling to t0 + dur, then cut. */
+  riser(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 1.6, s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < T * SR; j++) {
+      const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 900 * (1450 / 900) ** u, 3);
+      ph += (TAU * (450 * 1.6 ** u)) / SR;
+      const e = u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      m.add(s0 + j, (bp.run(N.white()) * 2.4 + Math.sin(ph) * 0.18) * e * g, (o.pan ?? 0) + 0.3 * Math.sin(u * 6));
+    }
+  },
+  /** Low thump: 60 → 40 Hz, long tail (−40 dB at ≈1,2 s). */
+  thump(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 200, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.6 * SR; j++) {
+      const t = j / SR; ph += (TAU * (40 + 20 * Math.exp(-t / 0.06))) / SR;
+      const x = (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * (0.75 * Math.exp(-t / 0.12) + 0.25 * Math.exp(-t / 0.35)) + lp.run(N.white()) * Math.exp(-t / 0.02) * 0.8;
+      m.add(s0 + j, x * Math.min(1, t / 0.004) * g * tail(j, 1.6 * SR), o.pan ?? 0);
+    }
+  },
+  /** Big low hit: thump + a sub rumble for the end card or a reveal. */
+  boom(m, t0, g, r, o) {
+    RECIPES.thump(m, t0, g, r, o);
+    const N = noises(r), lp = new Biquad().set("lp", 110, 0.7), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 2.4 * SR; j++) { const t = j / SR; m.add(s0 + j, (lp.run(N.white()) * 3 + Math.sin(TAU * 34 * t) * 0.5) * Math.exp(-t / 0.6) * Math.min(1, t / 0.01) * g * 0.8 * tail(j, 2.4 * SR), o.pan ?? 0); }
+  },
+  /** Small bell: 2,1 kHz fundamental (−20 dB in ≈0,43 s) + a 5,25–5,7 kHz cluster. */
+  ding(m, t0, g, r, o) {
+    const f = (o.f ?? 2109) * (0.99 + r() * 0.02), s0 = Math.floor(t0 * SR);
+    const parts = [[1, 1, 0.19], [2.49, 0.18, 0.07], [2.61, 0.16, 0.075], [2.7, 0.14, 0.065], [0.5, 0.12, 0.25]];
+    for (let j = 0; j < 1.2 * SR; j++) { const t = j / SR; let x = 0; for (const [k, a, tau] of parts) x += Math.sin(TAU * f * k * t) * a * Math.exp(-t / tau); m.add(s0 + j, x * Math.min(1, t / 0.002) * g * 0.6, o.pan ?? 0); }
+  },
+  /** A card or paper sliding in: an airy swish, then a small tap when it lands. */
+  slide(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 0.32, s0 = Math.floor((t0 - T) * SR);
+    for (let j = 0; j < T * SR; j++) { const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 7000 - 4000 * u, 1.2); m.add(s0 + j, bp.run(N.white()) * Math.sin(Math.PI * u) ** 1.5 * 0.4 * g, (o.pan ?? 0) - 0.4 + 0.8 * u); }
+    RECIPES["impact-soft"](m, t0, g * 0.45, r, { ...o, pan: o.pan ?? 0 });
+    RECIPES.click(m, t0, g * 0.25, r, o);
+  },
+  /** Rain from t0 for `dur` s (fades in 1 s, out 1,2 s): a bright hiss, a soft low body and the odd close drop, two
+   *  decorrelated sides. Not from the reference set; for a shot where it starts to rain. */
+  rain(m, t0, g, r, o) {
+    const T = o.dur ?? 4, s0 = Math.floor(t0 * SR), n = Math.floor((T + 1.2) * SR);
+    for (const side of [-0.7, 0.7]) {
+      const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), lp = new Biquad().set("lp", 7000, 0.7), body = new Biquad().set("lp", 700, 0.7), drop = new Biquad().set("bp", 3200, 4);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR, e = sm(0, 1, t) * (1 - sm(T, T + 1.2, t));
+        const d = r() < 0.0006 ? (r() * 2 - 1) * 6 : 0;
+        const x = lp.run(hp.run(N.white())) * 0.5 + body.run(N.pink()) * 0.9 + drop.run(d) * 0.6;
+        m.add(s0 + j, x * e * g, side);
+      }
+    }
+  },
+  /** Light shimmer: a few staggered high pings. */
+  sparkle(m, t0, g, r, o) { for (let k = 0; k < 7; k++) RECIPES.ding(m, t0 + k * 0.045 + r() * 0.03, g * (0.55 - k * 0.05), r, { f: 2600 + r() * 2600, pan: (r() * 2 - 1) * 0.6 }); },
+};
+
+// ------------------------------------------------------------------------------------------------ ambience
+const AMBIENCE = {
+  ruangan: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -60 },
+  dapur: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -50 },
+  teras: { room: -52, breeze: -47, birds: 0.22, traffic: -52, hum: -99 },
+  luar: { room: -54, breeze: -45, birds: 0.18, traffic: -47, hum: -99 },
+  jalan: { room: -54, breeze: -50, birds: 0.05, traffic: -41, hum: -99 },
+  alam: { room: -56, breeze: -43, birds: 0.45, traffic: -99, hum: -99 },
+  studio: { room: -58, breeze: -99, birds: 0, traffic: -99, hum: -99 },
+};
+const ambience = (m, place, seconds, r) => {
+  const a = AMBIENCE[place] ?? AMBIENCE.ruangan, N = noises(r);
+  const roomLp = new Biquad().set("lp", 260, 0.7), br = new Biquad().set("bp", 700, 0.6), tr = new Biquad().set("lp", 140, 0.7);
+  for (let i = 0; i < m.n; i++) {
+    const t = i / SR, fade = sm(0, 0.6, t) * (1 - sm(seconds - 0.8, seconds, t));
+    let l = roomLp.run(N.brown()) * db(a.room) * 3;
+    if (a.breeze > -90) l += br.run(N.pink()) * db(a.breeze) * 3 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1));
+    if (a.traffic > -90) l += tr.run(N.brown()) * db(a.traffic) * 3 * (0.6 + 0.4 * Math.sin(t * 0.21 + 2));
+    if (a.hum > -90) l += (Math.sin(TAU * 50 * t) + 0.5 * Math.sin(TAU * 100 * t)) * db(a.hum);
+    m.L[i] += l * fade; m.R[i] += l * fade * (0.92 + 0.08 * Math.sin(t * 0.5));
+  }
+  // birds: short FM chirps in phrases of 2–4 every few seconds
+  if (a.birds > 0) for (let t = 1 + r() * 2; t < seconds - 1; t += 2.2 + r() * 4 / (a.birds * 4 + 0.2)) {
+    const pan = r() * 1.6 - 0.8, base = 2800 + r() * 1800, n = 2 + Math.floor(r() * 3), g = db(-40) * a.birds * 2.4 * (0.5 + r() * 0.5);
+    for (let k = 0; k < n; k++) { const t1 = t + k * (0.09 + r() * 0.06), d = 0.04 + r() * 0.08, s0 = Math.floor(t1 * SR); let ph = 0;
+      for (let j = 0; j < d * SR; j++) { const u = j / (d * SR); ph += (TAU * base * (1 + 0.35 * Math.sin(Math.PI * u) + 0.08 * Math.sin(TAU * 38 * j / SR))) / SR; m.add(s0 + j, Math.sin(ph) * Math.sin(Math.PI * u) ** 2 * g, pan); } }
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ music beds
+// chords (MIDI), tempo, and which layers play. Quiet by design: the VO sits on top and ducks it further.
+const SCORES = {
+  penasaran: { chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bpm: 96, arp: true, pulse: false, shimmer: false },
+  tegang: { chords: [[50, 53, 57], [46, 50, 53], [50, 53, 57], [48, 52, 55]], bpm: 110, arp: false, pulse: true, shimmer: false },
+  kagum: { chords: [[48, 55, 62, 64], [53, 60, 67, 69], [57, 60, 64, 67], [55, 62, 67, 71]], bpm: 72, arp: false, pulse: false, shimmer: true },
+  tenang: { chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bpm: 76, arp: true, pulse: false, shimmer: false },
+  ceria: { chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bpm: 112, arp: true, pulse: false, shimmer: false },
+  hangat: { chords: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]], bpm: 84, arp: true, pulse: false, shimmer: false },
+  misteri: { chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], bpm: 70, arp: false, pulse: false, shimmer: true },
+};
+const pluck = (m, t0, f, g, pan, r, len = 0.9) => { // Karplus–Strong
+  const P = Math.max(2, Math.round(SR / f)), buf = Float32Array.from({ length: P }, () => r() * 2 - 1); let idx = 0; const s0 = Math.floor(t0 * SR);
+  for (let j = 0; j < len * SR; j++) { const a = buf[idx], b = buf[(idx + 1) % P]; buf[idx] = (a + b) * 0.4985; idx = (idx + 1) % P; m.add(s0 + j, a * g * Math.min(1, j / 60), pan); }
+};
+/** A soft mallet (marimba-like): the fundamental + the 3,9× and 10× bar partials that die fast. */
+const mallet = (m, t0, f, g, pan) => {
+  const s0 = Math.floor(t0 * SR), n = Math.floor(0.9 * SR);
+  for (let j = 0; j < n; j++) { const t = j / SR; m.add(s0 + j, (Math.sin(TAU * f * t) * Math.exp(-t / 0.26) + 0.35 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / 0.045) + 0.1 * Math.sin(TAU * f * 10.2 * t) * Math.exp(-t / 0.012)) * g * Math.min(1, j / 40) * tail(j, n), pan); }
+};
+// which eighth notes of a bar the mallet melody plays, per mood (1 = a note); it carries the mid band (0,5–2 kHz) that the
+// pad leaves out, so a film without a narrator does not sound dull
+const MELODY = { penasaran: [1, 0, 0, 1, 0, 0, 1, 0], tegang: [1, 1, 0, 1, 1, 0, 1, 0], kagum: [1, 0, 0, 0, 1, 0, 0, 0], tenang: [1, 0, 0, 0, 0, 1, 0, 0], ceria: [1, 0, 1, 1, 0, 1, 0, 1], hangat: [1, 0, 0, 1, 0, 0, 1, 0], misteri: [1, 0, 0, 0, 0, 0, 1, 0] };
+const music = (m, segs, seconds, r, level) => {
+  // the pad stays out of the voice band: low-passed at 1,3 kHz (speech lives at 0,3–4 kHz, the VO ducks the rest)
+  const lp = [new Biquad().set("lp", 1300, 0.7), new Biquad().set("lp", 1300, 0.7)];
+  const pad = new Float32Array(m.n);
+  segs.forEach((s, k) => {
+    const sc = SCORES[s.mood] ?? SCORES.penasaran, a = s.t, b = segs[k + 1]?.t ?? seconds, B = 60 / sc.bpm, bar = 4 * B;
+    const gate = (t) => sm(a - 0.8, a + 0.8, t) * (1 - sm(b - 0.8, b + 0.8, t)) * sm(0, 1.5, t) * (1 - sm(seconds - 1.5, seconds, t));
+    // pad: detuned sines on the chord, slow swell per bar
+    for (let i = Math.max(0, Math.floor((a - 0.8) * SR)); i < Math.min(m.n, Math.ceil((b + 0.8) * SR)); i++) {
+      const t = i / SR, g = gate(t); if (g < 1e-4) continue;
+      const ch = sc.chords[Math.floor(Math.max(0, t - a) / bar) % sc.chords.length], within = (Math.max(0, t - a) % bar) / bar;
+      let x = 0; for (const n of ch) { const f = mtof(n); x += Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 1.004 * t + 1); }
+      x += 0.45 * Math.sin(TAU * mtof(ch[0] - 12) * t);
+      pad[i] += x * g * (0.75 + 0.25 * Math.sin(Math.PI * within)) * 0.017;
+      if (sc.shimmer) pad[i] += Math.sin(TAU * mtof(ch[ch.length - 1] + 12) * t) * g * 0.012 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    }
+    for (let t = a; t < b; t += B / 2) {
+      const g = gate(t); if (g < 0.05) continue;
+      const step = Math.round((t - a) / (B / 2)), ch = sc.chords[Math.floor((t - a) / bar) % sc.chords.length];
+      if (sc.arp && step % 2 === 0) pluck(m, t, mtof(ch[(step / 2) % ch.length] + 12), 0.04 * g * level, (step % 4 ? 0.3 : -0.3), r, 0.8);
+      if (sc.pulse) pluck(m, t, mtof(ch[0] - 12), (step % 2 ? 0.035 : 0.055) * g * level, 0, r, 0.35);
+      const mel = MELODY[s.mood] ?? MELODY.penasaran;
+      if (mel[step % 8]) { // a chord tone two octaves up, now and then the next scale step for a little line
+        const n = ch[Math.floor(r() * ch.length)] + 24 + (r() < 0.25 ? 2 : 0);
+        mallet(m, t, mtof(n), (step % 8 === 0 ? 0.075 : 0.058) * g * level * (0.85 + r() * 0.3), (r() * 2 - 1) * 0.45);
+      }
+    }
+  });
+  for (let i = 0; i < m.n; i++) { const x = pad[i] * level; m.L[i] += lp[0].run(x); m.R[i] += lp[1].run(x * 0.96); }
+};
+
+// ------------------------------------------------------------------------------------------------ the plan
+/** Default level per kind (dBFS peak-ish before the VO is mixed on top). */
+const LEVEL = { whoosh: -15, "whoosh-fast": -14, pop: -17, click: -20, tick: -19, "impact-hard": -10, "impact-soft": -11, blade: -14, riser: -16, thump: -12, boom: -11, ding: -16, slide: -18, sparkle: -20, rain: -24 };
+
+/**
+ * plan: { duration, place?, music?: [{ t, mood }], musicLevel?: dB, cues: [{ t, kind, g?: dB, pan?, dur?, f?, prompt? }], seed? }
+ * samples(cue) → Float32Array (mono, 48 kHz) or null: a buyer's ElevenLabs effect that replaces the synthesised one.
+ * Returns { L, R, sr, used: { synth, sample } }.
+ */
+export const renderPlan = (plan, { samples } = {}) => {
+  const seconds = plan.duration + 0.4, m = new Mix(seconds), seed = plan.seed ?? 1;
+  ambience(m, plan.place ?? "ruangan", seconds, rng(seed * 7 + 3));
+  const segs = (plan.music?.length ? plan.music : [{ t: 0, mood: "penasaran" }]).slice().sort((a, b) => a.t - b.t);
+  if (plan.music !== null) music(m, segs, seconds, rng(seed * 11 + 5), db(plan.musicLevel ?? 0));
+  const used = { synth: 0, sample: 0 };
+  plan.cues.slice().sort((a, b) => a.t - b.t).forEach((c, k) => {
+    const g = db((LEVEL[c.kind] ?? -16) + (c.g ?? 0));
+    const s = samples?.(c);
+    if (s) { // a real recorded / generated effect: peak-normalised to the kind's level
+      let pk = 1e-6; for (const v of s) pk = Math.max(pk, Math.abs(v));
+      const s0 = Math.floor(c.t * SR) - (c.kind.startsWith("whoosh") || c.kind === "riser" || c.kind === "slide" ? Math.floor(Math.min(s.length, 0.3 * SR)) : 0);
+      for (let j = 0; j < s.length; j++) m.add(s0 + j, (s[j] / pk) * g, c.pan ?? 0);
+      used.sample++;
+      return;
+    }
+    const rec = RECIPES[c.kind];
+    if (!rec) throw new Error(`unknown sound cue kind "${c.kind}" (use one of: ${KINDS.join(", ")})`);
+    rec(m, c.t, g, rng(seed * 1000 + k * 17 + 1), c);
+    used.synth++;
+  });
+  // gentle safety limiter
+  for (let i = 0; i < m.n; i++) { m.L[i] = Math.tanh(m.L[i] * 1.1) / 1.1; m.R[i] = Math.tanh(m.R[i] * 1.1) / 1.1; }
+  return { L: m.L, R: m.R, sr: SR, used };
+};
+
+// ------------------------------------------------------------------------------------------------ directed styles
+// The directed styles (BEDAH, CERDIK, NEGERI, …) keep their own engines and scores; their common effects (whoosh, pop,
+// ding, tick, thud, riser, sparkle, boom) are swapped for the tuned recipes above AT THE SAME LOUDNESS: the style's own
+// effect is drawn once, measured (K-weighted, loudest 100 ms), taken out again, and the recipe is written at that level.
+// So the balance each style was mixed with stays, only the sound itself changes. Deterministic like the rest.
+
+// ITU-R BS.1770 K-weighting at 48 kHz (shelf + RLB high-pass): b0 b1 b2 a1 a2
+const KW = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+const kLevel = (chs, from = 0, to = chs[0].length) => {
+  const w = Math.round(0.1 * SR), e = new Float64Array(Math.max(0, to - from));
+  for (const x of chs) {
+    const st = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = from; i < to; i++) {
+      let v = x[i];
+      for (let k = 0; k < 2; k++) { const [b0, b1, b2, a1, a2] = KW[k], s = st[k]; const y = b0 * v + b1 * s[0] + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = y; v = y; }
+      e[i - from] += v * v;
+    }
+  }
+  let run = 0, best = 0;
+  for (let i = 0; i < e.length; i++) { run += e[i]; if (i >= w) run -= e[i - w]; if (run > best) best = run; }
+  return Math.sqrt(best / w);
+};
+
+/** A MIDI note moved by octaves to the one closest to `hz` (keeps a style's key, lands near the reference pitch). */
+export const nearOctave = (midi, hz) => { const ref = 69 + 12 * Math.log2(hz / 440); return mtof(midi + 12 * Math.round((ref - midi) / 12)); };
+
+/**
+ * Swap one of a style's own effects for the tuned recipe(s), at the loudness the style's effect had.
+ *   targets  [{ L, R, g? }]: the buffers the style's effect writes into; the first is measured, the recipe goes into every
+ *            one with its g (a reverb send keeps its share). Arrays of the same length.
+ *   cues     { t, kind, g?, pan?, dur?, f? } or a list (a composite: their own level offsets kept, the whole matched)
+ *   old      () => void: draws the style's effect into the targets (it is measured, then removed). Calling it keeps the
+ *            style's random sequence exactly as before, so everything after it sounds the same.
+ *   o        { wrap? (a looping film: indices wrap around), after? (s the effect may last after t, default 4), seed? }
+ * Returns the gain applied (0 when the style's effect was silent).
+ */
+export const swapCue = (targets, cues, old, o = {}) => {
+  const list = (Array.isArray(cues) ? cues : [cues]).filter((c) => RECIPES[c.kind]);
+  const n = targets[0].L.length;
+  if (!list.length) { old(); return 0; }
+  const t0 = Math.min(...list.map((c) => c.t)), t1 = Math.max(...list.map((c) => c.t));
+  const a = Math.floor((t0 - 3) * SR), len = Math.max(1, Math.ceil((t1 + (o.after ?? 4)) * SR) - a);
+  const idx = o.wrap ? (j) => (((a + j) % n) + n) % n : (j) => a + j;
+  const ok = o.wrap ? () => true : (i) => i >= 0 && i < n;
+  const snap = targets.map((tg) => { const l = new Float32Array(len), r = new Float32Array(len); for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { l[j] = tg.L[i]; r[j] = tg.R[i]; } } return [l, r]; });
+  old();
+  const d = [new Float32Array(len), new Float32Array(len)];
+  let first = -1, last = -1;
+  for (let j = 0; j < len; j++) { const i = idx(j); if (!ok(i)) continue; d[0][j] = targets[0].L[i] - snap[0][0][j]; d[1][j] = targets[0].R[i] - snap[0][1][j]; if (d[0][j] || d[1][j]) { if (first < 0) first = j; last = j; } }
+  targets.forEach((tg, k) => { for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { tg.L[i] = snap[k][0][j]; tg.R[i] = snap[k][1][j]; } } });
+  if (first < 0) return 0;
+  if (last > len - 0.05 * SR && !swapCue.warned) { swapCue.warned = true; console.warn(`swapCue: the effect at ${t0.toFixed(2)} s runs past its window (pass a longer \`after\`)`); }
+  const want = kLevel(d, first, last + 1);
+  const m = { n: len, L: new Float32Array(len), R: new Float32Array(len), add: Mix.prototype.add };
+  list.forEach((c, k) => RECIPES[c.kind](m, c.t - a / SR, db(c.g ?? 0), rng((o.seed ?? Math.round(c.t * 1000)) + k * 17 + 1), c));
+  let m0 = 0, m1 = len - 1; while (m0 < len && !m.L[m0] && !m.R[m0]) m0++; while (m1 > m0 && !m.L[m1] && !m.R[m1]) m1--;
+  const have = m0 < len ? kLevel([m.L, m.R], m0, m1 + 1) : 0;
+  if (!(want > 1e-7 && have > 1e-9)) return 0;
+  const s = want / have;
+  targets.forEach((tg) => { const g = s * (tg.g ?? 1); for (let j = m0; j <= m1; j++) { const i = idx(j); if (ok(i)) { tg.L[i] += m.L[j] * g; tg.R[i] += m.R[j] * g; } } });
+  return s;
+};
+
+/** ffmpeg volume (dB) that brings a voice-over to −16 LUFS before a style mixes it, so a quiet phone recording and a loud
+ *  generated voice sit the same way over the music. 0 when it cannot be measured. */
+export const voGainDb = (file, target = -16) => lufsGainDb(file, target);
+/** dB that brings any audio file to `target` LUFS integrated (−12 … +18; 0 when it cannot be measured). */
+export const lufsGainDb = (file, target) => {
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const I = Number((r.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+) LUFS/) ?? [])[1]);
+    return Number.isFinite(I) && I > -70 ? clamp(target - I, -12, 18) : 0;
+  } catch { return 0; }
+};
+
+/**
+ * Master a mix into a video: the audio brought to `target` LUFS, a true-peak limiter at 192 kHz, AAC; the delivered
+ * file is measured and, when the encoder pushed a peak over `tpMax` (square-wave music can add 2 dB), encoded again with
+ * a lower ceiling. Video stream copied. Returns { lufs, tp }.
+ */
+export const masterInto = (video, audio, out, { dur, target = -14, tpMax = -1, bitrate = "256k" } = {}) => {
+  const gain = lufsGainDb(audio, target);
+  let ceiling = 0.79, meas = { lufs: NaN, tp: NaN };
+  for (let k = 0; k < 4; k++) {
+    const r = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-i", audio, "-filter_complex",
+      `[1:a]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(4)}:level=false:attack=2:release=80,aresample=48000[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", ...(dur ? ["-t", dur.toFixed(3)] : []), out], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`master failed: ${(r.stderr ?? "").slice(-400)}`);
+    const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    meas = { lufs: Number((e.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+)/) ?? [])[1]), tp: Number((e.match(/True peak:\s*\n\s*Peak:\s+(-?[\d.]+)/) ?? [])[1]) };
+    if (!(meas.tp > tpMax)) break;
+    ceiling *= 10 ** ((tpMax - 0.3 - meas.tp) / 20);
+  }
+  return meas;
+};
+
+export const writeWav = (file, L, R, sr = SR) => {
+  const n = L.length, buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { buf.writeInt16LE(Math.round(clamp(L[i], -1, 1) * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(clamp(R[i], -1, 1) * 32767), 46 + i * 4); }
+  fs.writeFileSync(file, buf);
+};
+
+==== 1012 project/series/republik-komen/world.json
+{
+  "kreatorlab": "negeri-world/1",
+  "example": true,
+  "country": "Republik Komen",
+  "flag": [
+    "#d7262e",
+    "#f7f5ef"
+  ],
+  "host": {
+    "preset": "presiden"
+  },
+  "voice": "aku",
+  "custom": {},
+  "days": [
+    {
+      "day": 1,
+      "story": "hari-1",
+      "population": 12480,
+      "builds": [
+        {
+          "id": "ronda",
+          "kind": "pos-ronda",
+          "plot": "S1",
+          "name": "POS RONDA",
+          "by": "@budi.santuy",
+          "day": 1
+        }
+      ],
+      "plates": [
+        {
+          "handle": "@sari.kopi",
+          "no": 2,
+          "slot": "R1",
+          "day": 1
+        },
+        {
+          "handle": "@dimas_07",
+          "no": 3,
+          "slot": "R2",
+          "day": 1
+        },
+        {
+          "handle": "@uci.nyemil",
+          "no": 4,
+          "slot": "R3",
+          "day": 1
+        }
+      ],
+      "citizens": {
+        "budi": {
+          "preset": "ronda",
+          "handle": "@budi.santuy"
+        }
+      }
+    }
+  ]
+}
+
+==== 24253 project/src/kits/negeri/chibi/Chibi.tsx
+// Chibi — the NEGERI toon figure, a pure function of (spec, pose, face).
+//   head: big skin sphere + projected 2D face decal (face.ts) + ears + a 3D hair shell + hat (peci, cap)
+//   torso: a bean (lathe) wearing a painted shirt (batik motif, placket, buttons, lanyard strap) and trouser band
+//   limbs: chunky capsules (sleeves / trousers), ball hands (index finger for pointing), soled shoes
+// Cel-shaded (MeshToonMaterial, soft 3-step ramp) so it reads as a clean game character, no outlines.
+
+import React, { useMemo } from "react";
+import {
+  BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DataTexture, Float32BufferAttribute, LatheGeometry, Matrix4,
+  MeshToonMaterial, NearestFilter, PlaneGeometry, Quaternion, RedFormat, SphereGeometry, SRGBColorSpace, Vector2, Vector3, type Material,
+} from "three";
+import { faceTexture, PATCH, type FaceState } from "./face.ts";
+import { beanR, DIM, solve, type Joints, type Pose, type V3 } from "./rig.ts";
+import type { ChibiSpec, HairStyle } from "./spec.ts";
+
+// ------------------------------------------------------------------ materials
+export const RAMP = (() => {
+  const d = new Uint8Array([120, 190, 235, 255]);
+  const t = new DataTexture(d, 4, 1, RedFormat);
+  t.minFilter = NearestFilter;
+  t.magFilter = NearestFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+})();
+const matCache = new Map<string, MeshToonMaterial>();
+export const toon = (color: string) => {
+  let m = matCache.get(color);
+  if (!m) matCache.set(color, (m = new MeshToonMaterial({ color, gradientMap: RAMP })));
+  return m;
+};
+
+// ------------------------------------------------------------------ small vector helpers
+const Yv = new Vector3(0, 1, 0);
+const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const nrm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const stick = (a: V3, b: V3, r: number) => {
+  const A = new Vector3(...a), B = new Vector3(...b);
+  const d = B.clone().sub(A);
+  const L = Math.max(1e-5, d.length());
+  const q = new Quaternion().setFromUnitVectors(Yv, d.normalize());
+  return new Matrix4().compose(A, q, new Vector3(r, L, r));
+};
+const basis = (p: V3, x: V3, y: V3, z: V3, s: V3 = [1, 1, 1]) => {
+  const m = new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z));
+  m.scale(new Vector3(...s));
+  m.setPosition(...p);
+  return m;
+};
+
+const UNIT = {
+  sph: new SphereGeometry(1, 28, 20),
+  cyl: (() => { const g = new CylinderGeometry(1, 1, 1, 14, 1); g.translate(0, 0.5, 0); return g; })(),
+  half: new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  box: new BoxGeometry(1, 1, 1),
+};
+
+const M: React.FC<{ g: BufferGeometry; m: Matrix4; material: Material; shadow?: boolean }> = ({ g, m, material, shadow = true }) => (
+  <mesh geometry={g} material={material} matrix={m} matrixAutoUpdate={false} castShadow={shadow} receiveShadow />
+);
+
+// ------------------------------------------------------------------ torso (bean lathe, front at u = 0.5)
+const torsoCache = new Map<string, BufferGeometry>();
+const torsoGeo = (half: V3) => {
+  const key = half.map((x) => x.toFixed(4)).join(",");
+  const hit = torsoCache.get(key);
+  if (hit) return hit;
+  const pts: Vector2[] = [];
+  const n = 26;
+  for (let i = 0; i <= n; i++) { const v = -1 + (2 * i) / n; pts.push(new Vector2(beanR(v), v)); }
+  const g = new LatheGeometry(pts, 40);
+  g.rotateY(Math.PI);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * half[0], p.getY(i) * half[1], p.getZ(i) * half[2]);
+  g.computeVertexNormals();
+  torsoCache.set(key, g);
+  return g;
+};
+
+// ------------------------------------------------------------------ shirt texture
+const shirtCache = new Map<string, CanvasTexture>();
+const shirtTexture = (s: ChibiSpec) => {
+  const key = JSON.stringify([s.shirt, s.pants, s.lanyard, s.sarung, s.vest, s.apron, s.sash, s.skin]);
+  const hit = shirtCache.get(key);
+  if (hit) return hit;
+  const W = 1024, H = 512;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d")!;
+  const fy = (v: number) => (1 - v) * H; // v 0 = bottom … 1 = top
+  g.fillStyle = s.shirt.color;
+  g.fillRect(0, 0, W, H);
+  const mc = s.shirt.motifColor ?? "#ffffff";
+  if (s.shirt.motif === "kawung") {
+    // kawung: four oval petals around a centre, on a diagonal grid
+    const step = 56;
+    for (let y = -step; y < H + step; y += step) for (let x = -step; x < W + step; x += step) {
+      const ox = ((y / step) % 2) * (step / 2);
+      const cx = x + ox, cy = y;
+      g.fillStyle = mc;
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2 + Math.PI / 4;
+        g.beginPath();
+        g.ellipse(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11, 10, 5.5, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = s.shirt.color;
+      g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = mc;
+      g.beginPath(); g.arc(cx + step / 2, cy, 2.4, 0, Math.PI * 2); g.fill();
+    }
+  } else if (s.shirt.motif === "parang") {
+    g.strokeStyle = mc; g.lineWidth = 9;
+    for (let x = -H; x < W + H; x += 46) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + H, 0); g.stroke(); }
+  } else if (s.shirt.motif === "stripes") {
+    g.fillStyle = mc;
+    for (let y = 18; y < H; y += 46) g.fillRect(0, y, W, 16);
+  } else if (s.shirt.motif === "dots") {
+    g.fillStyle = mc;
+    for (let y = 10; y < H; y += 38) for (let x = ((y / 38) % 2) * 19; x < W; x += 38) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
+  }
+  // open vest: both sides painted, the shirt shows down the front
+  if (s.vest) {
+    g.fillStyle = s.vest;
+    g.fillRect(0, fy(1), W * 0.5 - 70, fy(0.2) - fy(1));
+    g.fillRect(W * 0.5 + 70, fy(1), W * 0.5 - 70, fy(0.2) - fy(1));
+  }
+  if (s.apron) {
+    g.fillStyle = s.apron;
+    g.fillRect(W * 0.5 - 150, fy(0.72), 300, fy(-0.05) - fy(0.72));
+    g.fillRect(W * 0.5 - 150, fy(0.36), 300, 10);
+  }
+  if (s.sash) {
+    g.strokeStyle = s.sash; g.lineWidth = 46; g.lineCap = "butt";
+    g.beginPath(); g.moveTo(W * 0.5 - 150, fy(1.05)); g.lineTo(W * 0.5 + 170, fy(0.18)); g.stroke();
+  }
+  // placket + buttons (front centre u = 0.5)
+  if (s.shirt.buttons) {
+    g.fillStyle = s.shirt.collar ?? s.shirt.color;
+    g.fillRect(W * 0.5 - 13, fy(1), 26, fy(0.2) - fy(1));
+    g.fillStyle = s.shirt.buttons;
+    for (const v of [0.86, 0.66, 0.46, 0.28]) { g.beginPath(); g.arc(W * 0.5, fy(v), 7, 0, Math.PI * 2); g.fill(); }
+  }
+  // collar: a V at the top front
+  if (s.shirt.collar) {
+    g.fillStyle = s.shirt.collar;
+    g.beginPath();
+    g.moveTo(W * 0.5 - 120, fy(1)); g.lineTo(W * 0.5, fy(0.82)); g.lineTo(W * 0.5 + 120, fy(1)); g.closePath(); g.fill();
+    g.fillStyle = s.skin;
+    g.beginPath();
+    g.moveTo(W * 0.5 - 60, fy(1)); g.lineTo(W * 0.5, fy(0.9)); g.lineTo(W * 0.5 + 60, fy(1)); g.closePath(); g.fill();
+  }
+  // lanyard strap: a V from the collar down to the card (card is 3D, centre at v ≈ 0.55)
+  if (s.lanyard) {
+    g.strokeStyle = s.lanyard.strap; g.lineWidth = 14; g.lineCap = "round";
+    g.beginPath(); g.moveTo(W * 0.5 - 72, fy(1.0)); g.lineTo(W * 0.5 - 14, fy(0.66)); g.stroke();
+    g.beginPath(); g.moveTo(W * 0.5 + 72, fy(1.0)); g.lineTo(W * 0.5 + 14, fy(0.66)); g.stroke();
+    g.beginPath(); g.moveTo(W * 0.5 - 72, fy(1.0)); g.lineTo(W * 0.5 - 200, fy(1.0)); g.stroke();
+  }
+  // trouser / sarung band + belt
+  const low = s.shirt.tunic ? s.shirt.color : s.sarung ? s.sarung.color : s.pants;
+  g.fillStyle = low;
+  if (!s.shirt.tunic) g.fillRect(0, fy(0.2), W, H - fy(0.2));
+  if (s.shirt.tunic) {
+    g.fillStyle = "rgba(0,0,0,0.16)";
+    g.fillRect(0, fy(0.07), W, 10);
+  } else if (s.sarung) {
+    g.fillStyle = s.sarung.check;
+    for (let x = 0; x < W; x += 48) g.fillRect(x, fy(0.2), 14, H - fy(0.2));
+    g.fillRect(0, fy(0.12), W, 12);
+  } else {
+    g.fillStyle = "rgba(0,0,0,0.28)";
+    g.fillRect(0, fy(0.215), W, 14);
+  }
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  shirtCache.set(key, t);
+  return t;
+};
+
+// ------------------------------------------------------------------ ID card
+const cardCache = new Map<string, CanvasTexture>();
+const cardTexture = (l: NonNullable<ChibiSpec["lanyard"]>) => {
+  const key = JSON.stringify(l);
+  const hit = cardCache.get(key);
+  if (hit) return hit;
+  const W = 200, H = 260;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = l.card ?? "#ffffff"; g.fillRect(0, 0, W, H);
+  g.fillStyle = l.strap; g.fillRect(0, 0, W, 56);
+  g.fillStyle = "#ffffff"; g.fillRect(0, 56, W, 10);
+  g.fillStyle = "#d9cdb8"; g.fillRect(56, 84, 88, 96);
+  g.fillStyle = "#8a6a52"; g.beginPath(); g.arc(100, 120, 24, 0, Math.PI * 2); g.fill();
+  g.fillRect(70, 150, 60, 30);
+  g.fillStyle = "#1b1b1b";
+  g.font = "800 30px sans-serif";
+  g.textAlign = "center";
+  g.fillText(l.text, W / 2, 228, W - 16);
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace;
+  cardCache.set(key, t);
+  return t;
+};
+
+// ------------------------------------------------------------------ hair shell (head-local: x left of figure = +x, y up, z front)
+const D2R = Math.PI / 180;
+type Edge = { top: (lon: number) => number; bottom: (lon: number) => number };
+const lerpT = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
+const edges = (style: HairStyle): Edge | null => {
+  const back = (front: number, side: number, rear: number) => (lon: number) => {
+    const a = Math.abs(lon);
+    return a < 35 ? front : a < 100 ? lerpT(front, side, (a - 35) / 65) : lerpT(side, rear, (a - 100) / 80);
+  };
+  switch (style) {
+    case "bald": return { top: (lon) => { const a = Math.abs(lon); return a < 80 ? -24 : lerpT(-24, 8, (a - 80) / 30); }, bottom: () => -30 };
+    case "short": return { top: () => 90, bottom: back(36, 2, -36) };
+    case "spiky": return { top: () => 90, bottom: back(34, 4, -34) };
+    case "fringe": return { top: () => 90, bottom: (lon) => { const a = Math.abs(lon); const base = back(25, 0, -38)(lon); return a < 60 ? base + Math.abs(((lon / 9) % 2) - 1) * 6 - 2 : base; } };
+    case "bun": return { top: () => 90, bottom: back(34, -6, -40) };
+    case "long": return { top: () => 90, bottom: back(34, -48, -72) };
+  }
+};
+const hairCache = new Map<string, BufferGeometry>();
+const hairGeo = (style: HairStyle, R: number) => {
+  const key = style + R.toFixed(4);
+  const hit = hairCache.get(key);
+  if (hit) return hit;
+  const e = edges(style)!;
+  const NL = 96, NV = 14;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const at = (lonDeg: number, latDeg: number, k: number) => {
+    const lo = lonDeg * D2R, la = latDeg * D2R;
+    return [Math.sin(lo) * Math.cos(la) * k, Math.sin(la) * k, Math.cos(lo) * Math.cos(la) * k];
+  };
+  const rows = NV + 2; // outer rows + the inward lip
+  for (let i = 0; i <= NL; i++) {
+    const lon = -180 + (360 * i) / NL;
+    const top = e.top(lon), bot = e.bottom(lon);
+    for (let j = 0; j <= NV; j++) {
+      const lat = top + ((bot - top) * j) / NV;
+      const puff = 1.045 + 0.025 * (1 - j / NV);
+      pos.push(...at(lon, lat, R * puff));
+    }
+    // lip: tuck the edge back to the scalp so the shell has thickness and no see-through rim
+    pos.push(...at(lon, bot, R * 0.995));
+  }
+  for (let i = 0; i < NL; i++) for (let j = 0; j < rows - 1; j++) {
+    const a = i * rows + j, b = (i + 1) * rows + j;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  hairCache.set(key, g);
+  return g;
+};
+
+// ------------------------------------------------------------------ the figure
+export type ChibiProps = {
+  spec: ChibiSpec;
+  pose: Pose;
+  face: FaceState;
+  /** world placement */
+  at?: V3;
+  rotY?: number;
+  faceRes?: number;
+};
+
+/** Solve a pose (exported for contact maths in scenes). */
+export const solveChibi = (spec: ChibiSpec, pose: Pose): Joints => solve(pose, spec.scale ?? 1, spec.belly ?? 1);
+
+/** Hand-to-face poses: put the right hand on the face (palm), the chin or the brow of the solved head. */
+export const withHead = (spec: ChibiSpec, pose: Pose, where: "palm" | "chin" | "brow"): Pose => {
+  const j = solveChibi(spec, pose);
+  const s = spec.scale ?? 1, hr = DIM.handR * s, R = j.headR;
+  let hand: V3;
+  if (where === "palm") hand = add(add(add(j.head, j.headFwd, R + hr * 0.75), j.headUp, 0.03 * s), j.headRight, -0.07 * s);
+  else {
+    const d = where === "chin" ? nrm(add(add([0, 0, 0], j.headFwd, 0.62), j.headUp, -0.8)) : nrm(add(add(add([0, 0, 0], j.headFwd, 0.7), j.headUp, 0.42), j.headRight, -0.6));
+    hand = add(j.head, d, where === "chin" ? R + hr * 0.8 : R * 1.08 + hr * 0.9);
+  }
+  return { ...pose, handR: [hand[0] / s, hand[1] / s, hand[2] / s] };
+};
+/** @deprecated use withHead(spec, pose, "palm") */
+export const withFacepalm = (spec: ChibiSpec, pose: Pose): Pose => withHead(spec, pose, "palm");
+
+// ------------------------------------------------------------------ hats
+const kerudungCache = new Map<string, BufferGeometry>();
+const kerudungGeo = (R: number) => {
+  const key = R.toFixed(4);
+  const hit = kerudungCache.get(key);
+  if (hit) return hit;
+  const NL = 96, NV = 16, pos: number[] = [], idx: number[] = [];
+  const bottom = (lon: number) => { const a = Math.abs(lon); return a < 46 ? 28 : a < 78 ? lerpT(28, -62, (a - 46) / 32) : -66; };
+  const at = (lonDeg: number, latDeg: number, k: number) => { const lo = lonDeg * D2R, la = latDeg * D2R; return [Math.sin(lo) * Math.cos(la) * k, Math.sin(la) * k, Math.cos(lo) * Math.cos(la) * k]; };
+  const rows = NV + 2;
+  for (let i = 0; i <= NL; i++) {
+    const lon = -180 + (360 * i) / NL, bot = bottom(lon);
+    for (let j = 0; j <= NV; j++) { const lat = 90 + ((bot - 90) * j) / NV; pos.push(...at(lon, lat, R * (1.075 + 0.02 * (1 - j / NV)))); }
+    pos.push(...at(lon, bot, R * 0.99));
+  }
+  for (let i = 0; i < NL; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j, b = (i + 1) * rows + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  kerudungCache.set(key, g);
+  return g;
+};
+const drapeCache = new Map<string, BufferGeometry>();
+/** the kerudung's drape over the neck and shoulders (torso frame, y from the neck down to the shoulders) */
+const drapeGeo = (top: number, bot: number, r0: number, r1: number) => {
+  const key = [top, bot, r0, r1].map((x) => x.toFixed(4)).join(",");
+  const hit = drapeCache.get(key);
+  if (hit) return hit;
+  const pts: Vector2[] = [];
+  for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new Vector2(r0 + (r1 - r0) * Math.pow(t, 0.8), top + (bot - top) * t)); }
+  pts.push(new Vector2(r1 * 0.94, bot - 0.004));
+  const g = new LatheGeometry(pts.reverse(), 32);
+  drapeCache.set(key, g);
+  return g;
+};
+const CROWN = (() => {
+  const g = new CylinderGeometry(1, 1, 1, 24, 1, true);
+  g.translate(0, 0.5, 0);
+  return g;
+})();
+const BRIM = new CylinderGeometry(1, 1, 1, 24, 1, false, -Math.PI / 2, Math.PI);
+const CAPING = new ConeGeometry(1, 1, 28, 1, false);
+
+export const Chibi: React.FC<ChibiProps> = ({ spec, pose, face, at = [0, 0, 0], rotY = 0, faceRes = 768 }) => {
+  const s = spec.scale ?? 1;
+  const j = solveChibi(spec, pose);
+  const R = j.headR;
+  const G = useMemo(() => ({
+    torso: torsoGeo(j.torsoHalf),
+    decal: new SphereGeometry(R * 1.003, 56, 44, Math.PI / 2 - PATCH.lon, 2 * PATCH.lon, Math.PI / 2 - PATCH.lat, 2 * PATCH.lat),
+    hair: hairGeo(spec.hair.style, R),
+    peci: new CylinderGeometry(R * 0.8, R * 0.866, R * 0.5, 40),
+    card: new PlaneGeometry(0.1 * s, 0.13 * s),
+  }), [R, s, spec.hair.style, j.torsoHalf[0], j.torsoHalf[1], j.torsoHalf[2]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mats = useMemo(() => {
+    const shirt = new MeshToonMaterial({ map: shirtTexture(spec), gradientMap: RAMP });
+    const decal = new MeshToonMaterial({ gradientMap: RAMP, transparent: false, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const card = spec.lanyard ? new MeshToonMaterial({ map: cardTexture(spec.lanyard), gradientMap: RAMP }) : null;
+    return { shirt, decal, card };
+  }, [JSON.stringify(spec)]); // eslint-disable-line react-hooks/exhaustive-deps
+  mats.decal.map = faceTexture(spec, face, faceRes);
+  mats.decal.needsUpdate = true;
+
+  const skin = toon(spec.skin);
+  const hairM = toon(spec.hair.color);
+  const sleeve = toon(spec.shirt.color);
+  const legs = toon(spec.sarung ? spec.sarung.color : spec.pants);
+  const shoeM = toon(spec.shoes);
+  const soleM = toon("#3a332e");
+
+  const headM = basis(j.head, j.headRight, j.headUp, j.headFwd);
+  const torsoM = basis(j.torso, j.right, j.up, j.fwd);
+  const parts: React.ReactNode[] = [];
+  let k = 0;
+  const P = (g: BufferGeometry, m: Matrix4, material: Material, shadow = true) => parts.push(<M key={k++} g={g} m={m} material={material} shadow={shadow} />);
+  const fingers: React.ReactNode[] = [];
+
+  // torso + neck
+  P(G.torso, torsoM, mats.shirt);
+  P(UNIT.cyl, stick(add(j.neck, j.up, -0.05 * s), add(j.neck, j.headUp, 0.08 * s), 0.055 * s), skin);
+  // head
+  P(UNIT.sph, basis(j.head, j.headRight, j.headUp, j.headFwd, [R, R, R]), skin);
+  P(G.decal, headM, mats.decal, false);
+  for (const sd of [-1, 1]) {
+    const ear = add(add(j.head, j.headRight, sd * R * 0.95), j.headUp, -0.035 * s);
+    P(UNIT.sph, basis(ear, j.headRight, j.headUp, j.headFwd, [0.035 * s, 0.06 * s, 0.045 * s]), skin);
+  }
+  const hat = spec.hat?.kind ?? "none";
+  const hatC = spec.hat?.color ?? "#1d1c22", hatC2 = spec.hat?.color2 ?? "#e2b54a";
+  if (hat !== "kerudung") {
+    if (G.hair) P(G.hair, headM, hairM);
+    if (spec.hair.style === "spiky" && hat !== "helm" && hat !== "topi") {
+      for (let i = 0; i < 7; i++) {
+        const lon = (-66 + i * 22) * D2R, lat = (58 - Math.abs(i - 3) * 6) * D2R;
+        const d = nrm(add(add(add([0, 0, 0], j.headRight, Math.sin(lon) * Math.cos(lat)), j.headUp, Math.sin(lat)), j.headFwd, Math.cos(lon) * Math.cos(lat)));
+        const base = add(j.head, d, R * 0.96);
+        const tip = add(base, nrm(add(add(d, j.headFwd, -0.7), j.headUp, 0.2)), R * 0.36);
+        P(SPIKE, stick(base, tip, R * 0.12), hairM);
+      }
+    }
+    if (spec.hair.style === "bun" && hat !== "helm" && hat !== "caping") {
+      const b = add(add(j.head, j.headUp, R * 0.62), j.headFwd, -R * 0.78);
+      P(UNIT.sph, basis(b, j.headRight, j.headUp, j.headFwd, [R * 0.36, R * 0.36, R * 0.36]), hairM);
+    }
+  }
+  const onTop = (k: number) => add(j.head, j.headUp, R * k);
+  if (hat === "peci") P(G.peci, basis(onTop(0.82), j.headRight, j.headUp, j.headFwd), toon(hatC));
+  if (hat === "kerudung") {
+    P(kerudungGeo(R), headM, toon(hatC));
+    P(drapeGeo((DIM.torsoUp + 0.012) * s, (DIM.shoulderUp - 0.035) * s, 0.078 * s, 0.205 * s * (spec.belly ?? 1)), basis(j.pelvis, j.right, j.up, j.fwd), toon(hatC));
+  }
+  if (hat === "mahkota") {
+    const base = onTop(0.68);
+    P(CROWN, basis(base, j.headRight, j.headUp, j.headFwd, [R * 0.74, R * 0.3, R * 0.74]), toon(hatC2));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const c = add(add(add(base, j.headUp, R * 0.3), j.headRight, Math.sin(a) * R * 0.66), j.headFwd, Math.cos(a) * R * 0.66);
+      P(SPIKE, basis(c, j.headRight, j.headUp, j.headFwd, [R * 0.11, R * 0.24, R * 0.11]), toon(hatC2));
+    }
+    P(UNIT.sph, basis(add(add(base, j.headUp, R * 0.15), j.headFwd, R * 0.75), j.headRight, j.headUp, j.headFwd, [R * 0.07, R * 0.07, R * 0.05]), toon(hatC));
+  }
+  if (hat === "caping") P(CAPING, basis(onTop(0.86), j.headRight, j.headUp, j.headFwd, [R * 1.75, R * 0.55, R * 1.75]), toon(spec.hat?.color ?? "#d9be7c"));
+  if (hat === "topi" || hat === "helm") {
+    const k = hat === "helm" ? 1.13 : 1.09;
+    P(UNIT.half, basis(add(j.head, j.headUp, R * 0.04), j.headRight, j.headUp, j.headFwd, [R * k, R * k * 0.98, R * k]), toon(hatC));
+    if (hat === "topi") P(BRIM, basis(add(add(j.head, j.headUp, R * 0.1), j.headFwd, R * 0.9), j.headRight, j.headUp, j.headFwd, [R * 0.62, R * 0.05, R * 0.7]), toon(hatC2 === "#e2b54a" ? hatC : hatC2));
+    else {
+      P(UNIT.cyl, basis(add(j.head, j.headUp, R * 0.02), j.headRight, j.headUp, j.headFwd, [R * 1.26, R * 0.05, R * 1.26]), toon(hatC));
+      P(UNIT.box, basis(add(j.head, j.headUp, R * 1.08), j.headRight, j.headUp, j.headFwd, [R * 0.16, R * 0.14, R * 1.5]), toon(hatC));
+    }
+  }
+  // lanyard card on the chest (flat card at the widest part of the bean, a hair off the surface)
+  if (spec.lanyard && mats.card) {
+    const v = 0.08;
+    const z = beanR(v) * j.torsoHalf[2] + 0.007 * s;
+    const c = add(add(j.torso, j.up, v * j.torsoHalf[1]), j.fwd, z);
+    P(G.card, basis(c, j.right, j.up, j.fwd), mats.card, false);
+  }
+  // arms
+  for (const side of ["L", "R"] as const) {
+    const sh = side === "L" ? j.shL : j.shR, el = side === "L" ? j.elbowL : j.elbowR, wr = side === "L" ? j.wristL : j.wristR;
+    const ar = DIM.armR * s, fr = DIM.foreR * s, hr = DIM.handR * s;
+    P(UNIT.sph, basis(sh, j.right, j.up, j.fwd, [ar * 1.12, ar * 1.12, ar * 1.12]), sleeve);
+    if (spec.shirt.long) {
+      P(UNIT.cyl, stick(sh, el, ar), sleeve);
+      P(UNIT.sph, basis(el, j.right, j.up, j.fwd, [ar * 0.98, ar * 0.98, ar * 0.98]), sleeve);
+      P(UNIT.cyl, stick(el, lerp3(el, wr, 0.62), fr * 1.12), sleeve);
+      P(UNIT.cyl, stick(lerp3(el, wr, 0.5), wr, fr * 0.9), skin);
+    } else {
+      P(UNIT.cyl, stick(sh, lerp3(sh, el, 0.7), ar * 1.12), sleeve);
+      P(UNIT.cyl, stick(sh, el, ar * 0.86), skin);
+      P(UNIT.sph, basis(el, j.right, j.up, j.fwd, [ar * 0.86, ar * 0.86, ar * 0.86]), skin);
+      P(UNIT.cyl, stick(el, wr, fr), skin);
+    }
+    P(UNIT.sph, basis(wr, j.right, j.up, j.fwd, [hr, hr, hr]), skin);
+    // the pointing finger grows out of the hand (fingerK 0..1 from the pose blend); drawn last with fixed keys so
+    // adding it never renumbers the other parts
+    const fk = side === "L" ? pose.fingerLk ?? (pose.fingerL ? 1 : 0) : pose.fingerRk ?? (pose.fingerR ? 1 : 0);
+    if (fk > 0.02) {
+      const d = nrm(sub(wr, el));
+      const a = add(wr, d, hr * 0.5), b = add(wr, d, hr * 0.5 + (hr * 0.5 + 0.06 * s) * fk);
+      const r = 0.019 * s * Math.min(1, 0.4 + fk);
+      fingers.push(<M key={`f${side}0`} g={UNIT.cyl} m={stick(a, b, r)} material={skin} />);
+      fingers.push(<M key={`f${side}1`} g={UNIT.sph} m={basis(b, j.right, j.up, j.fwd, [r, r, r])} material={skin} />);
+    }
+  }
+  // legs + shoes
+  const yaw = Math.atan2(j.fwd[0], j.fwd[2]);
+  for (const side of ["L", "R"] as const) {
+    const hp = side === "L" ? j.hipL : j.hipR, kn = side === "L" ? j.kneeL : j.kneeR, an = side === "L" ? j.ankleL : j.ankleR;
+    const lr = DIM.legR * s, srr = DIM.shinR * s;
+    P(UNIT.sph, basis(hp, j.right, j.up, j.fwd, [lr, lr, lr]), legs);
+    P(UNIT.cyl, stick(hp, kn, lr), legs);
+    P(UNIT.sph, basis(kn, j.right, j.up, j.fwd, [lr * 0.95, lr * 0.95, lr * 0.95]), legs);
+    P(UNIT.cyl, stick(kn, an, srr), legs);
+    const sp = (pose.splay ?? 0.25) * (side === "L" ? 1 : -1) * 0.5;
+    const fy = yaw + sp;
+    const fwdF: V3 = [Math.sin(fy), 0, Math.cos(fy)];
+    const rightF: V3 = [Math.cos(fy), 0, -Math.sin(fy)];
+    const groundY = an[1] - DIM.ankle * s;
+    const c = add(an, fwdF, 0.035 * s);
+    P(UNIT.box, basis([c[0], groundY + 0.012 * s, c[2]], rightF, [0, 1, 0], fwdF, [0.13 * s, 0.024 * s, 0.205 * s]), soleM);
+    P(UNIT.half, basis([c[0], groundY + 0.022 * s, c[2]], rightF, [0, 1, 0], fwdF, [0.064 * s, 0.072 * s, 0.1 * s]), shoeM);
+  }
+
+  return (
+    <group position={at} rotation={[0, rotY, 0]}>
+      {parts}
+      {fingers}
+    </group>
+  );
+};
+
+const SPIKE = (() => { const g = new CylinderGeometry(0, 1, 1, 8, 1); g.translate(0, 0.5, 0); return g; })();
+
+==== 21513 project/src/kits/negeri/Stage.tsx
+// NEGERI Stage — warm late-afternoon light for a clean low-poly game world (forked from the CERDIK/BEDAH Stage).
+// One warm sun with soft shadows, a sky/ground hemisphere fill, a flat sky dome with a few soft cumulus, light haze.
+// Chain: MSAA scene → NaN guard → GTAO (contact shadows) → (depth of field on near shots) → neutral tone map → light
+// grade → SMAA. Render profile (src/core/render/kualitas.ts): "hemat" leaves out GTAO and the depth of field.
+// Deliberately NO bloom, no lens flare, no vignette, no grain (house taste: flat real colours, clean light).
+
+import React, { useLayoutEffect, useMemo } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import {
+  BackSide, Color, DirectionalLight, FogExp2, HalfFloatType, HemisphereLight, Mesh, NeutralToneMapping, Object3D,
+  PerspectiveCamera, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
+} from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { BokehPass } from "three/examples/jsm/postprocessing/BokehPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import type { Shot, V3 } from "./cam.ts";
+import { efekBerat, pasangSMAA } from "../../core/render/kualitas.ts";
+import { useSmaaSiap } from "../../core/render/smaaSiap.ts";
+
+export type Look = {
+  /** direction TOWARD the sun */
+  sun: { dir: V3; color: string; intensity: number };
+  hemi: { sky: string; ground: string; intensity: number };
+  fog: { color: string; density: number };
+  sky: { zenith: string; horizon: string; cover: number; cloud: string; shade: string };
+  exposure: number;
+  ao: number;
+  grade: { contrast: number; sat: number; tint: string };
+  // ---- HD layer (all optional: the klasik looks leave them out = off)
+  /** second, shadowless light from behind the subject: the warm edge that lifts people and roofs off the ground */
+  rim?: { dir: V3; color: string; intensity: number };
+  /** image-based light from the (frozen) sky dome: soft sky bounce + reflections on glass, water, plastic; 0 = off */
+  env?: number;
+  /** colour of the sun's halo in the sky and on the cloud edges */
+  glow?: string;
+  /** split toning: RGB offsets added to the shadows / the highlights */
+  split?: { shadow: V3; high: V3 };
+  /** 0..1: a pale band between horizon and zenith (a real sky, never one flat ramp) */
+  skyMid?: number;
+};
+
+/** Render layer for far scenery (ranges): the camera draws it, GTAO skips it (far walls read as occluded → black). */
+export const FX_LAYER = 1;
+/** Aerial-perspective colours for the far ranges, refreshed from the current look every frame. */
+export const HAZE = { far: new Color("#a9b4c8"), near: new Color("#8f9cb0"), foot: new Color("#e9d8c0") };
+
+/** Late afternoon (≈ 16:30): warm low sun from the front-right, soft blue fill. */
+export const SORE: Look = {
+  sun: { dir: [0.62, 0.5, 0.6], color: "#ffe3c0", intensity: 2.9 },
+  hemi: { sky: "#cfe0f2", ground: "#a59a6a", intensity: 1.35 },
+  fog: { color: "#e6e0cc", density: 0.0017 },
+  sky: { zenith: "#5b9bd8", horizon: "#f2e2c4", cover: 0.26, cloud: "#fffaf2", shade: "#e6dde0" },
+  exposure: 1.0,
+  ao: 0.9,
+  grade: { contrast: 0.1, sat: 1.02, tint: "#fffaf3" },
+};
+/** Morning (≈ 07:00): low clean sun from the front-left, cool fill. */
+export const PAGI: Look = {
+  sun: { dir: [-0.62, 0.42, 0.58], color: "#fff0da", intensity: 2.7 },
+  hemi: { sky: "#d6e5f4", ground: "#9aa070", intensity: 1.4 },
+  fog: { color: "#e7ecee", density: 0.0016 },
+  sky: { zenith: "#68a6df", horizon: "#f1ece0", cover: 0.22, cloud: "#ffffff", shade: "#e3e6ec" },
+  exposure: 1.0, ao: 0.9,
+  grade: { contrast: 0.08, sat: 1.0, tint: "#fbfcff" },
+};
+/** Midday: high sun, short shadows, bright. */
+export const SIANG: Look = {
+  sun: { dir: [0.28, 0.88, 0.36], color: "#fffaf0", intensity: 2.6 },
+  hemi: { sky: "#d5e6f6", ground: "#a3a070", intensity: 1.45 },
+  fog: { color: "#e3eaee", density: 0.0014 },
+  sky: { zenith: "#4f93d6", horizon: "#dbe9f2", cover: 0.3, cloud: "#ffffff", shade: "#e2e7ee" },
+  exposure: 0.98, ao: 0.85,
+  grade: { contrast: 0.08, sat: 1.02, tint: "#ffffff" },
+};
+/** Night: moonlight + a bright blue fill (kept readable: the delivery scan rejects near-black frames); windows glow warm. */
+export const MALAM: Look = {
+  sun: { dir: [-0.45, 0.62, 0.5], color: "#c4d2ff", intensity: 1.15 },
+  hemi: { sky: "#4a619a", ground: "#2e3446", intensity: 1.75 },
+  fog: { color: "#2f3d60", density: 0.0022 },
+  sky: { zenith: "#18264a", horizon: "#435a8a", cover: 0.14, cloud: "#5a6d96", shade: "#43557c" },
+  exposure: 1.55, ao: 0.75,
+  grade: { contrast: 0.06, sat: 0.95, tint: "#eef2ff" },
+};
+/** v1.12 looks (story.json "look": "klasik"). */
+export const LOOKS: Record<string, Look> = { sore: SORE, pagi: PAGI, siang: SIANG, malam: MALAM };
+
+// ------------------------------------------------------------------ HD looks (default)
+/**
+ * Golden hour (≈ 17:00) — the series' own "sore", made cinematic: a low warm sun raking from the side (long soft
+ * shadows, every roof and plank shows its form), cool sky bounce in the shade from the IBL, a warm rim from behind,
+ * warm haze in depth, a 3-stop sky. Still bright and saturated: a cheerful game world, not a moody film.
+ */
+export const SORE_HD: Look = {
+  sun: { dir: [0.7, 0.3, 0.64], color: "#ffcb98", intensity: 3.8 },
+  hemi: { sky: "#9dbbe6", ground: "#7a6a45", intensity: 0.5 },
+  fog: { color: "#efdcc0", density: 0.0016 },
+  sky: { zenith: "#3f7cc6", horizon: "#ffd8a6", cover: 0.24, cloud: "#fff4e4", shade: "#d9c9cc" },
+  exposure: 1.02,
+  ao: 1.0,
+  grade: { contrast: 0.16, sat: 1.0, tint: "#ffffff" },
+  rim: { dir: [-0.6, 0.4, -0.7], color: "#ffd6a6", intensity: 1.3 },
+  env: 0.55,
+  glow: "#ffc98e",
+  split: { shadow: [-0.025, 0.0, 0.04], high: [0.016, 0.006, -0.014] },
+  skyMid: 0.7,
+};
+export const PAGI_HD: Look = {
+  ...PAGI,
+  sun: { dir: [-0.7, 0.42, 0.56], color: "#ffe6c8", intensity: 3.2 },
+  hemi: { sky: "#c5dbf2", ground: "#8c9268", intensity: 0.8 },
+  sky: { ...PAGI.sky, zenith: "#4c8fd4", horizon: "#f6e6cf" },
+  grade: { contrast: 0.12, sat: 1.04, tint: "#fbfcff" },
+  rim: { dir: [0.55, 0.45, -0.7], color: "#fff0dc", intensity: 1.0 },
+  env: 0.55, glow: "#ffe2b8", split: { shadow: [-0.015, 0.0, 0.025], high: [0.012, 0.006, -0.008] }, skyMid: 0.6,
+};
+export const SIANG_HD: Look = {
+  ...SIANG,
+  sun: { dir: [0.4, 0.82, 0.4], color: "#fff6e6", intensity: 3.1 },
+  hemi: { sky: "#c4dbf4", ground: "#93946a", intensity: 0.85 },
+  sky: { ...SIANG.sky, zenith: "#3d84d0" },
+  grade: { contrast: 0.12, sat: 1.05, tint: "#ffffff" },
+  rim: { dir: [-0.5, 0.5, -0.7], color: "#fffaf0", intensity: 0.8 },
+  env: 0.55, glow: "#fff4dc", split: { shadow: [-0.012, 0.0, 0.02], high: [0.008, 0.004, -0.006] }, skyMid: 0.55,
+};
+export const MALAM_HD: Look = {
+  ...MALAM,
+  rim: { dir: [0.5, 0.5, -0.7], color: "#a8c0ff", intensity: 0.7 },
+  env: 0.35, glow: "#8fa6d8", split: { shadow: [-0.01, 0.0, 0.02], high: [0.01, 0.006, 0.0] }, skyMid: 0.25,
+};
+/** HD looks by time of day (story.json "look": "hd", the default). */
+export const LOOKS_HD: Record<string, Look> = { sore: SORE_HD, pagi: PAGI_HD, siang: SIANG_HD, malam: MALAM_HD };
+
+
+const SkyShader = {
+  uniforms: {
+    uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uSunDir: { value: new Vector3(0, 1, 0) },
+    uCover: { value: 0.5 }, uCloud: { value: new Color() }, uShade: { value: new Color() }, uTime: { value: 0 },
+    uGlow: { value: new Color("#fff5e0") }, uMid: { value: 0 }, uHd: { value: 0 },
+  },
+  vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform float uCover; uniform vec3 uCloud; uniform vec3 uShade; uniform float uTime;
+    uniform vec3 uGlow; uniform float uMid; uniform float uHd;
+    varying vec3 vDir;
+    float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
+    float dens(vec2 p){
+      float base = 0.58 * vn(p * vec2(0.5, 0.62)) + 0.30 * vn(p * 1.05 + 7.3) + 0.12 * vn(p * 2.3 + 3.1);
+      float bil = 0.0, a = 0.5; vec2 q = p * 2.6;
+      for (int i = 0; i < 3; i++){ bil += a * abs(2.0 * vn(q) - 1.0); q = q * 2.07 + vec2(3.7, 1.3); a *= 0.5; }
+      return base - bil * 0.2 + 0.07;
+    }
+    void main(){
+      vec3 d = normalize(vDir);
+      float h = max(d.y, 0.0);
+      float tz = 1.0 - exp(-h * 3.2);
+      vec3 c = mix(uHorizon, uZenith, tz);
+      // HD: three stops (warm horizon → pale band → blue zenith), a warm haze line at the horizon, the sun's halo
+      vec3 mid = mix(uZenith, vec3(0.6, 0.78, 0.96), 0.6); // clear pale blue (linear): warm → pale blue → deep blue, never lilac-grey
+      vec3 c3 = tz < 0.42 ? mix(uHorizon, mid, tz / 0.42) : mix(mid, uZenith, (tz - 0.42) / 0.58);
+      c = mix(c, c3, uMid);
+      vec3 sd = normalize(uSunDir);
+      float cs = max(dot(d, sd), 0.0);
+      c = mix(c, uHorizon * 1.06 + vec3(0.03, 0.02, 0.0), exp(-h * 16.0) * 0.6 * uHd);
+      c += uGlow * (0.18 * pow(cs, 6.0) + 0.35 * pow(cs, 120.0)) * uHd;
+      if (d.y > 0.0) {
+        vec2 p = d.xz / (d.y + 0.3) * 2.2 + vec2(uTime * 0.01, uTime * 0.003);
+        float n = dens(p);
+        float cov = 1.0 - uCover;
+        // crisp-edged (game-like) cloud masses, two flat tones: lit top, shaded belly
+        float a = smoothstep(cov, cov + 0.03, n);
+        if (a > 0.0) {
+          vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * 0.25;
+          float lit = step(dens(p + toSun), n + 0.02);
+          vec3 cc = mix(uShade, uCloud, lit);
+          // HD: cloud edges toward the sun catch its colour
+          cc += uGlow * 0.3 * pow(cs, 3.0) * lit * uHd;
+          a *= smoothstep(0.02, 0.12, d.y);
+          c = mix(c, cc, a);
+        }
+      }
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+};
+
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uTint: { value: new Color("#fff") }, uContrast: { value: 0.1 }, uSat: { value: 1 }, uSplitLo: { value: new Vector3() }, uSplitHi: { value: new Vector3() } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; uniform vec3 uTint; uniform float uContrast; uniform float uSat; uniform vec3 uSplitLo; uniform vec3 uSplitHi; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      c.rgb *= uTint;
+      c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), uContrast);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, uSat);
+      c.rgb += uSplitLo * (1.0 - l) * (1.0 - l) + uSplitHi * l * l;
+      gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0);
+    }`,
+};
+
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() { vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0); gl_FragColor = vec4(clamp(c.rgb, 0.0, 32.0), 1.0); }`,
+};
+
+export const Stage: React.FC<{ shot: Shot; look: Look; t: number; children: React.ReactNode }> = ({ shot, look, t, children }) => {
+  const { gl, scene, camera, size } = useThree();
+
+  const rig = useMemo(() => {
+    const target = new Object3D();
+    const sun = new DirectionalLight("#fff", 3);
+    sun.target = target;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.radius = 3;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.025;
+    const hemi = new HemisphereLight("#fff", "#444", 1);
+    const uniforms = Object.fromEntries(Object.entries(SkyShader.uniforms).map(([k, v]) => [k, { value: (v.value as { clone?: () => unknown }).clone ? (v.value as { clone: () => unknown }).clone() : v.value }]));
+    const sky = new Mesh(new SphereGeometry(1, 48, 24), new ShaderMaterial({ ...SkyShader, uniforms, side: BackSide, depthWrite: false, fog: false }));
+    sky.frustumCulled = false;
+    sky.renderOrder = -10;
+    const rimTarget = new Object3D();
+    const rim = new DirectionalLight("#fff", 0);
+    rim.target = rimTarget;
+    rim.castShadow = false;
+    // image-based light: the same sky, frozen (no cloud drift → no shimmer), baked into a PMREM only when the look changes
+    const envUniforms = Object.fromEntries(Object.entries(SkyShader.uniforms).map(([k, v]) => [k, { value: (v.value as { clone?: () => unknown }).clone ? (v.value as { clone: () => unknown }).clone() : v.value }]));
+    const envSky = new Mesh(sky.geometry, new ShaderMaterial({ ...SkyShader, uniforms: envUniforms, side: BackSide, depthWrite: false }));
+    envSky.scale.setScalar(50);
+    const envScene = new Scene();
+    envScene.add(envSky);
+    return { target, sun, hemi, sky, rim, rimTarget, envSky, envScene, env: { key: "", rt: null as WebGLRenderTarget | null, pm: null as PMREMGenerator | null } };
+  }, []);
+  useLayoutEffect(() => () => { rig.env.rt?.dispose(); rig.env.pm?.dispose(); }, [rig]);
+
+  const chain = useMemo(() => {
+    const w = size.width, h = size.height;
+    const rt = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 8 });
+    const composer = new EffectComposer(gl, rt);
+    composer.setPixelRatio(1);
+    composer.setSize(w, h);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new ShaderPass(SanitizeShader));
+    // "hemat" profile: no ambient occlusion, no depth of field (the two heaviest passes)
+    const berat = efekBerat();
+    const gtao = berat ? new GTAOPass(scene, camera, w, h) : null;
+    if (gtao) {
+      gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.3, thickness: 1.0, scale: 1.0, samples: 16, distanceFallOff: 1.0, screenSpaceRadius: false });
+      // denoise radius in pixels: scaled with the frame so the 1.5× HD render gets the same softness
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6 * Math.max(1, Math.max(w, h) / 1920), rings: 2, samples: 16 });
+      // far scenery (FX_LAYER) is left out of the AO pass: GTAO reads a wall hundreds of metres away as occluded
+      const r = gtao.render.bind(gtao) as (...a: unknown[]) => void;
+      (gtao as unknown as { render: (...a: unknown[]) => void }).render = (...a: unknown[]) => { camera.layers.disable(FX_LAYER); try { r(...a); } finally { camera.layers.enable(FX_LAYER); } };
+      composer.addPass(gtao);
+    }
+    // HD: a gentle depth of field on the near shots (the host / a citizen sharp, the far set and the grass at the lens
+    // soft) — off on wide / aerial / orbit shots. Its depth pass skips the far ranges (they read as background: max blur).
+    const dof = berat ? new BokehPass(scene, camera, { focus: 8, aperture: 0, maxblur: 0.006 }) : null;
+    if (dof) {
+      const rd = dof.render.bind(dof) as (...a: unknown[]) => void;
+      (dof as unknown as { render: (...a: unknown[]) => void }).render = (...a: unknown[]) => { camera.layers.disable(FX_LAYER); try { rd(...a); } finally { camera.layers.enable(FX_LAYER); } };
+      dof.enabled = false;
+      composer.addPass(dof);
+    }
+    composer.addPass(new OutputPass());
+    const grade = new ShaderPass(GradeShader);
+    composer.addPass(grade);
+    const smaa = pasangSMAA(composer, w, h); // last pass: smooth edges at 1× (the profile's replacement for the 1.5× HD draw)
+    return { composer, gtao, dof, grade, smaa };
+  }, [gl, scene, camera, size.width, size.height]);
+  // SMAA's lookup textures load asynchronously: hold the frame until they are ready, then draw it again
+  useSmaaSiap(chain.smaa);
+
+  useLayoutEffect(() => {
+    gl.toneMapping = NeutralToneMapping;
+    gl.shadowMap.autoUpdate = false;
+  }, [gl]);
+
+  useFrame(() => {
+    const L = look;
+    const cam = camera as PerspectiveCamera;
+    cam.position.set(...shot.pos);
+    cam.up.set(Math.sin(shot.roll ?? 0), Math.cos(shot.roll ?? 0), 0);
+    cam.lookAt(...shot.target);
+    cam.fov = shot.fov;
+    cam.near = 0.08;
+    cam.far = 2000;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    cam.layers.enable(FX_LAYER);
+
+    const at = shot.shadowAt ?? shot.target;
+    const box = shot.shadowBox ?? 10;
+    const dir = new Vector3(...L.sun.dir).normalize();
+    rig.target.position.set(...at);
+    rig.target.updateMatrixWorld();
+    rig.sun.position.set(at[0] + dir.x * 80, at[1] + dir.y * 80, at[2] + dir.z * 80);
+    rig.sun.color.set(L.sun.color);
+    rig.sun.intensity = L.sun.intensity;
+    const sc = rig.sun.shadow.camera;
+    sc.left = -box; sc.right = box; sc.top = box; sc.bottom = -box;
+    sc.near = 1;
+    sc.far = 200;
+    sc.updateProjectionMatrix();
+    rig.sun.updateMatrixWorld();
+    rig.hemi.color.set(L.hemi.sky);
+    rig.hemi.groundColor.set(L.hemi.ground);
+    rig.hemi.intensity = L.hemi.intensity;
+    // rim: from behind the subject, no shadows
+    const rimI = L.rim?.intensity ?? 0;
+    rig.rim.visible = rimI > 0;
+    if (L.rim && rimI > 0) {
+      const rd = new Vector3(...L.rim.dir).normalize();
+      rig.rimTarget.position.set(...at);
+      rig.rimTarget.updateMatrixWorld();
+      rig.rim.position.set(at[0] + rd.x * 60, at[1] + rd.y * 60, at[2] + rd.z * 60);
+      rig.rim.color.set(L.rim.color);
+      rig.rim.intensity = rimI;
+      rig.rim.updateMatrixWorld();
+    }
+    // environment light from the sky (rebuilt only when the sky itself changes)
+    const glow = L.glow ?? "#fff5e0", mid = L.skyMid ?? 0, hdSky = L.env ? 1 : 0;
+    if (L.env && L.env > 0) {
+      const key = [mid.toFixed(2), L.sky.zenith, L.sky.horizon, L.sky.cloud, L.sky.shade, glow, L.sky.cover.toFixed(2), ...L.sun.dir.map((x) => x.toFixed(2))].join("|");
+      if (key !== rig.env.key) {
+        const eu = (rig.envSky.material as ShaderMaterial).uniforms;
+        eu.uZenith.value.set(L.sky.zenith); eu.uHorizon.value.set(L.sky.horizon); eu.uSunDir.value.copy(dir);
+        eu.uCover.value = L.sky.cover; eu.uCloud.value.set(L.sky.cloud); eu.uShade.value.set(L.sky.shade);
+        eu.uGlow.value.set(glow); eu.uMid.value = mid; eu.uHd.value = 1; eu.uTime.value = 0;
+        rig.env.pm ??= new PMREMGenerator(gl);
+        const old = rig.env.rt;
+        rig.env.rt = rig.env.pm.fromScene(rig.envScene, 0, 0.1, 200);
+        old?.dispose();
+        rig.env.key = key;
+      }
+      scene.environment = rig.env.rt!.texture;
+      scene.environmentIntensity = L.env;
+    } else scene.environment = null;
+    // far ranges: the sky's own colours, pushed toward the zenith (aerial perspective), the nearer ridge darker
+    const zen = new Color(L.sky.zenith), hor = new Color(L.sky.horizon), fogC = new Color(L.fog.color);
+    HAZE.far.copy(hor).lerp(zen, 0.38).lerp(new Color("#a3abbd"), 0.25).multiplyScalar(0.95);
+    HAZE.near.copy(hor).lerp(zen, 0.5).lerp(new Color("#7f8c84"), 0.35).multiplyScalar(0.8);
+    HAZE.foot.copy(fogC).lerp(hor, 0.5);
+
+    const fog = scene.fog as FogExp2 | null;
+    if (!fog) scene.fog = new FogExp2(L.fog.color, L.fog.density);
+    else { fog.color.set(L.fog.color); fog.density = L.fog.density; }
+
+    rig.sky.position.copy(cam.position);
+    rig.sky.scale.setScalar(cam.far * 0.9);
+    rig.sky.updateMatrixWorld();
+    const su = (rig.sky.material as ShaderMaterial).uniforms;
+    su.uZenith.value.set(L.sky.zenith);
+    su.uHorizon.value.set(L.sky.horizon);
+    su.uSunDir.value.copy(dir);
+    su.uCover.value = L.sky.cover;
+    su.uCloud.value.set(L.sky.cloud);
+    su.uShade.value.set(L.sky.shade);
+    su.uTime.value = t;
+    su.uGlow.value.set(glow);
+    su.uMid.value = mid;
+    su.uHd.value = hdSky;
+
+    gl.toneMappingExposure = L.exposure;
+    const blur = chain.dof ? shot.blur ?? 0 : 0;
+    if (chain.dof) chain.dof.enabled = blur > 0;
+    if (chain.dof && blur > 0) {
+      const du = chain.dof.uniforms as unknown as Record<string, { value: number }>;
+      du.focus.value = Math.hypot(shot.pos[0] - shot.target[0], shot.pos[1] - shot.target[1], shot.pos[2] - shot.target[2]);
+      du.aperture.value = blur * 0.0006;
+      du.maxblur.value = 0.006 * blur;
+    }
+    if (chain.gtao) chain.gtao.blendIntensity = L.ao;
+    const g = chain.grade.uniforms;
+    g.uTint.value.set(L.grade.tint);
+    g.uContrast.value = L.grade.contrast;
+    g.uSat.value = L.grade.sat;
+    (g.uSplitLo.value as Vector3).set(...(L.split?.shadow ?? [0, 0, 0]));
+    (g.uSplitHi.value as Vector3).set(...(L.split?.high ?? [0, 0, 0]));
+    gl.shadowMap.needsUpdate = true;
+    chain.composer.render();
+  }, 1);
+
+  return (
+    <>
+      <primitive object={rig.target} />
+      <primitive object={rig.sun} />
+      <primitive object={rig.hemi} />
+      <primitive object={rig.rimTarget} />
+      <primitive object={rig.rim} />
+      <primitive object={rig.sky} />
+      {children}
+    </>
+  );
+};
+
+==== 20363 project/src/kits/negeri/ui/UI.tsx
+// NEGERI UI kit — flat "papan pengumuman" cards: cream paper, ink border, hard offset shadow, Indonesian red + deep
+// green accents. No gradients, no glows. Laid out on a 1080 × 1920 frame (portrait) or 1920 × 1080 (landscape);
+// important text stays out of the top 8 % and the bottom 16 % (platform UI).
+
+import React from "react";
+import { backOut, clamp01, outCubic } from "../math.ts";
+import { F_DISPLAY, F_TEXT } from "../fonts.ts";
+import { commentLayout } from "./layout.ts";
+
+export const C = { ink: "#1b1b1b", paper: "#fffaf0", red: "#d7263d", green: "#1f5f4a", leaf: "#2f9e5b", grey: "#6b675f" };
+export type Lay = { w: number; h: number; wide: boolean };
+const card = (extra: React.CSSProperties = {}): React.CSSProperties => ({ background: C.paper, border: `5px solid ${C.ink}`, borderRadius: 22, boxShadow: `8px 8px 0 ${C.ink}`, ...extra });
+/** in/out envelope: 0 → 1 (eased in over `inD`), back to 0 over `outD` before t1 */
+export const env = (t: number, t0: number, t1: number, inD = 0.3, outD = 0.2) => (t < t0 || t > t1 ? 0 : Math.min(clamp01((t - t0) / inD), clamp01((t1 - t) / outD)));
+const inOut = (t: number, t0: number, t1: number, inD: number, outD: number, c = 1.3) => (t < t1 - outD ? backOut(clamp01((t - t0) / inD), c) : env(t, t0, t1, inD, outD));
+
+// ------------------------------------------------------------------ icons
+export const IconPerson: React.FC<{ size: number; color: string; plus?: boolean }> = ({ size, color, plus }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48"><circle cx="20" cy="15" r="8.5" fill={color} /><path d="M5 42c0-9 6.5-15 15-15s15 6 15 15z" fill={color} />{plus && <path d="M37 10v14M30 17h14" stroke={color} strokeWidth="5" strokeLinecap="round" />}</svg>
+);
+export const IconChat: React.FC<{ size: number; color: string }> = ({ size, color }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48"><path d="M6 9h36v24H20l-9 8v-8H6z" fill={color} /><path d="M13 18h22M13 25h14" stroke="#fffaf0" strokeWidth="4" strokeLinecap="round" /></svg>
+);
+export const IconHeart: React.FC<{ size: number; color: string }> = ({ size, color }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48"><path d="M24 42S5 30 5 17.5C5 11 10 6 16 6c3.6 0 6.4 1.9 8 4.6C25.6 7.9 28.4 6 32 6c6 0 11 5 11 11.5C43 30 24 42 24 42z" fill={color} /></svg>
+);
+const IconHammer: React.FC<{ size: number; color: string }> = ({ size, color }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48"><path d="M8 14l12-8 8 6-4 4 18 18-6 6-18-18-4 4z" fill={color} /></svg>
+);
+
+// ------------------------------------------------------------------ day chip + country
+export const DayChip: React.FC<{ t: number; day: number; country: string; at: number; L: Lay }> = ({ t, day, country, at, L }) => {
+  const a = clamp01((t - at) / 0.35);
+  if (a <= 0) return null;
+  const x = (1 - backOut(a, 1.2)) * -460;
+  const top = L.wide ? 92 : 168;
+  return (
+    <div style={{ position: "absolute", left: 48 + x, top, display: "flex", alignItems: "stretch" }}>
+      <div style={{ ...card({ borderRadius: "22px 0 0 22px", boxShadow: "none" }), background: C.red, color: "#fff", padding: "6px 22px 4px", display: "flex", alignItems: "baseline", gap: 12, borderRight: "none" }}>
+        <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 34, letterSpacing: 2 }}>HARI</span>
+        <span style={{ fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 72, lineHeight: 1 }}>{day}</span>
+      </div>
+      <div style={{ ...card({ borderRadius: "0 22px 22px 0" }), padding: "0 24px", display: "flex", alignItems: "center", maxWidth: 560 }}>
+        <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: country.length > 18 ? 28 : 34, color: C.green, letterSpacing: 0.5, whiteSpace: "nowrap" }}>{country.toUpperCase()}</span>
+      </div>
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ population counter (odometer digits, slide)
+const fmt = (n: number) => Math.round(n).toLocaleString("de-DE");
+/** value at time t: changes at most `hz` times per second; current + previous + slide phase */
+export const stepped = (f: (t: number) => number, t: number, hz = 10, slide = 0.08) => {
+  const k = Math.floor(t * hz);
+  return { cur: Math.round(f(k / hz)), prev: Math.round(f((k - 1) / hz)), ph: clamp01((t - k / hz) / slide) };
+};
+const Digits: React.FC<{ cur: string; prev: string; ph: number; size: number; color: string }> = ({ cur, prev, ph, size, color }) => {
+  const n = Math.max(cur.length, prev.length);
+  const c = cur.padStart(n, " "), p = prev.padStart(n, " ");
+  const e = outCubic(ph);
+  return (
+    <div style={{ display: "flex", height: size * 1.05, overflow: "hidden", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: size, lineHeight: 1.05, color, fontVariantNumeric: "tabular-nums" }}>
+      {Array.from(c).map((ch, i) => {
+        const w = ch === "." ? size * 0.28 : ch === " " ? 0 : size * 0.6;
+        if (ch === p[i] || e >= 1) return <span key={i} style={{ width: w, textAlign: "center", display: "inline-block" }}>{ch}</span>;
+        return (
+          <span key={i} style={{ width: w, position: "relative", display: "inline-block", textAlign: "center" }}>
+            <span style={{ position: "absolute", left: 0, right: 0, top: (1 - e) * size * 1.05 }}>{ch}</span>
+            <span style={{ position: "absolute", left: 0, right: 0, top: -e * size * 1.05 }}>{p[i]}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+export const Counter: React.FC<{ t: number; at: number; value: { cur: number; prev: number; ph: number }; big: number; L: Lay }> = ({ t, at, value, big, L }) => {
+  const a = clamp01((t - at) / 0.35);
+  if (a <= 0) return null;
+  const left = 48 + (1 - backOut(a, 1.2)) * -460, top = L.wide ? 210 : 290;
+  const w = 520, h = 150, sc = 1 + big * (L.wide ? 0.75 : 0.95);
+  const cx = L.w / 2, cy = L.wide ? 470 : 760;
+  const x = left + (cx - (w * sc) / 2 - left) * big, y = top + (cy - (h * sc) / 2 - top) * big;
+  return (
+    <div style={{ position: "absolute", left: x, top: y, width: w, height: h, transform: `scale(${sc})`, transformOrigin: "0 0" }}>
+      <div style={{ ...card(), width: w, height: h, boxSizing: "border-box", padding: "14px 24px", display: "flex", alignItems: "center", gap: 18 }}>
+        <div style={{ width: 84, height: 84, borderRadius: 18, background: C.green, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}><IconPerson size={60} color="#fffaf0" /></div>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 30, letterSpacing: 2.5, color: C.red }}>POPULASI</span>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <Digits cur={fmt(value.cur)} prev={fmt(value.prev)} ph={value.ph} size={68} color={C.ink} />
+            <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 32, color: C.ink }}>warga</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ rule cards
+export const RuleCards: React.FC<{ t: number; t0: number; t1: number; rules: { icon: "follow" | "comment"; small: string; big: string }[]; L: Lay }> = ({ t, t0, t1, rules, L }) => (
+  <>
+    {rules.map((r, i) => {
+      const s = t0 + i * 0.3;
+      const a = env(t, s, t1, 0.35, 0.22);
+      if (a <= 0) return null;
+      const inn = inOut(t, s, t1, 0.35, 0.22);
+      const x = L.wide ? 1080 + (1 - inn) * 900 : 60 + (1 - inn) * -760, y = (L.wide ? 300 : 470) + i * 178;
+      return (
+        <div key={i} style={{ position: "absolute", left: x, top: y, ...card({ width: 760, height: 148, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 24, padding: "0 26px" }) }}>
+          <div style={{ width: 96, height: 96, borderRadius: 20, background: r.icon === "follow" ? C.red : C.green, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+            {r.icon === "follow" ? <IconPerson size={70} color="#fffaf0" plus /> : <IconChat size={70} color="#fffaf0" />}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 30, letterSpacing: 2, color: C.grey }}>{r.small}</span>
+            <span style={{ fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 62, lineHeight: 1, color: C.ink }}>{r.big}</span>
+          </div>
+        </div>
+      );
+    })}
+  </>
+);
+
+// ------------------------------------------------------------------ comment cards (the first is the winner)
+export type Comment = { handle: string; text: string; likes: string; avatar: string; ago: string };
+export const CommentCards: React.FC<{ t: number; t0: number; t1: number; comments: Comment[]; L: Lay }> = ({ t, t0, t1, comments, L }) => {
+  const g = commentLayout(comments, L.wide);
+  const left = L.wide ? 1000 : 70;
+  const a = env(t, t0, t1, 0.32, 0.2);
+  if (a <= 0) return null;
+  const inn = t < t1 - 0.2 ? backOut(clamp01((t - t0) / 0.32), 1.4) : 1;
+  const c = comments[0];
+  const b = env(t, t0 + 0.3, t1, 0.3, 0.2), innB = t < t1 - 0.2 ? backOut(clamp01((t - t0 - 0.3) / 0.3), 1.3) : 1;
+  return (
+    <>
+      <div style={{ position: "absolute", left, top: g.top + (1 - inn) * 90, width: g.W, opacity: Math.min(1, a * 1.5), transform: `scale(${0.9 + 0.1 * inn})`, transformOrigin: "50% 100%", ...card({ boxSizing: "border-box", padding: "26px 30px 24px" }) }}>
+        <div style={{ position: "absolute", top: -26, right: 34, background: C.red, color: "#fff", fontFamily: F_TEXT, fontWeight: 800, fontSize: 28, letterSpacing: 2, padding: "6px 18px", borderRadius: 14, border: `4px solid ${C.ink}` }}>KOMEN TERATAS</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <div style={{ width: 74, height: 74, borderRadius: 37, background: c.avatar, border: `4px solid ${C.ink}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 42, color: "#fff", flex: "none" }}>{c.handle.replace("@", "").charAt(0).toUpperCase()}</div>
+          <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 38, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: g.W - 300 }}>{c.handle}</span>
+          <span style={{ fontFamily: F_TEXT, fontWeight: 700, fontSize: 30, color: C.grey, whiteSpace: "nowrap" }}>· {c.ago}</span>
+        </div>
+        <div style={{ fontFamily: F_DISPLAY, fontWeight: 600, fontSize: g.size, lineHeight: 1.08, color: C.ink, margin: "16px 0 14px 4px" }}>{c.text}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <IconHeart size={40} color={C.red} />
+          <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 32, color: C.ink }}>{c.likes}</span>
+          <span style={{ fontFamily: F_TEXT, fontWeight: 700, fontSize: 30, color: C.grey, marginLeft: 22 }}>Balas</span>
+        </div>
+      </div>
+      {g.others > 0 && b > 0 && (
+        <div style={{ position: "absolute", left: left + 30, top: g.othersTop + (1 - innB) * 60, width: g.W - 60, opacity: Math.min(1, b * 1.5), ...card({ boxSizing: "border-box", padding: "16px 22px", borderRadius: 18, boxShadow: `6px 6px 0 ${C.ink}` }) }}>
+          {comments.slice(1, 3).map((o, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, height: 66 }}>
+              <div style={{ width: 46, height: 46, borderRadius: 23, background: o.avatar, border: `3px solid ${C.ink}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 26, color: "#fff", flex: "none" }}>{o.handle.replace("@", "").charAt(0).toUpperCase()}</div>
+              <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 26, color: C.grey, whiteSpace: "nowrap" }}>{o.handle}</span>
+              <span style={{ fontFamily: F_DISPLAY, fontWeight: 600, fontSize: 34, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flex: 1 }}>{o.text}</span>
+              <IconHeart size={28} color={C.red} />
+              <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 26, color: C.ink, whiteSpace: "nowrap" }}>{o.likes}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ build card (progress by stage)
+export const BuildCard: React.FC<{ t: number; t0: number; t1: number; name: string; by?: string; label: string; p: number; steps: string[]; L: Lay }> = ({ t, t0, t1, name, by, label, p, steps, L }) => {
+  const a = env(t, t0, t1, 0.3, 0.2);
+  if (a <= 0) return null;
+  const inn = inOut(t, t0, t1, 0.3, 0.2, 1.2);
+  const done = p >= 1;
+  const W = L.wide ? 860 : 940, left = L.wide ? 60 : 70, top = L.wide ? 640 : 1265;
+  return (
+    <div style={{ position: "absolute", left, top: top + (1 - inn) * 380, width: W, ...card({ boxSizing: "border-box", padding: "22px 30px 26px" }) }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div style={{ width: 64, height: 64, borderRadius: 16, background: done ? C.leaf : C.red, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}><IconHammer size={44} color="#fffaf0" /></div>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 26, letterSpacing: 2.5, color: C.grey }}>{done ? "SELESAI DIBANGUN" : "MEMBANGUN"}</span>
+          <span style={{ fontFamily: F_DISPLAY, fontWeight: 700, fontSize: name.length > 16 ? 46 : 58, lineHeight: 1, color: C.ink, whiteSpace: "nowrap" }}>{name}</span>
+        </div>
+        <span style={{ marginLeft: "auto", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 56, color: done ? C.leaf : C.ink, fontVariantNumeric: "tabular-nums" }}>{Math.round(p * 100)}%</span>
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
+        {steps.map((s, i) => {
+          const f = clamp01(p * steps.length - i);
+          return <div key={i} style={{ flex: 1, height: 26, borderRadius: 8, border: `4px solid ${C.ink}`, background: "#e8e1d2", overflow: "hidden" }}><div style={{ width: `${f * 100}%`, height: "100%", background: done ? C.leaf : C.green }} /></div>;
+        })}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
+        <span style={{ fontFamily: F_TEXT, fontWeight: 800, fontSize: 30, color: C.ink }}>{label}</span>
+        {by ? <span style={{ fontFamily: F_TEXT, fontWeight: 700, fontSize: 30, color: C.grey }}>request {by}</span> : null}
+      </div>
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ speech bubble / caption card
+/** Words in a caption: ALL-CAPS words (≥ 2 letters) are the punch words, in red. */
+const Words: React.FC<{ text: string }> = ({ text }) => (
+  <>{text.split(/(\s+)/).map((w, i) => (/^[^a-z]*[A-Z]{2,}[^a-z]*$/.test(w) ? <span key={i} style={{ color: C.red }}>{w}</span> : <React.Fragment key={i}>{w}</React.Fragment>))}</>
+);
+export const Bubble: React.FC<{ text: string; x: number; y: number; w: number; tail?: number | null; scale?: number; size: number }> = ({ text, x, y, w, tail, scale = 1, size }) => (
+  <div style={{ position: "absolute", left: x, top: y, width: w, transform: `scale(${scale})`, transformOrigin: tail != null ? `${tail - x}px 100%` : "50% 50%" }}>
+    <div style={{ ...card({ borderRadius: 34, padding: "18px 28px 20px", boxSizing: "border-box", textAlign: "center" }), fontFamily: F_DISPLAY, fontWeight: 700, fontSize: size, lineHeight: 1.06, color: C.ink }}><Words text={text} /></div>
+    {tail != null && (
+      <svg width="70" height="60" viewBox="0 0 70 60" style={{ position: "absolute", left: tail - x - 35, top: "calc(100% - 6px)" }}>
+        <path d="M10 0 L35 52 L56 0 Z" fill={C.paper} stroke={C.ink} strokeWidth="5" strokeLinejoin="round" />
+        <rect x="6" y="-6" width="56" height="9" fill={C.paper} />
+      </svg>
+    )}
+  </div>
+);
+
+// ------------------------------------------------------------------ labels
+export const Tag: React.FC<{ t: number; t0: number; t1: number; text: string; top: number }> = ({ t, t0, t1, text, top }) => {
+  const a = env(t, t0, t1, 0.25, 0.2);
+  if (a <= 0) return null;
+  const s = inOut(t, t0, t1, 0.25, 0.2, 1.4);
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center" }}>
+      <div style={{ transform: `scale(${s})`, background: C.green, color: "#fff", border: `5px solid ${C.ink}`, borderRadius: 18, boxShadow: `7px 7px 0 ${C.ink}`, padding: "8px 26px 10px", fontFamily: F_TEXT, fontWeight: 800, fontSize: 40, letterSpacing: 2 }}>{text}</div>
+    </div>
+  );
+};
+/** a commenter's handle over a citizen's head */
+export const NameTag: React.FC<{ text: string; x: number; y: number; a: number }> = ({ text, x, y, a }) => (
+  <div style={{ position: "absolute", left: x, top: y, transform: `translate(-50%, -100%) scale(${0.6 + 0.4 * a})`, opacity: a, background: C.paper, border: `4px solid ${C.ink}`, borderRadius: 14, padding: "4px 14px 6px", fontFamily: F_TEXT, fontWeight: 800, fontSize: 30, color: C.ink, whiteSpace: "nowrap", boxShadow: `4px 4px 0 ${C.ink}` }}>{text}</div>
+);
+export const Zzz: React.FC<{ t: number; x: number; y: number; a: number }> = ({ t, x, y, a }) => (
+  <>
+    {[0, 1, 2].map((i) => {
+      const ph = (t / 1.5 + i / 3) % 1;
+      return <div key={i} style={{ position: "absolute", left: x - 30 - ph * 90 + i * 4, top: y - ph * 110, opacity: Math.sin(Math.PI * ph) * a, fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 52 + ph * 30, color: "#ffffff", WebkitTextStroke: `9px ${C.ink}`, paintOrder: "stroke fill" }}>z</div>;
+    })}
+  </>
+);
+export const Title: React.FC<{ t: number; t0: number; t1: number; text: string; sub: string; L: Lay }> = ({ t, t0, t1, text, sub, L }) => {
+  const a = env(t, t0, t1, 0.35, 0.25);
+  if (a <= 0) return null;
+  const s = inOut(t, t0, t1, 0.35, 0.25, 1.3);
+  return (
+    <div style={{ position: "absolute", left: L.wide ? 1000 : 0, right: L.wide ? 60 : 0, top: L.wide ? 300 : 480, display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
+      <div style={{ transform: `scale(${s})`, ...card({ padding: "14px 36px 18px" }), fontFamily: F_DISPLAY, fontWeight: 700, fontSize: text.length > 16 ? 64 : 80, color: C.green, whiteSpace: "nowrap" }}>{text}</div>
+      <div style={{ opacity: a, background: C.red, color: "#fff", border: `5px solid ${C.ink}`, borderRadius: 16, padding: "8px 24px 10px", fontFamily: F_TEXT, fontWeight: 800, fontSize: 36, letterSpacing: 1.5 }}>{sub}</div>
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ CTA
+export const CTA: React.FC<{ t: number; t0: number; line: string; button: string; sub: string; L: Lay }> = ({ t, t0, line, button, sub, L }) => {
+  const a = clamp01((t - t0) / 0.32), b = clamp01((t - t0 - 0.28) / 0.32), c = clamp01((t - t0 - 0.5) / 0.3);
+  if (a <= 0) return null;
+  return (
+    <div style={{ position: "absolute", left: L.wide ? 980 : 0, right: L.wide ? 40 : 0, top: L.wide ? 250 : 455, display: "flex", flexDirection: "column", alignItems: "center", gap: 34 }}>
+      <div style={{ transform: `scale(${backOut(a, 1.3)})`, ...card({ padding: "18px 40px 22px" }), fontFamily: F_DISPLAY, fontWeight: 700, fontSize: line.length > 20 ? 64 : 80, color: C.ink, whiteSpace: "nowrap" }}>{line}</div>
+      <div style={{ transform: `scale(${b > 0 ? backOut(b, 1.8) : 0})`, background: C.red, color: "#fff", border: `6px solid ${C.ink}`, borderRadius: 30, boxShadow: `10px 10px 0 ${C.ink}`, padding: "10px 56px 16px", display: "flex", alignItems: "center", gap: 22 }}>
+        <IconChat size={84} color="#fffaf0" />
+        <span style={{ fontFamily: F_DISPLAY, fontWeight: 700, fontSize: 118, lineHeight: 1 }}>{button}</span>
+      </div>
+      <div style={{ opacity: c, transform: `translateY(${(1 - outCubic(c)) * 20}px)`, background: C.green, color: "#fff", border: `5px solid ${C.ink}`, borderRadius: 16, padding: "8px 24px 10px", fontFamily: F_TEXT, fontWeight: 800, fontSize: 36, letterSpacing: 1 }}>{sub}</div>
+    </div>
+  );
+};
+
+==== 27732 project/src/kits/negeri/world/World.tsx
+// NEGERI world — terrain, rice field, river, mountains, trees, roads, the flag and the host's first tent, the
+// settlement (instanced tents / houses that grow with the population), standing and rising buildings, named houses.
+// Everything is a pure function of time + the plan's world data.
+
+import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
+import { FX_LAYER, HAZE } from "../Stage.tsx";
+import { HD_DETAIL, withDetail } from "./surface.ts";
+import { backOut, outCubic, rng, type V3 } from "../math.ts";
+import { box, boxOn, bushGeo, coconutGeo, cone, cyl, houseRoofGeo, merge, prism, rockGeo, roundTreeGeo, tentGeo } from "./geo.ts";
+import { LOTS, MAP, TENT_RANK, TOTAL_TENTS, TREES, type Lot } from "./map.ts";
+import { Building, glassMat, WMAT } from "./Building.tsx";
+import { BUILDINGS, type BuildingDef } from "../../../negeri/buildings.ts";
+
+export { WMAT };
+
+// ------------------------------------------------------------------ terrain
+const flatZone = (x: number, z: number) => x > -120 && x < 160 && z > -190 && z < 110;
+const heightAt = (x: number, z: number) => {
+  const S = MAP.sawah;
+  if (x > S.x0 + 2 && x < S.x1 - 0.5 && z > S.z0 && z < S.z1) return -0.22;
+  if (flatZone(x, z)) return 0;
+  const ex = Math.max(0, -120 - x, x - 160), ez = Math.max(0, -190 - z, z - 110);
+  const e = Math.hypot(ex, ez);
+  const n = Math.sin(x * 0.031) * Math.cos(z * 0.027) + 0.5 * Math.sin(x * 0.071 + z * 0.05);
+  return Math.min(1, e / 70) ** 1.6 * (10 + 8 * n) + e * 0.05;
+};
+const Terrain: React.FC<{ hd: boolean }> = ({ hd }) => {
+  const geo = useMemo(() => {
+    const g = new PlaneGeometry(1000, 1000, 200, 200).toNonIndexed();
+    g.rotateX(-Math.PI / 2);
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+    const r = rng(9);
+    const col = new Float32Array(p.count * 3);
+    const greens = ["#8cbf5a", "#84b852", "#93c562", "#88bb57"].map((c) => new Color(c));
+    const far = new Color("#7aa86a");
+    for (let i = 0; i < p.count; i += 3) {
+      const cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
+      const c = greens[Math.floor(r() * greens.length)].clone();
+      if (cy > 0.5) c.lerp(far, Math.min(1, cy / 20));
+      if (cy < -0.05) c.set("#7f9a5a");
+      for (let v = 0; v < 3; v++) { col[(i + v) * 3] = c.r; col[(i + v) * 3 + 1] = c.g; col[(i + v) * 3 + 2] = c.b; }
+    }
+    g.setAttribute("color", new Float32BufferAttribute(col, 3));
+    g.deleteAttribute("uv");
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  // HD: one smooth surface (indexed → smooth normals: the hills stop reading as facets, no per-triangle checker), a
+  // calmer, deeper base green; patches, clumps and blades are painted by the ground shader (surface.ts)
+  const geoHd = useMemo(() => {
+    const g = new PlaneGeometry(1000, 1000, 200, 200);
+    g.rotateX(-Math.PI / 2);
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+    const col = new Float32Array(p.count * 3);
+    const base = new Color("#7aa84a"), far = new Color("#6f9c5c"), wet = new Color("#7f9a5a");
+    const c = new Color();
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      c.copy(base);
+      if (y > 0.5) c.lerp(far, Math.min(1, y / 22));
+      if (y < -0.05) c.copy(wet);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute("color", new Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  return hd ? <mesh geometry={geoHd} material={GROUND} receiveShadow /> : <mesh geometry={geo} material={WMAT} receiveShadow />;
+};
+const GROUND = withDetail(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.6 }), "ground");
+
+const roadMat = withDetail(new MeshStandardMaterial({ color: "#d9bf91", roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), "dirt");
+const Roads: React.FC = () => (
+  <>
+    {MAP.roads.map((r, i) => (
+      <mesh key={i} position={[(r.x0 + r.x1) / 2, 0.012 + i * 0.002, (r.z0 + r.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={roadMat} receiveShadow>
+        <planeGeometry args={[r.x1 - r.x0, r.z1 - r.z0]} />
+      </mesh>
+    ))}
+  </>
+);
+
+const River: React.FC = () => {
+  const R = MAP.river;
+  const banks = useMemo(() => merge([
+    box([R.x1 - R.x0, 0.1, 1.4], [0, 0.05, R.z0 - 0.5], "#d6c79c"),
+    box([R.x1 - R.x0, 0.1, 1.4], [0, 0.05, R.z1 + 0.5], "#d6c79c"),
+  ]), [R]);
+  return (
+    <>
+      <mesh position={[0, 0.035, (R.z0 + R.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[R.x1 - R.x0, R.z1 - R.z0 + 0.4]} />
+        <meshStandardMaterial color="#6fb5cc" roughness={0.3} metalness={0} />
+      </mesh>
+      <mesh geometry={banks} material={WMAT} receiveShadow />
+    </>
+  );
+};
+
+const Sawah: React.FC = () => {
+  const { dikes, tufts, water } = useMemo(() => {
+    const S = MAP.sawah;
+    const x0 = S.x0 + 4, x1 = S.x1 - 1, z0 = -130, z1 = 56;
+    const parts: BufferGeometry[] = [];
+    const cw = 7.5, cd = 6;
+    for (let x = x1; x > x0; x -= cw) parts.push(box([0.5, 0.36, z1 - z0], [x, -0.04, (z0 + z1) / 2], "#89a95a"));
+    for (let z = z1; z > z0; z -= cd) parts.push(box([x1 - x0, 0.36, 0.5], [(x0 + x1) / 2, -0.04, z], "#89a95a"));
+    const r = rng(5);
+    const pts: Matrix4[] = [];
+    const q = new Quaternion(), sv = new Vector3();
+    for (let x = x1 - 0.55; x > x0; x -= 0.66) for (let z = z1 - 0.55; z > z0; z -= 0.66) {
+      const lx = (x1 - x) % cw, lz = (z1 - z) % cd;
+      if (lx < 0.5 || lz < 0.5) continue;
+      const s = 0.85 + r() * 0.4;
+      sv.set(s, s, s);
+      q.setFromAxisAngle(new Vector3(0, 1, 0), r() * 6);
+      pts.push(new Matrix4().compose(new Vector3(x + (r() - 0.5) * 0.1, -0.12, z + (r() - 0.5) * 0.1), q, sv));
+    }
+    const tg = new ConeGeometry(0.09, 0.42, 4, 1, true);
+    tg.translate(0, 0.21, 0);
+    return { dikes: merge(parts), tufts: { geo: tg, m: pts }, water: { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 } };
+  }, []);
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const im = ref.current!;
+    tufts.m.forEach((m, i) => im.setMatrixAt(i, m));
+    im.instanceMatrix.needsUpdate = true;
+    im.computeBoundingSphere();
+  }, [tufts]);
+  return (
+    <>
+      <mesh position={[water.x, -0.1, water.z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[water.w, water.d]} />
+        <meshStandardMaterial color="#a9cfc0" roughness={0.35} metalness={0} />
+      </mesh>
+      <mesh geometry={dikes} material={WMAT} receiveShadow castShadow />
+      <instancedMesh ref={ref} args={[tufts.geo, undefined, tufts.m.length]} castShadow={false} receiveShadow>
+        <meshStandardMaterial color="#79bb45" roughness={0.9} flatShading side={DoubleSide} />
+      </instancedMesh>
+    </>
+  );
+};
+
+const Mountains: React.FC<{ hd: boolean }> = ({ hd }) => {
+  const geo = useMemo(() => {
+    const r = rng(31);
+    const one = (rt: number, rb: number, h: number, pos: V3, color: string, seg: number) => {
+      const g = new CylinderGeometry(rt, rb, h, seg, 3).toNonIndexed();
+      const p = g.getAttribute("position");
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        if (y > -h / 2 + 1 && y < h / 2 - 1) { p.setX(i, p.getX(i) * (0.92 + 0.16 * Math.abs(Math.sin(p.getX(i) * 0.05 + y)))); p.setZ(i, p.getZ(i) * (0.92 + 0.16 * Math.abs(Math.cos(p.getZ(i) * 0.05)))); }
+      }
+      g.translate(pos[0], pos[1] + h / 2, pos[2]);
+      const c = new Color(color);
+      const col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i += 3) { const k = 0.94 + r() * 0.1; for (let v = 0; v < 3; v++) { col[(i + v) * 3] = c.r * k; col[(i + v) * 3 + 1] = c.g * k; col[(i + v) * 3 + 2] = c.b * k; } }
+      g.setAttribute("color", new Float32BufferAttribute(col, 3));
+      g.deleteAttribute("uv");
+      return g;
+    };
+    return merge([
+      one(16, 230, 105, [-80, -5, -700], "#6f9178", 11),
+      one(4, 190, 70, [230, -5, -620], "#7c9d82", 9),
+      one(6, 220, 60, [-380, -5, -520], "#80a084", 9),
+      one(3, 160, 70, [420, -5, -300], "#86a688", 8),
+      one(3, 150, 55, [-330, -5, 280], "#86a688", 8),
+      one(3, 190, 70, [260, -5, 380], "#86a688", 8),
+      one(3, 170, 60, [-60, -5, 470], "#86a688", 8),
+    ]);
+  }, []);
+  // HD: the same hills as rounded, shaded masses (many segments, smooth normals, shoulders from noise) instead of
+  // 8–11-sided cones; the fog gives them their depth
+  const geoHd = useMemo(() => {
+    const one = (rt: number, rb: number, h: number, pos: V3, color: string, seed: number) => {
+      const g = new CylinderGeometry(rt, rb, h, 72, 10);
+      const p = g.getAttribute("position");
+      const c = new Color(color), top = new Color(color).multiplyScalar(1.12), col = new Float32Array(p.count * 3), tc = new Color();
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), u = (y + h / 2) / h;
+        const a = Math.atan2(z, x);
+        const sh = 1 + 0.12 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 7 + seed * 2.3) + 0.04 * Math.sin(a * 13 + seed * 0.7);
+        // dome profile: steep shoulders, rounded top
+        const rr = (rb + (rt - rb) * Math.pow(u, 0.62)) * sh * (1 - 0.15 * u * u);
+        const len = Math.hypot(x, z) || 1;
+        p.setX(i, (x / len) * rr); p.setZ(i, (z / len) * rr);
+        p.setY(i, y * (1 - 0.05 * Math.sin(a * 5 + seed)));
+        tc.copy(c).lerp(top, u);
+        col[i * 3] = tc.r; col[i * 3 + 1] = tc.g; col[i * 3 + 2] = tc.b;
+      }
+      g.translate(pos[0], pos[1] + h / 2, pos[2]);
+      g.setAttribute("color", new Float32BufferAttribute(col, 3));
+      g.deleteAttribute("uv");
+      g.computeVertexNormals();
+      return g;
+    };
+    return merge([
+      one(30, 230, 105, [-80, -5, -700], "#5f8a62", 1),
+      one(14, 190, 70, [230, -5, -620], "#6a9370", 2),
+      one(16, 220, 60, [-380, -5, -520], "#6f9874", 3),
+      one(10, 160, 70, [420, -5, -300], "#759c78", 4),
+      one(10, 150, 55, [-330, -5, 280], "#759c78", 5),
+      one(10, 190, 70, [260, -5, 380], "#759c78", 6),
+      one(10, 170, 60, [-60, -5, 470], "#759c78", 7),
+    ]);
+  }, []);
+  return hd ? <mesh geometry={geoHd} material={HILL} /> : <mesh geometry={geo} material={WMAT} />;
+};
+const HILL = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.5 });
+
+// ------------------------------------------------------------------ distant ranges (HD)
+/**
+ * Two smooth ridges far beyond the hills (aerial perspective): coloured from the current sky (Stage fills HAZE every
+ * frame), the nearer one darker, both melting into haze at their feet. Not fogged (they would vanish): the haze is
+ * painted in. On FX_LAYER: GTAO reads a wall that far as fully occluded and paints it black.
+ */
+const Ranges: React.FC = () => {
+  const objs = useMemo(() => {
+    const layer = (r: number, base: number, amp: number, seed: number, near: number) => {
+      const N = 900, pos: number[] = [], hv: number[] = [], idx: number[] = [];
+      const R = rng(seed), ph = Array.from({ length: 6 }, () => R() * 6.28);
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, a = u * Math.PI * 2;
+        // broad ridges + shoulders; periodic around the ring
+        const n = 0.5 + 0.22 * Math.sin(a * 3 + ph[0]) + 0.14 * Math.sin(a * 7 + ph[1]) + 0.08 * Math.sin(a * 13 + ph[2]) + 0.05 * Math.sin(a * 29 + ph[3]) + 0.025 * Math.sin(a * 61 + ph[4]);
+        const h = base + amp * Math.pow(Math.max(0, n), 1.5) * 1.8;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pos.push(x, -30, z, x, h, z);
+        hv.push(0, 1);
+        if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      }
+      const g = new BufferGeometry();
+      g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+      g.setAttribute("hv", new Float32BufferAttribute(hv, 1));
+      g.setIndex(idx);
+      const m = new ShaderMaterial({
+        uniforms: { uFar: { value: HAZE.far }, uNear: { value: HAZE.near }, uFoot: { value: HAZE.foot }, uNearK: { value: near } },
+        vertexShader: `attribute float hv; varying float vH; varying float vY; void main(){ vH = hv; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform vec3 uFar; uniform vec3 uNear; uniform vec3 uFoot; uniform float uNearK; varying float vH; varying float vY;
+          void main(){
+            vec3 body = mix(uFar, uNear, uNearK);
+            float foot = 1.0 - smoothstep(-10.0, 60.0, vY);
+            vec3 c = mix(body, uFoot, foot * 0.8);
+            gl_FragColor = vec4(c, 1.0);
+            #include <colorspace_fragment>
+          }`,
+        depthWrite: true, fog: false,
+      });
+      return { g, m };
+    };
+    return [layer(1450, 30, 150, 101, 0), layer(1050, 10, 85, 202, 1)];
+  }, []);
+  return <>{objs.map((o, i) => <mesh key={i} geometry={o.g} material={o.m} frustumCulled={false} renderOrder={-5} onUpdate={(m) => m.layers.set(FX_LAYER)} />)}</>;
+};
+
+// ------------------------------------------------------------------ grass tufts (HD)
+/**
+ * Real little grass tufts on the open lawns around the plaza (where nearly every shot is framed): 4 blades each,
+ * 6–14 cm, normals pointing up so they light like the ground they grow from (no dark backfaces), base = ground
+ * green, tips lighter and warmer. No shadows cast (no acne, no cost). Kept off roads, the river, the sawah, every
+ * dwelling lot and every footprint standing in this film (buildings, named houses, mats): nothing pokes through a floor.
+ */
+const tuftGeo = (() => {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const base = new Color("#557d30"), tip = new Color("#93b850");
+  for (let b = 0; b < 6; b++) {
+    const a = b * 1.05 + 0.3, lean = 0.12 + (b % 3) * 0.06, w = 0.1;
+    const cx = Math.cos(a), cz = Math.sin(a), px = -cz, pz = cx;
+    const ox = cx * 0.06 * (b % 3), oz = cz * 0.06 * (b % 3);
+    const v = [[ox - px * w / 2, 0, oz - pz * w / 2], [ox + px * w / 2, 0, oz + pz * w / 2], [ox + cx * lean, 1, oz + cz * lean]];
+    v.forEach((q, i) => { pos.push(q[0], q[1], q[2]); nor.push(0, 1, 0); const c = i < 2 ? base : tip; col.push(c.r, c.g, c.b); });
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  return g;
+})();
+const TUFT = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: DoubleSide, envMapIntensity: 0.6 });
+export type Clear = { x: number; z: number; w: number; d: number; yaw: number };
+const Grass: React.FC<{ clear: Clear[] }> = ({ clear }) => {
+  const key = JSON.stringify(clear);
+  const im = useMemo(() => {
+    const X0 = -42, X1 = 52, Z0 = -42, Z1 = 44, C = 0.5;
+    const nx = Math.ceil((X1 - X0) / C), nz = Math.ceil((Z1 - Z0) / C);
+    const block = new Uint8Array(nx * nz);
+    const mark = (x: number, z: number, w: number, d: number, yaw: number, pad: number) => {
+      const r = Math.hypot(w, d) / 2 + pad, cs = Math.cos(yaw), sn = Math.sin(yaw);
+      for (let i = Math.max(0, Math.floor((x - r - X0) / C)); i <= Math.min(nx - 1, Math.ceil((x + r - X0) / C)); i++)
+        for (let j = Math.max(0, Math.floor((z - r - Z0) / C)); j <= Math.min(nz - 1, Math.ceil((z + r - Z0) / C)); j++) {
+          const dx = X0 + (i + 0.5) * C - x, dz = Z0 + (j + 0.5) * C - z;
+          const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+          if (Math.abs(lx) < w / 2 + pad && Math.abs(lz) < d / 2 + pad) block[i * nz + j] = 1;
+        }
+    };
+    for (const r of MAP.roads) mark((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, r.x1 - r.x0, r.z1 - r.z0, 0, 0.5);
+    // empty plots / slots keep their grass (no bare rectangles beside the host); what stands in this film is in `clear`
+    for (const l of LOTS) mark(l.pos[0], l.pos[2], 3.6, 3.6, l.rotY, 0.3);
+    for (const c of clear) mark(c.x, c.z, c.w, c.d, c.yaw, 0.6);
+    mark(MAP.flag[0], MAP.flag[2], 0.9, 0.9, 0, 0.1);
+    mark(MAP.tent.pos[0], MAP.tent.pos[2], 3.4, 3.4, MAP.tent.yaw, 0.2);
+    const r = rng(77);
+    const mats: Matrix4[] = [], cols: Color[] = [];
+    const q = new Quaternion(), up = new Vector3(0, 1, 0), sv = new Vector3(), pv = new Vector3();
+    const tint = new Color();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (block[i * nz + j]) continue;
+      for (let k = 0; k < 16; k++) {
+        const x = X0 + (i + r()) * C, z = Z0 + (j + r()) * C;
+        // thinner toward the edge of the patch so it never ends in a hard line
+        const e = Math.min(x - X0, X1 - x, z - Z0, Z1 - z);
+        if (r() > Math.min(1, e / 10)) continue;
+        if (heightAt(x, z) !== 0) continue;
+        const h = 0.035 + r() * 0.05, s = 0.6 + r() * 0.5;
+        q.setFromAxisAngle(up, r() * 6.28);
+        sv.set(s * h * 2.6, h, s * h * 2.6);
+        mats.push(new Matrix4().compose(pv.set(x, 0, z), q, sv));
+        const v = 0.82 + r() * 0.36;
+        cols.push(tint.setRGB(v * (0.97 + r() * 0.08), v, v * (0.9 + r() * 0.1)).clone());
+      }
+    }
+    const m = new InstancedMesh(tuftGeo, TUFT, mats.length);
+    mats.forEach((mm, i) => { m.setMatrixAt(i, mm); m.setColorAt(i, cols[i]); });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.castShadow = false;
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    return m;
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => () => im.dispose(), [im]);
+  return <primitive object={im} />;
+};
+
+// ------------------------------------------------------------------ instancing
+type Inst = { pos: V3; rotY: number; s?: number; color?: string; grow?: number };
+const Instanced: React.FC<{ geo: BufferGeometry; items: Inst[]; mat?: MeshStandardMaterial | THREE_Material; shadow?: boolean; cap?: number }> = ({ geo, items, mat = WMAT, shadow = true, cap }) => {
+  const ref = useRef<InstancedMesh>(null);
+  const tmp = useMemo(() => new Object3D(), []);
+  useLayoutEffect(() => {
+    const im = ref.current!;
+    im.count = items.length;
+    items.forEach((it, i) => {
+      const g = it.grow ?? 1;
+      const gy = g >= 1 ? 1 : g <= 0 ? 0.0001 : backOut(g, 1.5);
+      const gx = g >= 1 ? 1 : g <= 0 ? 0.0001 : 0.55 + 0.45 * outCubic(g * 1.3);
+      tmp.position.set(...it.pos);
+      tmp.rotation.set(0, it.rotY, 0);
+      const s = it.s ?? 1;
+      tmp.scale.set(s * gx, s * gy, s * gx);
+      tmp.updateMatrix();
+      im.setMatrixAt(i, tmp.matrix);
+      if (it.color) im.setColorAt(i, new Color(it.color));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
+  });
+  return <instancedMesh ref={ref} args={[geo, mat as MeshStandardMaterial, Math.max(1, cap ?? items.length)]} castShadow={shadow} receiveShadow frustumCulled={false} />;
+};
+type THREE_Material = import("three").Material;
+
+// house body without its glass (the glass is its own instanced mesh: it glows at night)
+const houseBody = () => {
+  const W = 3, D = 3, H = 2.1;
+  return merge([
+    boxOn([W + 0.16, 0.22, D + 0.16], [0, 0, 0], "#b9b1a4"),
+    boxOn([W, H, D], [0, 0.22, 0], "#ffffff"),
+    prism(D, 1.0, 0.02, [W / 2 - 0.01, 0.22 + H, 0], "#ffffff", [0, Math.PI / 2, 0]),
+    prism(D, 1.0, 0.02, [-W / 2 + 0.01, 0.22 + H, 0], "#ffffff", [0, Math.PI / 2, 0]),
+    boxOn([0.78, 1.55, 0.06], [-0.55, 0.22, D / 2 + 0.01], "#6b4a33"),
+    boxOn([0.92, 0.08, 0.08], [-0.55, 1.77, D / 2 + 0.02], "#f2ede4"),
+    boxOn([0.9, 0.75, 0.05], [0.75, 0.98, D / 2 + 0.01], "#f2ede4"),
+    boxOn([0.04, 0.6, 0.07], [0.75, 1.055, D / 2 + 0.035], "#f2ede4"),
+    boxOn([0.9, 0.12, 0.35], [-0.55, 0, D / 2 + 0.25], "#b9b1a4"),
+  ]);
+};
+const houseGlass = () => merge([
+  boxOn([0.74, 0.6, 0.06], [0.75, 1.055, D2 + 0.02], "#5d7a8c"),
+  boxOn([0.05, 0.6, 0.8], [1.5 + 0.01, 1.05, 0.2], "#5d7a8c"),
+]);
+const D2 = 1.5;
+
+const GEO = {
+  tent: tentGeo(), houseBody: houseBody(), houseGlass: houseGlass(), houseRoof: houseRoofGeo(),
+  coco: [coconutGeo(1), coconutGeo(2), coconutGeo(3)], round: [roundTreeGeo(4), roundTreeGeo(7)], bush: bushGeo(3), rock: rockGeo(2),
+};
+const TINT = withDetail(new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }), "paint");
+
+const Trees: React.FC = () => (
+  <>
+    {GEO.coco.map((g, v) => <Instanced key={"c" + v} geo={g} items={TREES.coco.filter((t) => t.v === v).map((t) => ({ pos: t.pos, rotY: t.rotY, s: t.s }))} />)}
+    {GEO.round.map((g, v) => <Instanced key={"r" + v} geo={g} items={TREES.round.filter((t) => t.v === v).map((t) => ({ pos: t.pos, rotY: t.rotY, s: t.s }))} />)}
+    <Instanced geo={GEO.bush} items={[{ pos: [-9.6, 0, -6.4], rotY: 0.3 }, { pos: [-9.2, 0, 9.4], rotY: 1.2, s: 0.8 }, { pos: [7.4, 0, 10.6], rotY: 2.0, s: 0.7 }, { pos: [-9.8, 0, 2.2], rotY: 0.6 }]} />
+    <Instanced geo={GEO.rock} items={[{ pos: [-3.6, 0, -6.8], rotY: 0.4 }, { pos: [3.8, 0, 6.6], rotY: 1.4, s: 0.7 }, { pos: [6.6, 0, -1.0], rotY: 2.4, s: 0.6 }]} />
+  </>
+);
+
+// ------------------------------------------------------------------ flag (bamboo pole, cloth in the country's colours)
+const FLAG_W = 1.35, FLAG_H = 0.9, POLE_H = 5.4;
+const Flag: React.FC<{ t: number; colors: [string, string] }> = ({ t, colors }) => {
+  const pole = useMemo(() => {
+    const parts: BufferGeometry[] = [];
+    const N = 9;
+    for (let i = 0; i < N; i++) {
+      const y0 = (POLE_H * i) / N, y1 = (POLE_H * (i + 1)) / N;
+      parts.push(cyl(0.048 - i * 0.002, 0.05 - i * 0.002, y1 - y0, [0, (y0 + y1) / 2, 0], i % 2 ? "#cdb46d" : "#c2a95f", 8));
+      parts.push(cyl(0.056 - i * 0.002, 0.056 - i * 0.002, 0.04, [0, y1, 0], "#a8904c", 8));
+    }
+    parts.push(boxOn([0.5, 0.18, 0.5], [0, 0, 0], "#bdb6aa"));
+    parts.push(cone(0.06, 0.16, [0, POLE_H + 0.08, 0], "#e9e2d0", 6));
+    return merge(parts);
+  }, []);
+  const cloth = useMemo(() => {
+    const g = new PlaneGeometry(FLAG_W, FLAG_H, 18, 6);
+    g.translate(FLAG_W / 2 + 0.05, 0, 0);
+    const p = g.getAttribute("position");
+    const col = new Float32Array(p.count * 3);
+    const a = new Color(colors[0]), b = new Color(colors[1]);
+    for (let i = 0; i < p.count; i++) { const c = p.getY(i) > 0 ? a : b; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute("color", new Float32BufferAttribute(col, 3));
+    return { g, base: Float32Array.from(p.array as Float32Array) };
+  }, [colors[0], colors[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const p = cloth.g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const x = cloth.base[i * 3], y = cloth.base[i * 3 + 1];
+    const u = Math.max(0, x - 0.05) / FLAG_W;
+    p.setZ(i, Math.sin(u * 5.2 - t * 6.0 + y * 0.8) * 0.11 * u);
+    p.setY(i, y - 0.05 * u * u);
+  }
+  p.needsUpdate = true;
+  cloth.g.computeVertexNormals();
+  return (
+    <group position={MAP.flag}>
+      <mesh geometry={pole} material={WMAT} castShadow receiveShadow />
+      <mesh geometry={cloth.g} position={[0, POLE_H - FLAG_H / 2 - 0.08, 0]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.85} side={DoubleSide} />
+      </mesh>
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ settlement
+/** When each lot appears (film seconds): before the roll the first n(from) stand, during it they follow the count. */
+export const lotAppear = (count: (t: number) => number, t0: number, t1: number) => {
+  const out = new Float64Array(LOTS.length).fill(Infinity);
+  const n0 = Math.round(count(t0 - 0.001));
+  for (let i = 0; i < Math.min(n0, LOTS.length); i++) out[i] = -1e9;
+  let i = n0;
+  for (let t = t0; t <= t1 + 0.01 && i < LOTS.length; t += 1 / 120) while (i < LOTS.length && count(t) >= i + 1) { out[i] = t; i++; }
+  return out;
+};
+export const Settlement: React.FC<{ appear: Float64Array; t: number; upgrade: number; night: boolean }> = ({ appear, t, upgrade, night }) => {
+  const grow = (i: number) => Math.min(1, Math.max(0, (t - appear[i]) / 0.3));
+  const tents: Inst[] = [], bodies: Inst[] = [], roofs: Inst[] = [], glass: Inst[] = [];
+  const upTo = upgrade * TOTAL_TENTS;
+  LOTS.forEach((d: Lot, i) => {
+    if (appear[i] > t) return;
+    const g = grow(i);
+    const isHouse = d.kind === "house" || TENT_RANK[i] < upTo;
+    if (!isHouse) { tents.push({ pos: d.pos, rotY: d.rotY, color: d.color, grow: g }); return; }
+    const s = d.kind === "house" ? 1 : 0.72;
+    bodies.push({ pos: d.pos, rotY: d.rotY, s, color: d.kind === "house" ? d.color : ["#f4e3c3", "#e3e6f2", "#f6d8d0", "#dfeee2"][i % 4], grow: g });
+    roofs.push({ pos: d.pos, rotY: d.rotY, s, color: d.kind === "house" ? d.roof : ["#c4553a", "#3f7f8f", "#b8743a"][i % 3], grow: g });
+    glass.push({ pos: d.pos, rotY: d.rotY, s, grow: g });
+  });
+  return (
+    <>
+      <Instanced geo={GEO.tent} items={tents} mat={TINT} cap={LOTS.length} />
+      <Instanced geo={GEO.houseBody} items={bodies} mat={TINT} cap={LOTS.length} />
+      <Instanced geo={GEO.houseRoof} items={roofs} mat={TINT} cap={LOTS.length} />
+      <Instanced key={night ? "n" : "d"} geo={GEO.houseGlass} items={glass} mat={glassMat(night)} shadow={false} cap={LOTS.length} />
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ the whole world
+export type WBuild = { id: string; def: BuildingDef; vars: Record<string, string>; pos: V3; yaw: number; start?: number; end?: number; appear?: number };
+export type WorldProps = {
+  t: number;
+  flag: [string, string];
+  appear: Float64Array;
+  upgrade: number;
+  night: boolean;
+  /** HD look (default) — false = the klasik flat world */
+  hd?: boolean;
+  builds: WBuild[];
+  /** footprints kept free of grass tufts (mats, props) besides the buildings */
+  clear?: Clear[];
+  /** wraps each building (QA tags) */
+  wrap?: (id: string, node: React.ReactNode) => React.ReactNode;
+  children?: React.ReactNode;
+};
+export const World: React.FC<WorldProps> = ({ t, flag, appear, upgrade, night, hd = true, builds, clear = [], wrap, children }) => {
+  HD_DETAIL.value = hd ? 1 : 0;
+  const grassClear = useMemo(() => [...clear, ...builds.map((b) => ({ x: b.pos[0], z: b.pos[2], w: b.def.size[0], d: b.def.size[1], yaw: b.yaw }))], [JSON.stringify(clear), builds]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+  <>
+    <Terrain hd={hd} />
+    <Roads />
+    <River />
+    <Sawah />
+    <Mountains hd={hd} />
+    {hd ? <Ranges /> : null}
+    {hd ? <Grass clear={grassClear} /> : null}
+    <Trees />
+    <Flag t={t} colors={flag} />
+    <group position={MAP.tent.pos} rotation={[0, MAP.tent.yaw, 0]}>
+      <mesh geometry={GEO.tent} material={tentMat} castShadow receiveShadow />
+    </group>
+    <Settlement appear={appear} t={t} upgrade={upgrade} night={night} />
+    {builds.map((b) => {
+      const node = <Building key={b.id} def={b.def} vars={b.vars} pos={b.pos} yaw={b.yaw} t={t} start={b.start} end={b.end} appear={b.appear} night={night} />;
+      return <React.Fragment key={b.id}>{wrap ? wrap(b.id, node) : node}</React.Fragment>;
+    })}
+    {children}
+  </>
+  );
+};
+const tentMat = withDetail(new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, color: "#e8743b" }), "paint");
+export const RUMAH_DEF = BUILDINGS.rumah;
+
+==== 22489 project/src/negeri/Film.tsx
+// NEGERI film renderer: draws a compiled Plan (compile.ts) — the country (settlement growing with the counter,
+// buildings rising stage by stage, named houses), the host and the citizens (poses, faces, talking on the voice),
+// the camera move of every shot, dissolves, and the 2D layer (day chip, counter, cards, speech bubbles, name tags).
+// Every frame is a pure function of the plan and the frame number.
+
+import React, { useEffect, useMemo, useState } from "react";
+import { AbsoluteFill, continueRender, delayRender, Html5Audio, staticFile, useCurrentFrame, useVideoConfig, type CalculateMetadataFunction } from "remotion";
+import { ThreeCanvas } from "@remotion/three";
+import { PCFShadowMap } from "three";
+import { LOOKS, LOOKS_HD, SORE, SORE_HD, Stage } from "../kits/negeri/Stage.tsx";
+import { project, type Shot } from "../kits/negeri/cam.ts";
+import { clamp01, hash, mix, mix3, smoother, sm, type V3 } from "../kits/negeri/math.ts";
+import { fontsReady } from "../kits/negeri/fonts.ts";
+import { Chibi, solveChibi, withHead } from "../kits/negeri/chibi/Chibi.tsx";
+import { HEAD_HAND, mixPose, POSES, SEATED_POSES, type Pose } from "../kits/negeri/chibi/rig.ts";
+import type { Expr } from "../kits/negeri/chibi/exprs.ts";
+import { lotAppear, World, type WBuild } from "../kits/negeri/world/World.tsx";
+import { dwellingsFor, upgradeFor } from "../kits/negeri/world/map.ts";
+import { BuildCard, Bubble, CommentCards, Counter, CTA, DayChip, NameTag, RuleCards, stepped, Tag, Title, Zzz, type Lay } from "../kits/negeri/ui/UI.tsx";
+import { QaProbe, qaNoOverlay, Solid } from "../core/qa/scene-qa.tsx";
+import { bandP, colW, freeOf } from "../kits/negeri/ui/layout.ts";
+import { BUILDINGS } from "./buildings.ts";
+import { resolveKind } from "./series.ts";
+import type { AKey, PActor, Plan, PShot } from "./types.ts";
+
+export type FilmProps = { plan: Plan; frames?: number[] };
+export const negeriMetadata: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.plan.duration * 60)) });
+export const negeriMetadata30: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.plan.duration * 30)) });
+export const negeriStillsMetadata: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, props.frames?.length ?? 1) });
+const DISSOLVE = 0.5;
+
+// ------------------------------------------------------------------ people
+export const blinkAt = (t: number, seed = 1) => { const period = 2.6 + (seed % 5) * 0.41; const ph = (t + seed * 1.37) % period; return ph < 0.05 ? 0.5 : ph < 0.11 ? 1 : ph < 0.16 ? 0.5 : 0; };
+/** lip flap on the spoken words (open while a word is spoken, pulsing per syllable) */
+export const mouthAt = (t: number, words: { t0: number; t1: number; w: string }[]) => {
+  for (const w of words) {
+    if (t < w.t0 - 0.02 || t > w.t1 + 0.02) continue;
+    const syl = Math.max(1, (w.w.match(/[aiueo]/gi) ?? []).length);
+    const k = (t - w.t0) / Math.max(0.05, w.t1 - w.t0);
+    return 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(2 * Math.PI * k * syl));
+  }
+  return 0;
+};
+const poseOf = (k: AKey, t: number, seed: number): Pose => {
+  const ph = t + seed * 1.7;
+  switch (k.pose) {
+    case "talk": return POSES.talk(ph * 4.2);
+    case "wave": return POSES.wave(ph * 7);
+    case "cheer": return POSES.cheer(ph * 5.5);
+    case "clap": return POSES.clap(ph * 13);
+    case "queue": return POSES.queue(ph * 2);
+    case "eat": return POSES.eat(ph * 3);
+    case "sitTalk": return POSES.sitTalk(ph * 4);
+    case "sitEat": return POSES.sitEat(ph * 3);
+    case "argue": return POSES.argue(k.target ?? [0, 1, 1.5], ph * 3);
+    case "point": return POSES.point(k.target ?? [-1.4, 0.9, 0.8]);
+    case "present": return POSES.present(k.target ?? [-1.4, 0.9, 0.8]);
+    default: return (POSES[k.pose] as () => Pose)();
+  }
+};
+type Live = { pose: Pose; pos: V3; yaw: number; expr: Expr; open: number; key: AKey; seated: boolean };
+const liveActor = (a: PActor, t: number, words: Plan["words"]): Live | null => {
+  let ki = -1;
+  for (let i = 0; i < a.keys.length; i++) if (t >= a.keys[i].t - 1e-4) ki = i;
+  if (ki < 0) return null;
+  const k = a.keys[ki];
+  if (k.gone) return null;
+  const withHand = (p: Pose, kk: AKey) => (HEAD_HAND[kk.pose] ? withHead(a.spec, p, HEAD_HAND[kk.pose]!) : p);
+  let pose = withHand(poseOf(k, t, a.seed), k);
+  const prev = a.keys[ki - 1];
+  // blend from the previous pose over 0.25 s when the person did not move (a move happens on a cut)
+  if (prev && !prev.gone && t - k.t < 0.25 && Math.hypot(prev.pos[0] - k.pos[0], prev.pos[1] - k.pos[1], prev.pos[2] - k.pos[2]) < 0.01 && SEATED_POSES.has(prev.pose) === SEATED_POSES.has(k.pose))
+    pose = mixPose(withHand(poseOf(prev, t, a.seed), prev), pose, smoother((t - k.t) / 0.25));
+  const seated = SEATED_POSES.has(k.pose);
+  if (!seated) pose = { ...pose, pelvis: [pose.pelvis[0], pose.pelvis[1] + 0.004 * Math.sin(t * 2.4 + a.seed), pose.pelvis[2]] };
+  const open = a.host ? mouthAt(t, words) : k.chatter ? 0.5 + 0.5 * Math.sin(t * 11 + a.seed * 2) : k.expr === "sleep" ? 0.5 + 0.5 * Math.sin(t * 2.2 + a.seed) : 0;
+  return { pose, pos: k.pos, yaw: k.yaw, expr: k.expr, open, key: k, seated };
+};
+
+const Phone: React.FC<{ s: number }> = ({ s }) => (
+  <group position={[0, 0.655 * s, 0.31 * s]} rotation={[-0.75, 0, 0]} scale={[s, s, s]}>
+    <mesh castShadow><boxGeometry args={[0.086, 0.15, 0.014]} /><meshStandardMaterial color="#22262b" roughness={0.5} /></mesh>
+    <mesh position={[0, 0, 0.0075]}><planeGeometry args={[0.074, 0.132]} /><meshBasicMaterial color="#e9f1f4" /></mesh>
+  </group>
+);
+const Bowl: React.FC<{ at: V3; s: number }> = ({ at, s }) => (
+  <group position={at} scale={[s, s, s]}>
+    <mesh castShadow position={[0, 0.028, 0]}><cylinderGeometry args={[0.075, 0.048, 0.056, 16]} /><meshStandardMaterial color="#e9e4da" roughness={0.6} /></mesh>
+    <mesh position={[0, 0.056, 0]}><sphereGeometry args={[0.066, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#ffffff" roughness={0.8} /></mesh>
+  </group>
+);
+const Tikar: React.FC<{ pos: V3; yaw: number }> = ({ pos, yaw }) => (
+  <group position={pos} rotation={[0, yaw, 0]}>
+    <mesh position={[0, 0.012, 0]} receiveShadow><boxGeometry args={[2.0, 0.024, 1.3]} /><meshStandardMaterial color="#c9a45c" roughness={1} /></mesh>
+    {[-0.6, 0, 0.6].map((x) => <mesh key={x} position={[x, 0.025, 0]} receiveShadow><boxGeometry args={[0.08, 0.003, 1.3]} /><meshStandardMaterial color="#a8823e" roughness={1} /></mesh>)}
+  </group>
+);
+
+// ------------------------------------------------------------------ the world over time
+const usePlanWorld = (plan: Plan) => useMemo(() => {
+  const P = plan.pop;
+  const count = (t: number) => dwellingsFor(t <= P.t0 ? P.from : t >= P.t1 ? P.to : P.from + (P.to - P.from) * sm((t - P.t0) / Math.max(0.01, P.t1 - P.t0)));
+  const appear = lotAppear(count, P.t0, Math.max(P.t0, P.t1));
+  const builds: WBuild[] = plan.builds.map((b) => { const r = resolveKind(b.kind, plan.custom); return r ? { id: b.id, def: r.def, vars: b.vars, pos: b.pos, yaw: b.yaw, start: b.start, end: b.end } : null; }).filter(Boolean) as WBuild[];
+  for (const p of plan.plates) if (!p.byBuild) builds.push({ id: `plate:${p.handle}`, def: BUILDINGS.rumah, vars: { ...p.colors, by: p.handle, no: String(p.no).padStart(3, "0") }, pos: p.pos, yaw: p.yaw, appear: p.appear < 0 ? undefined : p.appear });
+  return { appear, builds, upgrade: upgradeFor(P.from) };
+}, [plan]);
+/** the population shown: rolls during the counter beat, then a few new followers trickle in (≤ 2 changes / s) */
+const popShown = (plan: Plan, t: number) => {
+  const P = plan.pop;
+  if (t < P.t1 || P.t1 === 0 && t < 0.8) return t <= P.t0 ? P.from : P.from + (P.to - P.from) * sm((t - P.t0) / Math.max(0.01, P.t1 - P.t0));
+  let v = P.to;
+  const t0 = Math.max(P.t1 + 0.6, 0.8);
+  const n = t < t0 ? 0 : Math.floor((t - t0) / 0.7) + 1;
+  for (let i = 0; i < n; i++) v += 1 + Math.floor(hash(i + 3 + plan.day) * 6);
+  return v;
+};
+
+// ------------------------------------------------------------------ one shot
+// HD: a slow breathing drift of the aim on top of every move (the camera is never locked off). Deterministic per shot
+// (seeded by its start), amplitude in world units at the subject distance, zero-mean smooth noise (~3 s period).
+const n1 = (x: number, seed: number) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return mix(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), u) * 2 - 1; };
+const DRIFT = 0.005;
+/** HD depth of field per shot kind (0 = none): near shots only, so the wide / aerial / orbit views stay crisp maps */
+const DOF: Record<string, number> = { close: 0.7, medium: 0.5, low: 0.5, insert: 0.6 };
+const drift = (c: Shot, t: number, seed: number): Shot => {
+  const d = Math.hypot(c.pos[0] - c.target[0], c.pos[1] - c.target[1], c.pos[2] - c.target[2]);
+  const ax = n1(t * 0.34, seed) * DRIFT * d, ay = n1(t * 0.29, seed + 3) * DRIFT * d * 0.7, az = n1(t * 0.31, seed + 7) * DRIFT * d * 0.5;
+  // sideways (in the camera's own right direction) + up, so the framing breathes without drifting toward the lens
+  const fx = c.target[0] - c.pos[0], fz = c.target[2] - c.pos[2], fl = Math.hypot(fx, fz) || 1;
+  const rx = -fz / fl, rz = fx / fl;
+  return { ...c, target: [c.target[0] + rx * ax + (fx / fl) * az, c.target[1] + ay, c.target[2] + rz * ax + (fz / fl) * az] };
+};
+const camAt = (S: PShot, t: number, hd = true): Shot => {
+  const d = Math.max(0.01, S.t1 - S.t0), u = clamp01((t - S.t0) / d);
+  const k = S.linear ? u : smoother(u);
+  let c: Shot;
+  if (S.orbit) {
+    const o = S.orbit, az = mix(o.az0, o.az1, k);
+    c = { pos: [o.c[0] + Math.sin(az) * o.r, o.c[1] + o.h, o.c[2] + Math.cos(az) * o.r], target: mix3(S.a.target, S.b.target, k), fov: o.fov };
+  } else c = { pos: mix3(S.a.pos, S.b.pos, k), target: mix3(S.a.target, S.b.target, k), fov: mix(S.a.fov, S.b.fov, k) };
+  return hd ? drift(c, t, Math.round(S.t0 * 100) % 997 + 1) : c;
+};
+const ShotView: React.FC<{ plan: Plan; S: PShot; t: number; W: ReturnType<typeof usePlanWorld> }> = ({ plan, S, t, W }) => {
+  const { width, height } = useVideoConfig();
+  const hdLook = plan.look !== "klasik";
+  const cam = camAt(S, t, hdLook);
+  const shot: Shot = { ...cam, shadowAt: S.shadowAt, shadowBox: S.shadowBox, blur: hdLook ? DOF[S.kind] ?? 0 : 0 };
+  const look = hdLook ? LOOKS_HD[S.time] ?? SORE_HD : LOOKS[S.time] ?? SORE;
+  const night = S.time === "malam";
+  const hd = height >= 1500 || width >= 1500;
+  const close = S.kind === "close";
+  return (
+    <ThreeCanvas width={width} height={height} shadows={{ type: PCFShadowMap }} dpr={1} gl={{ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }} camera={{ fov: shot.fov, position: shot.pos, near: 0.08, far: 2000 }}>
+      <Stage shot={shot} look={look} t={t}>
+        <World t={t} flag={plan.flag} appear={W.appear} upgrade={W.upgrade} night={night} hd={hdLook} builds={W.builds} clear={plan.props.map((p) => ({ x: p.pos[0], z: p.pos[2], w: 2.2, d: 2.2, yaw: p.yaw }))}
+          wrap={(id, node) => <Solid id={id} kind="set" touch={["*"]}>{node}</Solid>}>
+          {plan.props.filter((p) => t >= p.t0 && t < p.t1).map((p) => <Tikar key={p.id} pos={p.pos} yaw={p.yaw} />)}
+          {plan.actors.map((a) => {
+            const L = liveActor(a, t, plan.words);
+            if (!L) return null;
+            const s = a.spec.scale ?? 1;
+            let bowl: V3 | null = null;
+            if (L.key.prop === "bowl") { const j = solveChibi(a.spec, L.pose); bowl = [j.wristL[0] + 0.0, j.wristL[1] + 0.03 * s, j.wristL[2] + 0.035 * s]; }
+            return (
+              <Solid key={a.id} id={a.id} kind="body">
+                <group position={L.pos} rotation={[0, L.yaw, 0]}>
+                  <Chibi spec={a.spec} pose={L.pose} face={{ expr: L.expr, open: L.open, blink: L.expr === "sleep" ? 0 : blinkAt(t, a.seed) }} faceRes={hd && (close || a.host) ? 1024 : 768} />
+                  {L.key.prop === "phone" && L.key.pose === "read" ? <Phone s={s} /> : null}
+                  {bowl ? <Bowl at={bowl} s={s} /> : null}
+                </group>
+              </Solid>
+            );
+          })}
+        </World>
+      </Stage>
+      <QaProbe />
+    </ThreeCanvas>
+  );
+};
+
+// ------------------------------------------------------------------ the 2D layer
+const chunkWords = (words: Plan["words"], maxChars = 22) => {
+  const out: { text: string; t0: number; t1: number; start: boolean }[] = [];
+  let cur: typeof words = [];
+  const flush = () => { if (cur.length) out.push({ text: cur.map((w) => w.w).join(" "), t0: cur[0].t0, t1: cur[cur.length - 1].t1, start: false }); cur = []; };
+  for (const w of words) {
+    const txt = [...cur, w].map((x) => x.w).join(" ");
+    if (cur.length && (txt.length > maxChars || cur.length >= 4 || cur[0].line !== w.line)) flush();
+    cur.push(w);
+    if (/[.!?,]["”]?$/.test(w.w) && cur.map((x) => x.w).join(" ").length > 8) flush();
+  }
+  flush();
+  out.forEach((c, i) => { const prev = out[i - 1]; c.start = !prev || c.t0 - prev.t1 > 0.35; if (out[i + 1]) c.t1 = Math.min(out[i + 1].t0, c.t1 + 0.4); else c.t1 += 0.5; });
+  return out.map((c) => ({ ...c, text: c.text.replace(/["“”]/g, "") }));
+};
+
+const Overlay: React.FC<{ plan: Plan; S: PShot; t: number; L: Lay; chunks: ReturnType<typeof chunkWords> }> = ({ plan, S, t, L, chunks }) => {
+  const aspect = L.w / L.h;
+  const act = plan.overlays.filter((o) => t >= o.t0 && t <= o.t1);
+  // speech: a bubble over the host when the host is on screen, otherwise a caption card in the free part of the frame
+  const cam = camAt(S, t, plan.look !== "klasik");
+  const hostA = plan.actors.find((a) => a.host);
+  const hostL = hostA ? liveActor(hostA, t, plan.words) : null;
+  const ch = chunks.find((c) => t >= c.t0 - 0.02 && t < c.t1);
+  let speech: React.ReactNode = null;
+  if (ch) {
+    const size = L.wide ? 54 : 60;
+    const w = Math.min(L.wide ? 760 : 860, Math.max(380, ch.text.length * size * 0.52 + 70));
+    const perLine = (w - 60) / (size * 0.5), lines = Math.ceil(ch.text.length / perLine), bh = lines * size * 1.06 + 44;
+    const free = freeOf(0.235, 0.84, act.map((o) => bandP(o)).filter(Boolean) as [number, number][]);
+    const xBand = L.wide ? freeOf(0.03, 0.97, act.map((o) => colW(o)).filter(Boolean) as [number, number][]) : ([0.03, 0.97] as [number, number]);
+    const age = t - ch.t0, pop = ch.start && age < 0.18 ? Math.max(0.2, Math.min(1, 0.35 + age / 0.18 * 0.65 + Math.sin(Math.min(1, age / 0.18) * Math.PI) * 0.06)) : 1;
+    const sc = hostA?.spec.scale ?? 1;
+    const head = hostL ? project(cam, aspect, [hostL.pos[0], hostL.pos[1] + 1.27 * sc, hostL.pos[2]]) : null;
+    const y0 = L.wide ? 0.09 * L.h : free[0] * L.h + 8, y1 = L.wide ? 0.84 * L.h : free[1] * L.h;
+    const bx0 = xBand[0] * L.w + 10, bx1 = xBand[1] * L.w - 10;
+    if (head && head.vis && S.on.includes("host") && head.x > 0.06 && head.x < 0.94 && head.y > 0.12) {
+      const ax = head.x * L.w, ay = head.y * L.h;
+      let x = Math.max(bx0, Math.min(bx1 - w, ax - w * 0.35));
+      let y = Math.max(y0, ay - 64 - bh);
+      // landscape: the day chip + counter own the top-left corner (x < 620, y < 380); a bubble that cannot move right
+      // of them (a card column is there) goes below them, or else to the caption place at the bottom
+      if (L.wide && y < 400 && x < 620) x = Math.min(Math.max(620, x), bx1 - w);
+      if (L.wide && y < 380 && x < 600) y = 380;
+      if (y + bh < ay - 30) speech = <Bubble text={ch.text} x={x} y={y} w={w} tail={Math.max(x + 60, Math.min(x + w - 60, ax))} scale={pop} size={size} />;
+    }
+    if (!speech) {
+      const x = (bx0 + bx1) / 2 - w / 2, y = Math.max(y0, y1 - bh - (L.wide ? 20 : 40));
+      speech = <Bubble text={ch.text} x={x} y={y} w={w} tail={null} scale={pop} size={size} />;
+    }
+  }
+  // build card
+  const bo = act.find((o) => o.kind === "build");
+  let buildCard: React.ReactNode = null;
+  if (bo && bo.kind === "build") {
+    const b = plan.builds.find((x) => x.id === bo.build);
+    const r = b ? resolveKind(b.kind, plan.custom) : null;
+    if (b && r) {
+      const steps = r.def.steps.map((s) => s.label);
+      const wsum = r.def.steps.reduce((s, x) => s + (x.dur ?? 1), 0);
+      const p = b.start === undefined || b.end === undefined ? 1 : clamp01((t - b.start) / (b.end - b.start));
+      let acc = 0, label = "SELESAI";
+      if (p < 1) for (const s of r.def.steps) { acc += (s.dur ?? 1) / wsum; if (p <= acc) { label = s.label; break; } }
+      // the bar fills step by step (each stage its own share)
+      let shown = 0, a2 = 0;
+      for (let i = 0; i < r.def.steps.length; i++) { const w = (r.def.steps[i].dur ?? 1) / wsum; if (p >= a2 + w) shown += 1 / steps.length; else { shown += ((p - a2) / w) / steps.length; break; } a2 += w; }
+      buildCard = <BuildCard t={t} t0={bo.t0} t1={bo.t1} name={b.name} by={b.by} label={label} p={p >= 1 ? 1 : shown} steps={steps} L={L} />;
+    }
+  }
+  const bigO = plan.overlays.find((o) => o.kind === "bigcounter" && t >= o.t0 - 0.4 && t <= o.t1 + 0.4);
+  const big = bigO ? Math.min(sm((t - bigO.t0) / 0.35), 1 - sm((t - (bigO.t1 - 0.3)) / 0.3)) : 0;
+  // name tags + Zzz for the citizens on screen
+  const marks: React.ReactNode[] = [];
+  const tags: { id: string; text: string; x: number; y: number; a: number }[] = [];
+  for (const a of plan.actors) {
+    if (a.host) continue;
+    const lv = liveActor(a, t, plan.words);
+    if (!lv) continue;
+    const sc = a.spec.scale ?? 1, top = lv.pos[1] + (lv.seated ? 0.95 : 1.32) * sc;
+    const pr = project(cam, aspect, [lv.pos[0], top, lv.pos[2]]);
+    if (!pr.vis || pr.y < 0.1 || pr.y > 0.86) continue;
+    const fade = clamp01((t - S.t0 - 0.15) / 0.25);
+    const nearCounter = L.wide ? pr.x < 0.34 && pr.y < 0.37 : pr.y * L.h < 500;
+    if (a.label && !nearCounter && (S.beat === "gag" || S.on.includes(a.id))) tags.push({ id: a.id, text: a.label, x: Math.max(14 + a.label.length * 9, Math.min(L.w - 14 - a.label.length * 9, pr.x * L.w)), y: pr.y * L.h, a: fade });
+    if (lv.expr === "sleep" && (S.beat === "gag" || S.on.includes(a.id))) marks.push(<Zzz key={a.id + "z"} t={t} x={pr.x * L.w + (a.label ? 190 : 80)} y={pr.y * L.h + (a.label ? 40 : -10)} a={fade} />);
+  }
+  // name tags never overlap: a tag that would cover another one moves up a row
+  tags.sort((p, q) => q.y - p.y);
+  const placedTags: typeof tags = [];
+  for (const tg of tags) {
+    const w = tg.text.length * 18 + 30;
+    for (let guard = 0; guard < 6 && placedTags.some((o) => Math.abs(o.x - tg.x) < (w + o.text.length * 18 + 30) / 2 && Math.abs(o.y - tg.y) < 50); guard++) tg.y -= 52;
+    placedTags.push(tg);
+    marks.push(<NameTag key={tg.id} text={tg.text} x={tg.x} y={tg.y} a={tg.a} />);
+  }
+  const topCard = act.some((o) => o.kind === "rules" || o.kind === "comment" || o.kind === "cta" || o.kind === "title");
+  return (
+    <>
+      <DayChip t={t} day={plan.day} country={plan.country} at={0.12} L={L} />
+      <Counter t={t} at={0.3} value={stepped((x) => popShown(plan, x), t, 10, 0.08)} big={big} L={L} />
+      {marks}
+      {act.map((o, i) => {
+        if (o.kind === "rules") return <RuleCards key={i} t={t} t0={o.t0} t1={o.t1} rules={o.rules} L={L} />;
+        if (o.kind === "comment") return <CommentCards key={i} t={t} t0={o.t0} t1={o.t1} comments={o.comments} L={L} />;
+        if (o.kind === "tag") return <Tag key={i} t={t} t0={o.t0} t1={o.t1} text={o.text} top={L.wide ? 800 : topCard ? 1160 : 470} />;
+        if (o.kind === "cta") return <CTA key={i} t={t} t0={o.t0} line={o.line} button={o.button} sub={o.sub} L={L} />;
+        if (o.kind === "title") return <Title key={i} t={t} t0={o.t0} t1={o.t1} text={o.text} sub={o.sub} L={L} />;
+        return null;
+      })}
+      {buildCard}
+      {speech}
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ the film
+export const NegeriFilm: React.FC<FilmProps> = ({ plan, frames }) => {
+  const at = useCurrentFrame();
+  const frame = frames?.length ? frames[Math.min(frames.length - 1, at)] : at;
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / (frames?.length ? 30 : fps);
+  const [h] = useState(() => delayRender("negeri fonts"));
+  const [ok, setOk] = useState(false);
+  useEffect(() => { fontsReady().then(() => { setOk(true); continueRender(h); }); }, [h]);
+  const W = usePlanWorld(plan);
+  const chunks = useMemo(() => chunkWords(plan.words), [plan]);
+  if (!plan.shots.length) return <AbsoluteFill style={{ background: "#000" }} />;
+  let si = 0;
+  for (let i = 0; i < plan.shots.length; i++) if (t >= plan.shots[i].t0) si = i;
+  const S = plan.shots[si];
+  const prev = si > 0 ? plan.shots[si - 1] : null;
+  const fade = S.dissolve && prev ? clamp01((t - S.t0) / DISSOLVE) : 1;
+  // A cross-dissolve needs both shots drawn at once: a second 3D canvas, twice the graphics memory. The Studio sets
+  // this flag in its memory-saving mode (phones): there the dissolve becomes a dip through the sky colour, so one
+  // canvas shows one shot at a time (old shot fades out in the first half, new shot fades in in the second).
+  const oneCanvas = (globalThis as { __KREATORLAB_HEMAT__?: boolean }).__KREATORLAB_HEMAT__ === true;
+  const dip = oneCanvas && fade < 1 && !!prev;
+  const out = dip && fade < 0.5;
+  const shown = out && prev ? prev : S;
+  const tShown = out && prev ? Math.min(t, prev.t1 + DISSOLVE) : t;
+  const dipOpacity = dip ? (out ? 1 - smoother(fade * 2) : smoother(fade * 2 - 1)) : 1;
+  const wide = width > height, L: Lay = { w: wide ? 1920 : 1080, h: wide ? 1080 : 1920, wide };
+  return (
+    <AbsoluteFill style={{ background: "#cfe3ee" }}>
+      {ok && (
+        <>
+          <AbsoluteFill style={dip ? { opacity: dipOpacity } : undefined}><ShotView plan={plan} S={shown} t={tShown} W={W} /></AbsoluteFill>
+          {!oneCanvas && fade < 1 && prev ? <AbsoluteFill style={{ opacity: 1 - smoother(fade) }}><ShotView plan={plan} S={prev} t={Math.min(t, prev.t1 + DISSOLVE)} W={W} /></AbsoluteFill> : null}
+          {qaNoOverlay() ? null : (
+            <div style={{ position: "absolute", left: 0, top: 0, width: L.w, height: L.h, transform: `scale(${width / L.w})`, transformOrigin: "0 0", pointerEvents: "none" }}>
+              <Overlay plan={plan} S={S} t={t} L={L} chunks={chunks} />
+            </div>
+          )}
+        </>
+      )}
+      {plan.audio && !frames ? <Html5Audio src={staticFile(plan.audio)} /> : null}
+    </AbsoluteFill>
+  );
+};

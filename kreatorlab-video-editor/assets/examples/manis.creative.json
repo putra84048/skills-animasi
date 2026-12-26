@@ -1,0 +1,113 @@
+{
+  "_note": "MANIS sample, timothy.mp4 section on starting small ('Simple. Satu buku yang lo baca, satu kerjaan, satu meeting, satu koneksi ... gak ada yang salah kok, lo belum mati ... waktu lo akan habis ... kekurangan lo, ketakutan lo ... komit sama diri lo sendiri ... semua manusia itu bisa berubah').",
+  "style": "manis",
+  "concept": {
+    "idea": "start small: one book, one task, one meeting, one connection; time runs out, so commit now",
+    "signature": "the phone: the speaker plays on a pastel phone and his own promise drops in as a notification"
+  },
+  "remove_words": [
+    [
+      0,
+      4
+    ],
+    [
+      19,
+      23
+    ]
+  ],
+  "emphasize": [
+    42,
+    71,
+    79,
+    85
+  ],
+  "end_hold": 1.2,
+  "overlays": [
+    {
+      "type": "DaftarPage",
+      "start": "w:8-0.15",
+      "end": "w:39e+0.4",
+      "title": "Simple.",
+      "titleAt": "w:8",
+      "items": [
+        {
+          "text": "satu buku",
+          "sub": "yang lo baca",
+          "at": "w:9"
+        },
+        {
+          "text": "satu kerjaan",
+          "sub": "yang lo selesai",
+          "at": "w:14"
+        },
+        {
+          "text": "satu meeting",
+          "sub": "ketakutan buat ambil",
+          "at": "w:24"
+        },
+        {
+          "text": "satu koneksi",
+          "sub": "mulai kenalan",
+          "at": "w:32"
+        }
+      ]
+    },
+    {
+      "type": "Gelembung",
+      "start": "w:45-0.1",
+      "end": "w:54-0.15",
+      "text": "gak salah",
+      "at": "w:48",
+      "text2": "belum mati",
+      "text2At": "w:51"
+    },
+    {
+      "type": "Pasir",
+      "start": "w:54-0.1",
+      "end": "w:66e+0.3",
+      "text": "waktu habis",
+      "at": "w:57",
+      "text2": "gue juga",
+      "text2At": "w:61"
+    },
+    {
+      "type": "Busa",
+      "start": "w:86-0.1",
+      "end": "w:102-0.2",
+      "items": [
+        {
+          "text": "kekurangan lo",
+          "at": "w:88"
+        },
+        {
+          "text": "ketakutan lo",
+          "at": "w:90"
+        },
+        {
+          "text": "keterbatasan lo",
+          "at": "w:92"
+        },
+        {
+          "text": "pengalaman buruk",
+          "at": "w:95"
+        }
+      ]
+    },
+    {
+      "type": "HpPage",
+      "start": "w:102-0.15",
+      "end": "w:115e+0.6",
+      "signature": true,
+      "notes": [
+        {
+          "text": "komit sama diri lo sendiri",
+          "at": "w:104"
+        },
+        {
+          "text": "semua manusia itu bisa berubah",
+          "at": "w:111"
+        }
+      ]
+    }
+  ]
+}

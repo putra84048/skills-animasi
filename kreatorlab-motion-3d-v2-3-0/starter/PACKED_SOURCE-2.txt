@@ -1,0 +1,1982 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 42 .gitignore
+node_modules
+out
+.gl-mode
+build
+.DS_Store
+
+==== 77 public/audio/README.txt
+Put the buyer's voice-over here (e.g. vo.mp3). Do not ship sample narration.
+
+==== 18896 b64:public/fonts/manrope-latin-600-normal.woff2
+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
+==== 22375 scripts/qa-scene.mjs
+// Scene QA gate (anti-tembus, anti-loncat): renders a composition WITHOUT images and lets the probe in
+// src/core/qa/scene-qa.tsx read the 3D scene on every frame. Checks the solids tagged with <Solid>:
+//   TEMBUS  one tagged solid inside another deeper than its tolerance, where the camera can see it
+//   LONCAT  a part of a tagged body / prop (or the solid as a whole) jumping in one frame far more than in the
+//           frames around it; or the camera jumping where no cut is planned
+//   KEDIP   a tagged solid vanishing or appearing for one or two frames
+// In the same pass it records small frames of the 3D alone (captions and titles left out) and runs scripts/qa-video.mjs
+// on them: KEDIP / LONCAT / FLICKER anywhere in the picture, tagged or not (z-fighting, popping parts, shimmer).
+// Run it on the preview composition before rendering the final (it takes about as long as the preview render).
+//   node scripts/qa-scene.mjs --comp=<id> [--props=props.json] [--cuts=s,s,…] [--every=3] [--out=dir]
+//                             [--from=frame --to=frame] [--concurrency=2] [--require-solids] [--no-video]
+//     --cuts   planned cuts in seconds (the camera may jump there); without it camera jumps are listed for review
+//     --every  check tembus on every n-th frame (default: 10 checks per second)
+//     --allow / --ignore   passed on to the video scan (designed instant changes: a panel reveal, a counter)
+// Writes <out>/qa-scene.json, <out>/qa-scene_<n>.jpg (the frame, red box on the place) and the video scan's
+// qa-video.json / qa-video_<n>.jpg / qa-video.review.json next to them.
+// Exit 1 on a finding (FAIL), 3 when something needs a look (CHECK: write the verdicts, run again), 0 when clean.
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync, spawnSync } from "node:child_process";
+import { bundle } from "@remotion/bundler";
+import { openBrowser, renderFrames, renderStill, selectComposition } from "@remotion/renderer";
+import { glMode, isWebGLError, switchToSoftware, tolerateClosedTargets } from "./gl.mjs";
+
+tolerateClosedTargets();
+const args = process.argv.slice(2);
+const opt = (k, d) => {
+  const a = args.find((x) => x.startsWith(`--${k}=`));
+  return a ? a.slice(k.length + 3) : d;
+};
+const id = opt("comp");
+if (!id) {
+  console.error("usage: node scripts/qa-scene.mjs --comp=<id> [--props=props.json] [--cuts=s,s,…] [--every=3] [--out=dir] [--from=f --to=f]");
+  process.exit(2);
+}
+const props = opt("props") ? JSON.parse(fs.readFileSync(opt("props"), "utf8")) : {};
+const outDir = opt("out", path.join("out", "qa-scene", id));
+fs.mkdirSync(outDir, { recursive: true });
+for (const f of fs.readdirSync(outDir)) if (/^qa-scene(_\d+\.jpg|\.json)$/.test(f)) fs.rmSync(path.join(outDir, f));
+const nums = (s) => (s ?? "").split(",").filter((x) => x.trim() !== "").map(Number).filter(Number.isFinite);
+const planned = opt("cuts") !== undefined ? nums(opt("cuts")) : null;
+
+const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
+const cleanup = () => fs.rmSync(serveUrl, { recursive: true, force: true });
+process.on("exit", cleanup);
+const composition = await selectComposition({ serveUrl, id, inputProps: props, logLevel: "error" });
+const fps = composition.fps;
+const every = Math.max(1, Number(opt("every", Math.round(fps / 10))));
+const from = Number(opt("from", 0)), to = Number(opt("to", composition.durationInFrames - 1));
+const withVideo = !args.includes("--no-video");
+const inputProps = { ...props, kreatorlabQa: { clipEvery: every, noOverlay: withVideo } };
+// small frames of the 3D for the video scan (short side ≈ 256 px; the scan works at 144 × 256)
+const vscale = Math.min(1, 256 / Math.min(composition.width, composition.height));
+const frameDir = path.join(outDir, "_frames");
+if (withVideo) {
+  fs.rmSync(frameDir, { recursive: true, force: true });
+  fs.mkdirSync(frameDir, { recursive: true });
+}
+
+const recs = new Map();
+// marker printed by <QaProbe /> (src/core/qa/scene-qa.tsx); sliced by its own length, never a hard-coded number
+const QA_TAG = "KREATORLAB_QA";
+let bad = 0;
+const run = async (gl) => {
+  const browser = await openBrowser("chrome", { chromiumOptions: { gl } });
+  try {
+    recs.clear();
+    let last = Date.now();
+    await renderFrames({
+      composition,
+      serveUrl,
+      inputProps,
+      imageFormat: withVideo ? "jpeg" : "none",
+      ...(withVideo ? { jpegQuality: 95 } : {}),
+      scale: withVideo ? vscale : 1,
+      outputDir: null,
+      ...(withVideo ? { onFrameBuffer: (buf, frame) => fs.writeFileSync(path.join(frameDir, `f${String(frame).padStart(6, "0")}.jpg`), buf) } : {}),
+      frameRange: [from, to],
+      concurrency: Number(opt("concurrency", process.env.KREATORLAB_CONCURRENCY ?? 2)),
+      chromiumOptions: { gl },
+      puppeteerInstance: browser,
+      timeoutInMilliseconds: 240000,
+      logLevel: "error",
+      onStart: () => {},
+      onFrameUpdate: (n) => {
+        if (Date.now() - last > 5000) (last = Date.now()), process.stdout.write(`  ${n}/${to - from + 1} frames\r`);
+      },
+      onBrowserLog: (l) => {
+        if (!l.text.startsWith(QA_TAG)) return;
+        try {
+          const r = JSON.parse(l.text.slice(QA_TAG.length));
+          // two canvases on one frame (a scene under a scene): one record with both sets of solids and hits
+          const o = recs.get(r.f);
+          // the probe can tick before the film's own parts mount (fonts still loading on the first frame): the camera
+          // of that tick is the canvas default, so the latest camera of a frame is the one that counts
+          recs.set(r.f, o ? { ...o, ...(r.cam ? { cam: r.cam } : {}), s: { ...o.s, ...r.s }, ...(o.clip || r.clip ? { clip: 1, hits: [...(o.hits ?? []), ...(r.hits ?? [])] } : {}) } : r);
+        } catch {
+          bad++;
+        }
+      },
+    });
+  } finally {
+    await browser.close({ silent: true }).catch(() => {});
+  }
+};
+const gl = glMode();
+try {
+  await run(gl);
+} catch (e) {
+  if (gl === "swangle" || !isWebGLError(e)) throw e;
+  await run(switchToSoftware());
+}
+process.stdout.write("\n");
+if (bad) {
+  // unreadable probe records would silently turn the scene checks off: that is a FAIL, never a quiet PASS
+  console.error(`qa-scene: FAIL — ${bad} probe record(s) could not be read (marker or format mismatch between scene-qa.tsx and qa-scene.mjs); the scene checks did not run`);
+  console.log("\nQA gate: FAIL");
+  process.exit(1);
+}
+
+const frames = [...recs.keys()].sort((a, b) => a - b);
+if (args.includes("--dump")) fs.writeFileSync(path.join(outDir, "probe.jsonl"), frames.map((f) => JSON.stringify(recs.get(f))).join("\n") + "\n");
+if (!frames.length) {
+  // a film without a WebGL canvas (PIXELSTORY draws pixel buffers on 2D canvases) has no 3D to probe: run the video
+  // scan of its frames alone, so the gate still catches flicker and jumps instead of silently checking nothing
+  const shots = withVideo && fs.existsSync(frameDir) ? fs.readdirSync(frameDir).filter((f) => f.endsWith(".jpg")).length : 0;
+  if (!shots) {
+    console.error("qa-scene: the probe sent nothing — is <QaProbe /> inside the ThreeCanvas (Stage3D mounts it)?");
+    process.exit(2);
+  }
+  console.log(`qa-scene ${id}: no 3D canvas (no <QaProbe /> records) — scene checks n/a, video scan only`);
+  const clean = path.join(outDir, "qa-clean.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(fps), "-start_number", String(from), "-i", path.join(frameDir, "f%06d.jpg"), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p", clean]);
+  fs.rmSync(frameDir, { recursive: true, force: true });
+  const vArgs = planned ? [`--cuts=${planned.map((t) => (t - from / fps).toFixed(3)).join(",")}`] : [];
+  for (const k of ["allow", "ignore"]) if (opt(k)) vArgs.push(`--${k}=${opt(k)}`);
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "qa-video.mjs"), clean, `--out=${outDir}`, ...vArgs], { encoding: "utf8" });
+  console.log(`\n— video scan (no 3D canvas) —\n${(r.stdout || "").trim()}`);
+  const code = r.status ?? 2;
+  console.log(`\nQA gate: ${code === 1 ? "FAIL" : code === 3 ? "CHECK" : code === 0 ? "PASS" : "INCOMPLETE"}`);
+  process.exit(code);
+}
+const tOf = (f) => +(f / fps).toFixed(3);
+const ids = [...new Set(frames.flatMap((f) => Object.keys(recs.get(f).s)))];
+const findings = [];
+const add = (x) => findings.push(x);
+
+// ---- camera: cuts and jumps ----
+const plannedF = (planned ?? []).map((t) => Math.round(t * fps));
+// angle between two view directions; atan2 stays exact for tiny angles where acos(dot) does not
+const angle = (a, b) => {
+  const cx = a[4] * b[5] - a[5] * b[4], cy = a[5] * b[3] - a[3] * b[5], cz = a[3] * b[4] - a[4] * b[3];
+  return Math.atan2(Math.hypot(cx, cy, cz), a[3] * b[3] + a[4] * b[4] + a[5] * b[5]);
+};
+const camStep = (f) => {
+  const a = recs.get(f - 1)?.cam, b = recs.get(f)?.cam;
+  if (!a || !b) return null;
+  const pos = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const ang = angle(a, b);
+  return { pos, ang };
+};
+// scene scale: the median size of the tagged solids (camera distances are compared with it)
+const diags = frames.flatMap((f) => Object.values(recs.get(f).s).map((s) => s.d)).sort((a, b) => a - b);
+const scale = diags.length ? diags[Math.floor(diags.length / 2)] : 1;
+const camJump = new Set();
+for (const f of frames) {
+  const c = camStep(f), p = camStep(f - 1), n = camStep(f + 1);
+  if (!c) continue;
+  const big = c.pos > 0.25 * scale || c.ang > 0.14;
+  const lone = c.pos > 3 * Math.max(p?.pos ?? 0, n?.pos ?? 0, 1e-4 * scale) || c.ang > 3 * Math.max(p?.ang ?? 0, n?.ang ?? 0, 1e-4);
+  if (big && lone) camJump.add(f);
+}
+// with a plan, an unplanned camera jump is a finding, not a cut: the solids are still checked across it
+const cutF = new Set([...plannedF, ...(planned ? [] : camJump)]);
+// small camera snaps / one-frame wobbles inside a shot (a smoothing filter crossing a cut, a solver flip)
+{
+  const near = (f) => [...cutF].some((c) => f >= c - 1 && f <= c + 1);
+  const st = (f) => camStep(f);
+  for (const f of frames) {
+    if (near(f) || near(f + 1) || camJump.has(f)) continue;
+    const c = st(f), p = st(f - 1), n = st(f + 1);
+    if (!c || !p || !n) continue;
+    const v = c.pos / scale + c.ang, before = p.pos / scale + p.ang, after = n.pos / scale + n.ang;
+    const a = recs.get(f - 1).cam, b = recs.get(f + 1).cam;
+    const home = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / scale + angle(a, b);
+    const min = 0.004 * (60 / fps);
+    if (v > min && after > min && home < 0.35 * Math.min(v, after)) add({ type: "LONCAT", tier: "FAIL", what: "camera", from: tOf(f), frame: f, note: "the camera wobbles for one frame and comes back" });
+    else if (v > min && v > 3 * Math.max(before, after, 0.001)) add({ type: "LONCAT", tier: "FAIL", what: "camera", from: tOf(f), frame: f, note: `the camera snaps inside a shot (${(v / Math.max(before, after, 1e-6)).toFixed(1)} × the steps around it)` });
+  }
+}
+const nearCut = (f, r = 1) => [...cutF].some((c) => f >= c - r && f <= c + r);
+for (const f of camJump) {
+  if (planned && plannedF.some((c) => Math.abs(c - f) <= 2)) continue;
+  add({ type: "LONCAT", tier: planned ? "FAIL" : "CHECK", what: "camera", from: tOf(f), frame: f, note: planned ? "the camera jumps where no cut is planned" : "camera jump (a cut?) — no plan given, check it is intended" });
+}
+
+// ---- KEDIP: a solid missing for 1–2 frames, or there for only 1–2 frames ----
+for (const sid of ids) {
+  const on = (f) => !!recs.get(f)?.s[sid];
+  for (const f of frames) {
+    if (nearCut(f, 2)) continue;
+    for (const len of [1, 2]) {
+      if (!recs.has(f - 1) || !recs.has(f + len)) continue;
+      const mid = Array.from({ length: len }, (_, i) => on(f + i));
+      if (on(f - 1) && on(f + len) && mid.every((x) => !x)) add({ type: "KEDIP", tier: "FAIL", what: sid, from: tOf(f), frame: f, note: `vanishes for ${len} frame${len > 1 ? "s" : ""}` });
+      if (!on(f - 1) && !on(f + len) && mid.every((x) => x)) add({ type: "KEDIP", tier: "FAIL", what: sid, from: tOf(f), frame: f, note: `appears for only ${len} frame${len > 1 ? "s" : ""}` });
+    }
+  }
+}
+
+const offscreen = [];
+// ---- LONCAT: a part that snaps (one big step, calm around it) or flicks away for 1–2 frames and comes back ----
+// parts are matched by their own id from frame to frame; the mean point only while the set of parts is unchanged
+for (const sid of ids) {
+  const at = (f) => recs.get(f)?.s[sid];
+  for (const f of frames) {
+    const a0 = at(f - 2), a1 = at(f - 1), a2 = at(f), a3 = at(f + 1), a4 = at(f + 2);
+    if (!a1 || !a2 || !a3 || !a2.j || nearCut(f) || nearCut(f + 1)) continue;
+    // small props ride in fast hands: measure against at least half a typical solid (a person), not the prop alone
+    const ref = Math.max(a2.d, 0.5 * scale);
+    // visible sizes, whatever the frame rate: a flick ≥ 1.2 % of a body (≈ 2 cm on a person), a snap ≥ 2 % (≈ 3.5 cm);
+    // smaller instant moves are eye saccades, finger curls and the like, by design
+    const min = 0.012 * ref, minSnap = 0.02 * ref, floor = 0.001 * ref;
+    const P = (r, k) => (!r ? null : k === "c" ? (r.n === a2.n ? r.c : null) : r.p?.[k] ?? null);
+    const step = (p, q) => (p && q ? Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) : null);
+    let worst = null;
+    for (const k of ["c", ...Object.keys(a2.p ?? {})]) {
+      const v = step(P(a1, k), P(a2, k));
+      if (v === null || v <= min) continue;
+      // flick: away at f, back at f+1 (or f+2) to where it was
+      for (const [len, back] of [[1, a3], [2, a4]]) {
+        const out = step(P(len === 1 ? a2 : a3, k), P(back, k)), home = step(P(a1, k), P(back, k));
+        if (out !== null && home !== null && out > min && home < 0.35 * Math.min(v, out) && (!worst || v > worst.v)) worst = { v, kind: `flicks away for ${len} frame${len > 1 ? "s" : ""} and back`, part: k };
+      }
+      // snap: one step far bigger than the steps before and after (both must be known)
+      const before = step(P(a0, k), P(a1, k)), after = step(P(a2, k), P(a3, k));
+      if (before !== null && after !== null && v > minSnap && v > 2.5 * Math.max(before, after, floor) && (!worst || v > worst.v)) worst = { v, kind: `snaps (before ${(before / ref * 100).toFixed(1)} %, after ${(after / ref * 100).toFixed(1)} % per frame)`, part: k };
+    }
+    // a jump the camera cannot see (out of frame or hidden) is noted, not failed
+    if (worst && !(a1.v || a2.v)) offscreen.push({ what: sid, from: tOf(f) });
+    else if (worst) add({ type: "LONCAT", tier: "FAIL", what: sid, from: tOf(f), frame: f, note: `${worst.part === "c" ? "the whole solid" : `a part (#${worst.part})`} ${worst.kind}: ${(worst.v / ref * 100).toFixed(1)} % of a body size in one frame` });
+  }
+}
+// a flick shows as two steps: keep the first
+for (let i = findings.length - 1; i > 0; i--) {
+  const x = findings[i];
+  if (x.type === "LONCAT" && findings.some((y, j) => j < i && y.type === "LONCAT" && y.what === x.what && x.frame - y.frame <= 2 && x.frame > y.frame)) findings.splice(i, 1);
+}
+
+// ---- TEMBUS: group the sampled hits per pair over time ----
+const clipFrames = frames.filter((f) => recs.get(f).clip);
+const events = [];
+for (const f of clipFrames) {
+  for (const h of recs.get(f).hits ?? []) {
+    const key = `${h.a}|${h.b}`;
+    let e = events.find((q) => q.key === key && f - q.last <= every);
+    if (!e) events.push((e = { key, a: h.a, b: h.b, first: f, last: f, depth: 0, tol: h.tol, vis: 0, best: null, touch: h.touch }));
+    e.last = f;
+    if (h.vis) e.vis++;
+    if (h.vis && (!e.best || h.depth > e.best.depth)) e.best = { ...h, f };
+    e.depth = Math.max(e.depth, h.depth);
+  }
+}
+const hidden = [];
+for (const e of events) {
+  if (!e.best) {
+    hidden.push({ a: e.a, b: e.b, from: tOf(e.first), to: tOf(e.last), depth: e.depth });
+    continue;
+  }
+  add({
+    type: "TEMBUS",
+    tier: "FAIL",
+    what: `${e.a} × ${e.b}`,
+    from: tOf(e.first),
+    to: tOf(e.last),
+    frame: e.best.f,
+    sx: e.best.sx,
+    sy: e.best.sy,
+    note: `${e.best.cross ? "surfaces cross" : `${(e.best.depth / e.best.tol).toFixed(1)} × deeper than allowed (${e.best.depth} vs ${e.best.tol} scene units)`}${e.touch ? ", even for a touching pair" : ""}; visible in ${e.vis} checked frame${e.vis > 1 ? "s" : ""}`,
+  });
+}
+
+// ---- review images ----
+const order = { FAIL: 0, CHECK: 1 };
+findings.sort((a, b) => order[a.tier] - order[b.tier] || a.from - b.from);
+const shots = findings.slice(0, 12);
+if (shots.length) {
+  const browser = await openBrowser("chrome", { chromiumOptions: { gl: glMode() } });
+  try {
+    for (const [i, x] of shots.entries()) {
+      const name = `qa-scene_${String(i + 1).padStart(2, "0")}.jpg`;
+      const k = 0.5;
+      const W = Math.round(composition.width * k), H = Math.round(composition.height * k);
+      const fr = x.type === "TEMBUS" ? [x.frame] : [x.frame - 1, x.frame, x.frame + 1].filter((g) => g >= 0 && g < composition.durationInFrames);
+      const pngs = [];
+      for (const g of fr) {
+        const png = path.join(outDir, `_f${g}.png`);
+        await renderStill({ composition, serveUrl, inputProps: props, output: png, frame: g, scale: k, chromiumOptions: { gl: glMode() }, puppeteerInstance: browser, timeoutInMilliseconds: 180000, logLevel: "error" });
+        pngs.push(png);
+      }
+      const box = x.sx !== undefined ? `,drawbox=x=${Math.round(x.sx * W) - 40}:y=${Math.round(x.sy * H) - 40}:w=80:h=80:color=red@0.9:t=4` : "";
+      const vf = pngs.length > 1 ? `hstack=inputs=${pngs.length}` : `null${box}`;
+      execFileSync("ffmpeg", ["-v", "error", "-y", ...pngs.flatMap((p) => ["-i", p]), ...(pngs.length > 1 ? ["-filter_complex", vf] : ["-vf", vf]), "-frames:v", "1", path.join(outDir, name)]);
+      for (const p of pngs) fs.rmSync(p, { force: true });
+      x.image = name;
+    }
+  } catch (e) {
+    console.log(`(review images skipped: ${String(e?.message ?? e).split("\n")[0]})`);
+  } finally {
+    await browser.close({ silent: true }).catch(() => {});
+  }
+}
+
+// ---- the video scan of the clean 3D frames ----
+let video = null;
+let fastCamera = []; // seconds from the scan start where the camera whips — the delivered-film scan skips them too
+if (withVideo) {
+  const clean = path.join(outDir, "qa-clean.mp4");
+  try {
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(fps), "-start_number", String(from), "-i", path.join(frameDir, "f%06d.jpg"), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p", clean]);
+    fs.rmSync(frameDir, { recursive: true, force: true });
+    const cutsArg = planned ? [`--cuts=${planned.map((t) => (t - from / fps).toFixed(3)).join(",")}`] : [];
+    // while the camera whips (over ~50°/s, or a fast dolly) thin lines streak through the picture: the video scan
+    // can't read those frames, the scene checks above still do
+    const whip = frames.filter((f) => {
+      const c = camStep(f);
+      return c && !cutF.has(f) && (c.ang > 0.03 * (30 / fps) || c.pos / scale > 0.06 * (30 / fps));
+    });
+    for (const k of ["allow", "ignore"]) if (opt(k)) cutsArg.push(`--${k}=${opt(k)}`);
+    fastCamera = whip.map((f) => +((f - from) / fps).toFixed(3));
+    if (whip.length) cutsArg.push(`--skip=${fastCamera.join(",")}`);
+    const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "qa-video.mjs") /* fileURLToPath: folders with spaces */, clean, `--out=${outDir}`, ...cutsArg], { encoding: "utf8" });
+    video = { code: r.status, text: (r.stdout || "").trim() };
+  } catch (e) {
+    video = { code: 2, text: `video scan skipped: ${String(e?.message ?? e).split("\n")[0]}` };
+  }
+}
+const fail = findings.filter((x) => x.tier === "FAIL"), check = findings.filter((x) => x.tier === "CHECK");
+const report = {
+  composition: id,
+  fps,
+  frames: [from, to],
+  every,
+  solids: ids,
+  cuts: { planned: planned ?? "not given", cameraJumps: [...camJump].sort((a, b) => a - b).map(tOf) },
+  hiddenTembus: hidden,
+  offscreenJumps: offscreen,
+  fastCamera,
+  findings,
+  result: fail.length ? "FAIL" : check.length ? "CHECK" : "PASS",
+};
+fs.writeFileSync(path.join(outDir, "qa-scene.json"), JSON.stringify(report, null, 2) + "\n");
+console.log(`qa-scene ${id}: ${frames.length} frames, ${clipFrames.length} tembus checks, ${ids.length} tagged solid${ids.length === 1 ? "" : "s"}${ids.length ? ` (${ids.join(", ")})` : ""}${bad ? `, ${bad} unreadable probe lines` : ""}`);
+if (!ids.length) {
+  console.log(`qa-scene: nothing is tagged — wrap every character, held prop and touched furniture in <Solid> (src/core/qa/scene-qa.tsx)`);
+  if (args.includes("--require-solids")) fail.push({ type: "SETUP", tier: "FAIL" });
+}
+for (const x of findings.slice(0, 30)) console.log(`  ${x.tier.padEnd(5)} ${x.type.padEnd(6)} ${String(x.from.toFixed(2)).padStart(6)} s  ${x.what}: ${x.note}${x.image ? ` → ${path.join(outDir, x.image)}` : ""}`);
+if (findings.length > 30) console.log(`  … ${findings.length - 30} more in ${path.join(outDir, "qa-scene.json")}`);
+if (offscreen.length) console.log(`  note: ${offscreen.length} jump${offscreen.length > 1 ? "s" : ""} of solids the camera does not see (${[...new Set(offscreen.map((x) => x.what))].join(", ")}) — not failed`);
+if (hidden.length) console.log(`  note: ${hidden.length} overlap${hidden.length > 1 ? "s" : ""} the camera cannot see (hidden behind something or off frame) — fine as long as no shot shows them`);
+const sceneCode = fail.length ? 1 : check.length ? 3 : 0;
+if (fail.length) console.log(`qa-scene: FAIL (${fail.length}) — fix the choreography / geometry (grip at the rim, arc around, sit on the seat edge), then run again`);
+else if (check.length) console.log(`qa-scene: CHECK (${check.length}) — pass --cuts so camera jumps can be told from cuts`);
+else console.log("qa-scene: PASS");
+if (video) console.log(`\n— video scan of the 3D alone (captions left out) —\n${video.text}`);
+// worst of both: 1 FAIL > 3 CHECK > 0 PASS (2 = could not run)
+const rank = (c) => (c === 1 ? 3 : c === 2 ? 2 : c === 3 ? 1 : 0);
+const worst = [sceneCode, video?.code ?? 0].sort((a, b) => rank(b) - rank(a))[0];
+console.log(`\nQA gate: ${worst === 1 ? "FAIL" : worst === 3 ? "CHECK" : worst === 2 ? "INCOMPLETE" : "PASS"}`);
+process.exit(worst);
+
+==== 24575 scripts/qa-video.mjs
+// Kreatorlab video QA gate: finds, in any rendered MP4 of any style, the glitches a viewer reads as cheap:
+//   KEDIP  (pop)    part of the picture changes for 1–3 frames and comes back: a blink, a one-frame pose,
+//                   z-fighting, a flash, a camera shake
+//   LONCAT (jump)   part of the picture steps far more in one frame than in the frames around it and stays:
+//                   a limb / prop / camera snapping, something appearing from nowhere, an unplanned cut
+//   FLICKER         a region oscillating up-down-up for a sustained time: shimmer, z-fighting, shadow acne
+//   BLACK / WHITE   near-black or burnt-white runs in the middle of the film
+// Planned cuts are skipped (±2 frames). Fades, smooth moves and eased pop-ins pass.
+//   node scripts/qa-video.mjs <video.mp4> [--cuts=s,s,…] [--allow=s,s,…] [--ignore=x0,y0,x1,y1;…] [--out=dir]
+//     --cuts    planned hard cuts in seconds (from the plan). Without it, full-frame jumps count as cuts and are
+//               listed for the visual review; with it, a full-frame jump that is not in the list fails.
+//     --allow   seconds where an instant change is intended (a title slam, a page that is meant to snap);
+//               every allowed second must be justified in the review — never allow a glitch away
+//     --ignore  regions (0…1 picture coordinates) where instant changes are by design, e.g. a word-caption band
+//               that switches words without a fade: --ignore=0,0.70,1,0.86
+//     --hard-only  only the FAIL tier (for the delivered film with its captions; the local scan runs on the clean 3D
+//               frames from scripts/qa-scene.mjs)
+// Writes <out>/qa-video.json and <out>/qa-video_<n>.jpg (5 frames around each finding, red box on the place).
+// Exit code 1 when anything is found.
+
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const args = process.argv.slice(2);
+const file = args.find((a) => !a.startsWith("--"));
+const opt = (k, d) => {
+  const a = args.find((x) => x.startsWith(`--${k}=`));
+  return a ? a.slice(k.length + 3) : d;
+};
+if (!file || !fs.existsSync(file)) {
+  console.error("usage: node scripts/qa-video.mjs <video.mp4> [--cuts=s,s,…] [--allow=s,s,…] [--ignore=x0,y0,x1,y1;…] [--out=dir]");
+  process.exit(2);
+}
+const nums = (s) => (s ?? "").split(",").filter((x) => x.trim() !== "").map(Number).filter(Number.isFinite);
+const planned = opt("cuts") !== undefined ? nums(opt("cuts")) : null;
+const allow = nums(opt("allow"));
+const skip = nums(opt("skip")); // set by qa-scene.mjs: frames where the camera whips (no justification needed)
+const ignore = (opt("ignore") ?? "").split(";").filter(Boolean).map((r) => r.split(",").map(Number));
+const outDir = opt("out", path.join(path.dirname(file), `${path.basename(file, path.extname(file))}_qa-video`));
+fs.mkdirSync(outDir, { recursive: true });
+for (const f of fs.readdirSync(outDir)) if (/^qa-video(_\d+\.jpg|\.json)$/.test(f)) fs.rmSync(path.join(outDir, f));
+
+// thresholds (luma levels 0…255, means over an 8×8 block of the analysis frame ≈ 60 px of a 1080-wide film)
+const T_POP = 10; // a block that changes by this much and comes back within 3 frames
+const T_JUMP = 14; // a one-frame step this big …
+const JUMP_RATIO = 3; // … and this many times the steps around it
+const T_FLICK = 3; // a block-mean step this big, not explained by motion, counts toward a flicker …
+const F_FLICK = 20; // … failing when its direction flips this often per second (at most 0.6 × the frame rate) for 1 s
+const T_CUT = 8;
+const R_MOVE = 10; // analysis pixels (≈ 75 px of a 1080-wide film) a block may move per frame and still read as motion
+const S_MIN = 24; // a KEDIP / LONCAT finding needs this much total strength (one strong block or a few weaker ones)
+
+// ---- decode a small grey copy (one pass) ----
+const st = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", file], { encoding: "utf8" })).streams[0];
+const [rn, rd] = st.r_frame_rate.split("/").map(Number);
+const fps = rn / (rd || 1);
+const portrait = st.height >= st.width;
+const W = portrait ? 144 : 256, H = portrait ? 256 : 144, PX = W * H;
+const B = 8, BX = W / B, BY = H / B, NB = BX * BY, BP = B * B;
+const raw = await new Promise((res, rej) => {
+  const p = spawn("ffmpeg", ["-v", "error", "-i", file, "-an", "-vf", `scale=${W}:${H}:flags=area,format=gray`, "-f", "rawvideo", "-"]);
+  const chunks = [];
+  let err = "";
+  p.stdout.on("data", (c) => chunks.push(c));
+  p.stderr.on("data", (c) => (err += c));
+  p.on("close", (code) => (code === 0 ? res(Buffer.concat(chunks)) : rej(new Error(`ffmpeg: ${err}`))));
+});
+const N = Math.floor(raw.length / PX);
+if (N < 8) {
+  console.error(`only ${N} frames decoded`);
+  process.exit(2);
+}
+const tOf = (f) => f / fps;
+
+const blk = new Int16Array(PX);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) blk[y * W + x] = ((y / B) | 0) * BX + ((x / B) | 0);
+const ignored = new Uint8Array(NB);
+for (let k = 0; k < NB; k++) {
+  const cx = ((k % BX) + 0.5) / BX, cy = (((k / BX) | 0) + 0.5) / BY;
+  if (ignore.some(([x0, y0, x1, y1]) => cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1)) ignored[k] = 1;
+}
+
+// per-block mean absolute step between consecutive frames, frame mean luma
+const D1 = [new Float32Array(NB)];
+const G = new Float32Array(N);
+const Y = new Float32Array(N);
+const M = []; // block mean luma per frame
+for (let f = 0; f < N; f++) {
+  const a = f * PX;
+  let s = 0;
+  const m = new Float32Array(NB);
+  for (let p = 0; p < PX; p++) {
+    s += raw[a + p];
+    m[blk[p]] += raw[a + p];
+  }
+  for (let k = 0; k < NB; k++) m[k] /= BP;
+  M.push(m);
+  Y[f] = s / PX;
+  if (!f) continue;
+  const d = new Float32Array(NB), b = a - PX;
+  for (let p = 0; p < PX; p++) d[blk[p]] += Math.abs(raw[a + p] - raw[b + p]);
+  let g = 0;
+  for (let k = 0; k < NB; k++) g += (d[k] /= BP);
+  D1.push(d);
+  G[f] = g / NB;
+}
+/** mean |frame i − frame j| inside block k */
+const bd = (i, j, k) => {
+  const x0 = (k % BX) * B, y0 = ((k / BX) | 0) * B, a = i * PX, b = j * PX;
+  let s = 0;
+  for (let y = 0; y < B; y++) {
+    const r = (y0 + y) * W + x0;
+    for (let x = 0; x < B; x++) s += Math.abs(raw[a + r + x] - raw[b + r + x]);
+  }
+  return s / BP;
+};
+/** Can block k of frame j be built from frame i moved by up to R_MOVE pixels? Returns the best mean difference. */
+const moved = (i, j, k) => {
+  const x0 = (k % BX) * B, y0 = ((k / BX) | 0) * B, a = i * PX, b = j * PX;
+  const sad = (dx, dy) => {
+    let s = 0;
+    for (let y = 0; y < B; y++) {
+      const yy = Math.min(H - 1, Math.max(0, y0 + y + dy)), r = (y0 + y) * W + x0, rs = yy * W;
+      for (let x = 0; x < B; x++) s += Math.abs(raw[b + r + x] - raw[a + rs + Math.min(W - 1, Math.max(0, x0 + x + dx))]);
+    }
+    return s / BP;
+  };
+  let best = sad(0, 0), bx = 0, by = 0;
+  for (let dy = -R_MOVE; dy <= R_MOVE; dy += 2)
+    for (let dx = -R_MOVE; dx <= R_MOVE; dx += 2) {
+      const v = sad(dx, dy);
+      if (v < best) (best = v), (bx = dx), (by = dy);
+    }
+  for (let dy = by - 1; dy <= by + 1; dy++) for (let dx = bx - 1; dx <= bx + 1; dx++) best = Math.min(best, sad(dx, dy));
+  return best;
+};
+/** Share of block k's pixels that changed clearly between frames i and j (a thin line or a raindrop: low). */
+const cover = (i, j, k) => {
+  const x0 = (k % BX) * B, y0 = ((k / BX) | 0) * B, a = i * PX, b = j * PX;
+  let n = 0;
+  for (let y = 0; y < B; y++) {
+    const r = (y0 + y) * W + x0;
+    for (let x = 0; x < B; x++) if (Math.abs(raw[a + r + x] - raw[b + r + x]) > 12) n++;
+  }
+  return n / BP;
+};
+const COVER = 0.35;
+/** Largest step of block k's 3×3 neighbourhood into frame f (0 outside the film or across a cut). */
+const around = (f, k) => {
+  if (f < 1 || f >= N) return 0;
+  const bx = k % BX, by = (k / BX) | 0;
+  let m = 0;
+  for (let y = Math.max(0, by - 1); y <= Math.min(BY - 1, by + 1); y++)
+    for (let x = Math.max(0, bx - 1); x <= Math.min(BX - 1, bx + 1); x++) m = Math.max(m, D1[f][y * BX + x]);
+  return m;
+};
+/** A glitch happens in a calm place: the neighbourhood barely changes in the two frames before and after it.
+ *  Fast moves, page turns, bubbles that grow and settle, counters and pans all keep their neighbourhood busy. */
+const calm = (f0, f1, k, step) => {
+  const lim = Math.max(4, 0.3 * step);
+  for (const g of [f0 - 2, f0 - 1, f1 + 1, f1 + 2]) if (!nearCut(g) && around(g, k) > lim) return false;
+  return true;
+};
+// both ways: on a flat surface a darkened patch "matches" plain surface a few pixels away, but not the other way round
+const isMotion = (i, j, k, step) => {
+  const lim = Math.max(3, 0.35 * step);
+  return moved(i, j, k) < lim && moved(j, i, k) < lim;
+};
+const fd = (i, j) => {
+  let s = 0;
+  for (let k = 0; k < NB; k++) s += bd(i, j, k);
+  return s / NB;
+};
+
+// ---- cuts: a full-frame step that does not come back and is far bigger than its neighbours ----
+const detected = [];
+for (let f = 1; f < N; f++) {
+  const g = G[f], nb = Math.max(G[f - 1] ?? 0, G[f + 1] ?? 0);
+  if (g < T_CUT || g < 1.6 * nb) continue;
+  let many = 0;
+  for (let k = 0; k < NB; k++) if (D1[f][k] > 6) many++;
+  if (many < 0.5 * NB) continue;
+  if (f + 1 < N && fd(f - 1, f + 1) < 0.6 * g) continue; // comes back: a blink, handled below
+  detected.push(f);
+}
+const plannedF = (planned ?? []).map((t) => Math.round(t * fps));
+const isPlanned = (f) => plannedF.some((c) => Math.abs(c - f) <= 2);
+const unplanned = planned ? detected.filter((f) => !isPlanned(f)) : [];
+const cutF = [...plannedF, ...detected];
+const nearCut = (f) => cutF.some((c) => f >= c - 2 && f <= c + 2);
+
+// ---- hits per block ----
+const hits = [];
+for (const f of unplanned) hits.push({ type: "LONCAT", f, k: -1, mag: G[f], note: "full-frame jump that is not a planned cut (camera snap or unplanned cut)" });
+for (let f = 1; f < N - 1; f++) {
+  if (nearCut(f)) continue;
+  const d = D1[f];
+  for (let k = 0; k < NB; k++) {
+    if (ignored[k]) continue;
+    const step = d[k];
+    // KEDIP: in at f, out at f+len, frame f−1 ≈ frame f+len, the frames between stay away from f−1
+    if (step > T_POP && cover(f - 1, f, k) >= COVER) {
+      let found = false;
+      for (let len = 1; len <= 3 && f + len < N; len++) {
+        if (nearCut(f + len)) break;
+        const out = D1[f + len][k];
+        if (out < 0.7 * T_POP) continue;
+        const back = bd(f - 1, f + len, k);
+        if (back >= 0.35 * Math.min(step, out)) continue;
+        let away = true;
+        for (let j = 1; j < len; j++) if (bd(f - 1, f + j, k) < 0.5 * step) away = false;
+        if (!away || !calm(f, f + len, k, Math.min(step, out))) continue;
+        hits.push({ type: "KEDIP", f, len, k, mag: Math.min(step, out) });
+        found = true;
+        break;
+      }
+      if (found) continue;
+    }
+    // LONCAT: one step far bigger than the steps around it, and it stays
+    if (step > T_JUMP && f >= 2 && f + 2 < N) {
+      const ctx = Math.max(D1[f - 2][k], D1[f - 1][k], D1[f + 1][k], D1[f + 2][k]);
+      if (step > JUMP_RATIO * Math.max(ctx, 1.5) && bd(f - 1, f + 1, k) >= 0.6 * step && cover(f - 1, f, k) >= COVER && calm(f, f, k, step)) hits.push({ type: "LONCAT", f, k, mag: step, ctx });
+    }
+  }
+}
+
+// ---- FLICKER: the block's mean brightness going up-down-up, sustained over a 1 s window. Block means ignore film
+// grain and thin rain; z-fighting, shadow acne and shimmering patches move them. ----
+{
+  const win = Math.max(2, Math.round(fps));
+  const sign = new Int8Array(NB);
+  const ring = Array.from({ length: win }, () => new Uint8Array(NB));
+  const sum = new Float32Array(NB);
+  const flagged = new Int32Array(NB).fill(-1e9);
+  const flickRate = Math.min(F_FLICK, 0.6 * fps); // 18 at a 30 fps preview: sparkle and thin-edge shimmer stay below, z-fights alternate faster
+  for (let f = 1; f < N; f++) {
+    const slot = ring[f % win];
+    for (let k = 0; k < NB; k++) sum[k] -= slot[k];
+    slot.fill(0);
+    if (nearCut(f)) {
+      sign.fill(0);
+      for (const r of ring) r.fill(0);
+      sum.fill(0);
+      continue;
+    }
+    for (let k = 0; k < NB; k++) {
+      const dv = M[f][k] - M[f - 1][k];
+      if (dv >= T_FLICK || dv <= -T_FLICK) {
+        const s = dv > 0 ? 1 : -1;
+        if (sign[k] && sign[k] !== s) slot[k] = 1;
+        sign[k] = s;
+      }
+      sum[k] += slot[k];
+      if (ignored[k]) continue;
+      const rate = sum[k] * (fps / win); // flips per second
+      if (rate >= flickRate && f - flagged[k] > win) {
+        // recount without the steps that are only motion (a moving camera, a turning page, a waving hand)
+        let n = 0, sg = 0;
+        for (let g = Math.max(1, f - win + 1); g <= f; g++) {
+          const dv = M[g][k] - M[g - 1][k];
+          if (Math.abs(dv) < T_FLICK || isMotion(g - 1, g, k, D1[g][k])) continue;
+          const s = dv > 0 ? 1 : -1;
+          if (sg && sg !== s) n++;
+          sg = s;
+        }
+        const real = n * (fps / win);
+        if (real >= flickRate) {
+          hits.push({ type: "FLICKER", f: f - win + 1, f1: f, k, mag: real });
+          flagged[k] = f;
+        }
+      }
+    }
+  }
+}
+
+// ---- BLACK / WHITE runs (the first 0.5 s and the last 3 s may fade on purpose) ----
+const runs = (test) => {
+  const out = [];
+  let s = -1;
+  for (let f = 0; f <= N; f++) {
+    const on = f < N && test(Y[f]);
+    if (on && s < 0) s = f;
+    if (!on && s >= 0) {
+      if (f - s > 0.7 * fps && s > 0.5 * fps && f < N - 3 * fps) out.push([s, f - 1]);
+      s = -1;
+    }
+  }
+  return out;
+};
+for (const [a, b] of runs((y) => y < 20)) hits.push({ type: "BLACK", f: a, f1: b, k: -1, mag: (b - a + 1) / fps });
+for (const [a, b] of runs((y) => y > 232)) hits.push({ type: "WHITE", f: a, f1: b, k: -1, mag: (b - a + 1) / fps });
+
+// ---- group hits into findings: same type, touching blocks, within 1 frame (flicker: overlapping windows) ----
+const ev = [];
+hits.sort((a, b) => a.f - b.f);
+for (const h of hits) {
+  const bx = h.k < 0 ? -1 : h.k % BX, by = h.k < 0 ? -1 : (h.k / BX) | 0;
+  const f1 = h.f1 ?? h.f + (h.len ?? 1) - 1;
+  const gap = h.type === "FLICKER" ? Math.round(fps / 2) : 1;
+  const e = ev.find((q) => q.type === h.type && h.f <= q.f1 + gap && (h.k < 0 ? q.x0 < 0 : q.x0 >= 0 && bx >= q.x0 - 1 && bx <= q.x1 + 1 && by >= q.y0 - 1 && by <= q.y1 + 1));
+  if (e) {
+    e.f1 = Math.max(e.f1, f1);
+    if (bx >= 0) Object.assign(e, { x0: Math.min(e.x0, bx), x1: Math.max(e.x1, bx), y0: Math.min(e.y0, by), y1: Math.max(e.y1, by) });
+    e.blocks++;
+    e.per.set(h.f, (e.per.get(h.f) ?? 0) + 1);
+    e.mag = Math.max(e.mag, h.mag);
+    e.sum += h.mag;
+  } else ev.push({ type: h.type, f0: h.f, f1, x0: bx, x1: bx, y0: by, y1: by, blocks: 1, per: new Map([[h.f, 1]]), mag: h.mag, sum: h.mag, note: h.note });
+}
+// A KEDIP / LONCAT chain longer than 4 frames is either something fast moving through the picture (its box keeps
+// growing: motion, fine) or the same place blinking again and again (a flicker).
+const info = { motion: 0, particles: 0, faint: 0, edge: 0 };
+for (const e of ev) {
+  if (e.type === "FLICKER" || e.x0 < 0 || e.f1 - e.f0 < 4) continue;
+  const area = (e.x1 - e.x0 + 1) * (e.y1 - e.y0 + 1), perMax = Math.max(...e.per.values());
+  if (area > 2.5 * perMax) (e.drop = "motion"), info.motion++;
+  else e.type = "FLICKER";
+}
+// Many small short events spread over the picture within half a second = a particle field (rain, snow, sparks,
+// dust), not a glitch. Big ones (a quarter of the frame) always count. A flicker inside such a shot can't be told
+// from the particles by numbers: it is left to the visual review of that shot.
+const shotOf = (f) => cutF.filter((c) => c <= f).length;
+const small = ev.filter((e) => e.type !== "FLICKER" && e.x0 >= 0 && e.blocks < NB / 4);
+const busy = (f) => small.filter((q) => shotOf(q.f0) === shotOf(f) && Math.abs(q.f0 - f) <= fps / 2).length >= 7;
+const edge = (e) => e.x0 === 0 || e.y0 === 0 || e.x1 === BX - 1 || e.y1 === BY - 1;
+for (const e of ev) {
+  if (e.drop || e.x0 < 0) continue;
+  // something small entering or leaving at the frame edge while the camera moves
+  if (e.type !== "FLICKER" && edge(e) && e.blocks < 6) {
+    e.drop = "edge";
+    info.edge++;
+    continue;
+  }
+  if (e.type === "FLICKER" ? busy(e.f0) || busy(e.f1) : e.blocks < NB / 4 && busy(e.f0)) (e.drop = "particles"), info.particles++;
+  else if (e.type !== "FLICKER" && e.sum < S_MIN) (e.drop = "faint"), info.faint++;
+}
+const live = ev.filter((e) => !e.drop);
+const near = (list) => (e) => list.some((t) => t >= tOf(e.f0) - 0.15 && t <= tOf(e.f1) + 0.15);
+// --skip (fast camera moves) explains smear, streaks and whole-frame steps that keep going. On the delivered film
+// (--hard-only) it never hides what no camera move makes: a black / white run, a blink over a quarter of the picture,
+// or a whole-frame jump that comes back within 3 frames (inserted / dropped frames: two black frames in a whip passed)
+const blinkBack = (e) => {
+  if (e.x0 >= 0) return false;
+  for (const f of [e.f0, e.f1]) {
+    const g = Math.max(G[f] ?? 0, 1e-6);
+    for (let len = 1; len <= 3; len++) if ((f + len < N && fd(f - 1, f + len) < 0.35 * g) || (f - 1 - len >= 0 && fd(f - 1 - len, f) < 0.35 * g)) return true;
+  }
+  return false;
+};
+const neverSkipped = (e) => args.includes("--hard-only") && (e.type === "BLACK" || e.type === "WHITE" || (e.type === "KEDIP" && e.blocks >= NB / 4) || blinkBack(e));
+const isAllowed = near(allow), isSkipped = (e) => near(skip)(e) && !neverSkipped(e);
+const skippedEv = live.filter((e) => isSkipped(e) && !isAllowed(e));
+const findings0 = live.filter((e) => !isAllowed(e) && !isSkipped(e));
+const allowedEv = live.filter(isAllowed);
+// Tiers. FAIL: black / white runs, an unplanned full-frame jump, a blink over a quarter of the frame — never by design.
+// CHECK: every other KEDIP / LONCAT / FLICKER. Numbers can't tell a glitch from an instant change that is designed
+// (a cartoon eye blink, typewriter letters, a counter, a part placed without animation), so a person looks at the strip
+// and writes a verdict in <out>/qa-video.review.json: "ok: <why it is intended>" or anything else (= still to fix).
+const hardOnly = args.includes("--hard-only"); // on a delivered file with captions: only what is never by design
+const isHard = (e) => e.type === "BLACK" || e.type === "WHITE" || e.x0 < 0 || (e.type === "KEDIP" && e.blocks >= NB / 4);
+// one review item per happening: CHECK findings of one type in one shot that overlap in time (± ½ s) are merged
+// (a lighthouse beam or sea glitter shows as many neighbouring blocks — one look, one verdict)
+const merged = [];
+for (const e of [...findings0].sort((a, b) => a.f0 - b.f0)) {
+  const m = !isHard(e) && merged.find((q) => !isHard(q) && q.type === e.type && shotOf(q.f0) === shotOf(e.f0) && e.f0 <= q.f1 + fps / 2);
+  if (m) {
+    Object.assign(m, { f1: Math.max(m.f1, e.f1), x0: Math.min(m.x0, e.x0), x1: Math.max(m.x1, e.x1), y0: Math.min(m.y0, e.y0), y1: Math.max(m.y1, e.y1), mag: Math.max(m.mag, e.mag), sum: m.sum + e.sum, blocks: m.blocks + e.blocks });
+    m.parts = (m.parts ?? 1) + 1;
+  } else merged.push({ ...e });
+}
+const findings = hardOnly ? merged.filter(isHard) : merged;
+const severity = (e) => (isHard(e) ? 1e6 : 0) + e.mag * Math.sqrt(e.blocks);
+findings.sort((a, b) => severity(b) - severity(a));
+const idOf = (e) => `${e.type}@${tOf(e.f0).toFixed(2)}`;
+const reviewFile = path.join(outDir, "qa-video.review.json");
+let verdicts = {};
+try {
+  verdicts = JSON.parse(fs.readFileSync(reviewFile, "utf8"));
+} catch {}
+// The same happening can be timed a few frames apart from one run to the next (a re-render, a moved cut), so a verdict
+// written for it carries over to a finding of the same type within ½ s; an exact id still wins.
+const verdictFor = (e) => {
+  const own = String(verdicts[idOf(e)] ?? "").trim();
+  if (own) return own;
+  const t = tOf(e.f0);
+  let best = "", bd = 0.5 + 1e-9;
+  for (const [k, v] of Object.entries(verdicts)) {
+    const m = /^([A-Z]+)@(-?[\d.]+)$/.exec(k);
+    if (!m || m[1] !== e.type || !String(v).trim()) continue;
+    const d = Math.abs(Number(m[2]) - t);
+    if (d <= bd) (bd = d), (best = String(v).trim());
+  }
+  return best;
+};
+const accepted = (e) => !isHard(e) && /^ok\b.{6,}/i.test(verdictFor(e));
+
+// ---- strips: 5 frames around each finding, red box on the place ----
+const SW = portrait ? 216 : 384, SH = Math.round((SW * st.height) / st.width / 2) * 2;
+findings.slice(0, 30).forEach((e, i) => {
+  const F0 = Math.max(0, Math.min(N - 5, e.f0 - 2));
+  const name = `qa-video_${String(i + 1).padStart(2, "0")}.jpg`;
+  const box = e.x0 < 0 ? `drawbox=x=0:y=0:w=iw:h=ih:color=red@0.9:t=4` : `drawbox=x=${Math.round(((e.x0 * B) / W) * SW) - 2}:y=${Math.round(((e.y0 * B) / H) * SH) - 2}:w=${Math.round((((e.x1 - e.x0 + 1) * B) / W) * SW) + 4}:h=${Math.round((((e.y1 - e.y0 + 1) * B) / H) * SH) + 4}:color=red@0.9:t=2`;
+  try {
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", (F0 / fps).toFixed(4), "-i", file, "-an", "-vf", `scale=${SW}:${SH},${box},tile=5x1:padding=3:color=black`, "-frames:v", "1", path.join(outDir, name)]);
+    e.strip = name;
+  } catch {}
+});
+
+const pct = (v, n) => Math.round((v / n) * 100);
+const rows = findings.map((e) => ({
+  id: idOf(e),
+  tier: isHard(e) ? "FAIL" : accepted(e) ? "OK" : "CHECK",
+  type: e.type,
+  from: +tOf(e.f0).toFixed(3),
+  to: +tOf(e.f1).toFixed(3),
+  frames: [e.f0, e.f1],
+  where: e.x0 < 0 ? "whole frame" : `x ${pct(e.x0, BX)}–${pct(e.x1 + 1, BX)} %, y ${pct(e.y0, BY)}–${pct(e.y1 + 1, BY)} %`,
+  size: e.blocks,
+  strength: +e.mag.toFixed(1),
+  ...(e.note ? { note: e.note } : {}),
+  ...(e.strip ? { strip: e.strip } : {}),
+  ...(verdictFor(e) ? { verdict: verdictFor(e) } : {}),
+}));
+const hard = rows.filter((r) => r.tier === "FAIL"), open = rows.filter((r) => r.tier === "CHECK");
+// keep the verdict file in step with this render: every finding has a line, old ids are dropped
+const nextVerdicts = Object.fromEntries(rows.filter((r) => r.tier !== "FAIL").map((r) => [r.id, r.verdict ?? ""]));
+if (Object.keys(nextVerdicts).length) fs.writeFileSync(reviewFile, JSON.stringify(nextVerdicts, null, 2) + "\n");
+else fs.rmSync(reviewFile, { force: true });
+const report = {
+  file: path.resolve(file),
+  size: `${st.width}x${st.height}`,
+  fps: +fps.toFixed(3),
+  frames: N,
+  cuts: { planned: planned ?? "not given", detected: detected.map((f) => +tOf(f).toFixed(3)), unplanned: unplanned.map((f) => +tOf(f).toFixed(3)) },
+  ignore,
+  ignoredAsMotion: info.motion,
+  ignoredAsParticles: info.particles,
+  ignoredAsFaint: info.faint,
+  ignoredAtEdge: info.edge,
+  allowed: allowedEv.map((e) => ({ type: e.type, from: +tOf(e.f0).toFixed(3), to: +tOf(e.f1).toFixed(3) })),
+  ...(args.includes("--debug") ? { dropped: ev.filter((e) => e.drop).map((e) => ({ type: e.type, why: e.drop, from: +tOf(e.f0).toFixed(3), to: +tOf(e.f1).toFixed(3), x: [e.x0, e.x1], y: [e.y0, e.y1], blocks: e.blocks, mag: +e.mag.toFixed(1) })) } : {}),
+  findings: rows,
+  result: hard.length ? "FAIL" : open.length ? "CHECK" : "PASS",
+};
+fs.writeFileSync(path.join(outDir, "qa-video.json"), JSON.stringify(report, null, 2) + "\n");
+
+console.log(`qa-video ${path.basename(file)}: ${N} frames @ ${fps.toFixed(2)} fps, ${planned ? `${plannedF.length} planned cuts` : `${detected.length} cuts detected (no plan given — check each is intended)`}`);
+for (const r of rows.slice(0, 30)) console.log(`  ${r.tier.padEnd(5)} ${r.id.padEnd(15)} ${r.from.toFixed(2)}–${r.to.toFixed(2)} s, ${r.where}, strength ${r.strength}${r.strip ? ` → ${path.join(outDir, r.strip)}` : ""}${r.verdict ? `  [${r.verdict}]` : ""}`);
+if (rows.length > 30) console.log(`  … ${rows.length - 30} more in ${path.join(outDir, "qa-video.json")}`);
+if (info.particles) console.log(`  note: ${info.particles} changes inside a particle field (rain, sparks…) were left to the eye — look at those shots in the review`);
+if (allowedEv.length) console.log(`  allowed by --allow: ${allowedEv.length} (justify each in the review)`);
+if (skippedEv.length) console.log(`  ${skippedEv.length} change${skippedEv.length > 1 ? "s" : ""} during fast camera moves not scanned (the scene checks cover them)`);
+if (hard.length) console.log(`qa-video: FAIL (${hard.length}) — a real glitch: open the strips, fix the cause, render again`);
+else if (open.length) console.log(`qa-video: CHECK (${open.length}) — open each strip; in ${reviewFile} write "ok: <why it is intended>" for designed changes, fix the rest, then run qa-video again`);
+else console.log("qa-video: PASS");
+process.exit(hard.length ? 1 : open.length ? 3 : 0);
+
+==== 70538 scripts/sfx-engine.mjs
+// Kreatorlab sound engine (classic and light styles): one sound plan → a stereo 48 kHz bed = music + room ambience + SFX.
+// Everything is synthesised (no samples, nothing to license). The SFX recipes were tuned against a reference set made with
+// ElevenLabs sound effects: envelope (attack, decay to −20/−40 dB), spectral centroid and band balance of each kind
+// (whoosh ≈ 350 Hz soft / ≈ 1,4 kHz fast; pop = 3,6 kHz click + 1 kHz body; metal impact = inharmonic 0,7–2,5 kHz
+// partials; soft impact = 55 Hz thud; bell = 2,1 kHz + a 5,5 kHz cluster…). A buyer's own ElevenLabs effects can replace
+// any cue (library in ~/.kreatorlab/sfx, see scripts/sound.mjs). Deterministic: the same plan gives the same file.
+//   import { renderPlan, writeWav, KINDS, MOODS, PLACES } from "./sfx-engine.mjs"
+
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+export const KINDS = ["whoosh", "whoosh-fast", "pop", "click", "tick", "impact-hard", "impact-soft", "blade", "riser", "thump", "boom", "ding", "slide", "sparkle", "rain"];
+export const MOODS = ["penasaran", "tegang", "kagum", "tenang", "ceria", "hangat", "misteri"];
+export const PLACES = ["ruangan", "dapur", "teras", "luar", "jalan", "alam", "studio"];
+
+const SR = 48000;
+const TAU = Math.PI * 2;
+const db = (d) => 10 ** (d / 20);
+const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/** Seeded random (Park–Miller), 0…1. */
+const rng = (seed) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** RBJ biquad with per-call coefficient updates (for sweeps). */
+class Biquad {
+  constructor() { this.x1 = this.x2 = this.y1 = this.y2 = 0; this.set("lp", 1000, 0.7); }
+  set(type, f, q) {
+    const w = (TAU * clamp(f, 10, SR * 0.45)) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; } // band-pass, 0 dB peak
+    a0 = 1 + a; a1 = -2 * c; a2 = 1 - a;
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+}
+/** Pink-ish noise (Kellet) and brown noise from one seeded source. */
+const noises = (r) => {
+  let b0 = 0, b1 = 0, b2 = 0, br = 0;
+  return {
+    white: () => r() * 2 - 1,
+    pink: () => { const w = r() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return (b0 + b1 + b2 + w * 0.1848) * 0.18; },
+    brown: () => { br = (br + (r() * 2 - 1) * 0.02) * 0.998; return br * 3.2; },
+  };
+};
+
+// ------------------------------------------------------------------------------------------------ the mix buffer
+class Mix {
+  constructor(seconds) { this.n = Math.ceil(seconds * SR); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
+  /** equal-power pan, −1 … 1 */
+  add(i, v, pan = 0) { if (i < 0 || i >= this.n) return; const a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4); this.L[i] += v * Math.cos(a); this.R[i] += v * Math.sin(a); }
+}
+
+// ------------------------------------------------------------------------------------------------ SFX recipes
+// Each recipe writes one event at t0 (seconds). g = linear gain, r = seeded random for small per-hit variation.
+const env = (t, attack, tau) => (t < attack ? (t / attack) ** 1.5 : Math.exp(-(t - attack) / tau));
+/** 40 ms fade at the end of a recipe's window, so no event is ever cut off with a click. */
+const tail = (j, n) => Math.min(1, (n - j) / (0.04 * SR));
+
+const RECIPES = {
+  /** Soft pass-by: ≈0,23 s swell, centre 500 → 360 → 330 Hz, sub layer, panned across. */
+  whoosh(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lp = new Biquad().set("lp", 1400, 0.7), sub = new Biquad().set("lp", 150, 0.7);
+    const A = o.dur ? o.dur * 0.4 : 0.23, T = A + 0.9, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? -0.6;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 500 - 140 * (t / A) : 360 - 30 * Math.min(1, (t - A) / 0.5), 0.75);
+      const e = env(t, A, 0.15), x = lp.run(bp.run(N.pink())) * 2.4 + sub.run(N.brown()) * 0.16;
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 + (-2 * p0) * Math.min(1, t / T));
+    }
+  },
+  /** Fast swipe: 0,09 s attack, centre 1,6 → 1,4 → 0,8 kHz, a little air on the peak. */
+  "whoosh-fast"(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lo = new Biquad().set("bp", 320, 0.8), air = new Biquad().set("hp", 3200, 0.7);
+    const A = 0.09, T = 0.75, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? 0.5;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 1600 - 200 * (t / A) : 1400 * Math.exp(-(t - A) / 0.35) + 600, 0.9);
+      const e = env(t, A, 0.075 + 0.1 * sm(0.15, 0.5, t)), w = N.pink();
+      const x = bp.run(w) * 1.0 + lo.run(N.pink()) * 1.9 + air.run(N.white()) * 0.07 * Math.exp(-Math.abs(t - A) / 0.05);
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 - 2 * p0 * Math.min(1, t / 0.4));
+    }
+  },
+  /** Bubbly pop: a 3,6 kHz bright ring + a 1 kHz body that drops in pitch. */
+  pop(m, t0, g, r, o) {
+    const f1 = (o.f ?? 950) * (0.96 + r() * 0.08), f2 = 3600 * (0.97 + r() * 0.06), N = noises(r), bp = new Biquad().set("bp", f2, 10), s0 = Math.floor(t0 * SR);
+    let ph1 = 0, ph2 = 0;
+    for (let j = 0; j < 0.4 * SR; j++) {
+      const t = j / SR; ph1 += (TAU * f1 * (1 + 0.25 * Math.exp(-t / 0.008))) / SR; ph2 += (TAU * f2) / SR;
+      const a = Math.min(1, t / 0.0012);
+      const x = Math.sin(ph1) * Math.exp(-t / 0.04) * 0.55 + (Math.sin(ph2) * 0.6 + bp.run(N.white()) * 2.2) * Math.exp(-t / 0.075);
+      m.add(s0 + j, x * a * g, o.pan ?? 0);
+    }
+  },
+  /** UI tap: tiny click + 1,2 kHz tone. */
+  click(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2500, 0.7), f = (o.f ?? 1200) * (0.97 + r() * 0.06), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 0.12 * SR; j++) { const t = j / SR; m.add(s0 + j, (hp.run(N.white()) * Math.exp(-t / 0.002) * 0.9 + Math.sin(TAU * f * t) * Math.exp(-t / 0.015) * 0.5) * g, o.pan ?? 0); }
+  },
+  /** Clock tick: crisp click + wooden body modes (281 / 516 Hz) and two short high partials. */
+  tick(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1500, 0.7), s0 = Math.floor(t0 * SR), d = 0.97 + r() * 0.06;
+    const modes = [[281, 0.4, 0.025], [516, 0.35, 0.02], [1688, 0.8, 0.012], [4523, 0.75, 0.007]];
+    for (let j = 0; j < 0.25 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.003) * 2.6;
+      for (const [f, a, tau] of modes) x += Math.sin(TAU * f * d * t) * a * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0005) * g, o.pan ?? 0);
+    }
+  },
+  /** Hard hit on metal: a bright transient + inharmonic partials 0,7–2,5 kHz (−20 dB in ≈0,16 s) + a short low body. */
+  "impact-hard"(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), body = new Biquad().set("lp", 220, 0.8), s0 = Math.floor(t0 * SR), d = 0.95 + r() * 0.1;
+    const parts = [[727, 0.4, 0.12], [1008, 0.5, 0.1], [1641, 0.65, 0.085], [2016, 1.0, 0.08], [2484, 0.9, 0.07], [3150, 0.75, 0.055], [4210, 0.6, 0.045], [5630, 0.45, 0.035]];
+    for (let j = 0; j < 0.9 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.007) * 2.2 + body.run(N.white()) * Math.exp(-t / 0.03) * 1.6;
+      for (const [f, a, tau] of parts) x += Math.sin(TAU * f * d * t + f) * a * 0.42 * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0004) * g, o.pan ?? 0);
+    }
+  },
+  /** Soft landing: a 75 → 48 Hz thud (−20 dB in ≈0,26 s), faint 160–470 Hz knock, a muffled noise puff. */
+  "impact-soft"(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 320, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.0 * SR; j++) {
+      const t = j / SR; ph += (TAU * (48 + 27 * Math.exp(-t / 0.05))) / SR;
+      let x = Math.sin(ph) * Math.exp(-t / 0.115) * 1.0 + lp.run(N.white()) * Math.exp(-t / 0.03) * 1.2;
+      for (const [f, a] of [[164, 0.16], [211, 0.12], [281, 0.08]]) x += Math.sin(TAU * f * t) * a * Math.exp(-t / 0.07);
+      m.add(s0 + j, x * Math.min(1, t / 0.008) * g, o.pan ?? 0);
+    }
+  },
+  /** Blade through hard plastic: a scraping 3–8 kHz band with resonances at 3,6 / 5,5 / 6,8 kHz. */
+  blade(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2800, 0.7), top = new Biquad().set("lp", 7500, 0.7), rs = [3600, 5500, 6800].map((f) => new Biquad().set("bp", f * (0.97 + r() * 0.06), 6));
+    const T = o.dur ?? 0.16, s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < (T + 0.25) * SR; j++) {
+      const t = j / SR, w = N.white(), scrape = 0.6 + 0.4 * Math.sin(TAU * (55 + 25 * Math.sin(t * 9)) * t);
+      const e = t < 0.015 ? t / 0.015 : t < T ? 1 - 0.3 * (t / T) : 0.7 * Math.exp(-(t - T) / 0.03);
+      const x = top.run(hp.run(w) * 0.6 + rs.reduce((s, b) => s + b.run(w), 0) * 1.6);
+      m.add(s0 + j, x * e * scrape * g * tail(j, (T + 0.25) * SR), o.pan ?? 0);
+    }
+  },
+  /** Tension riser: a 900 → 1450 Hz noise band and a rising tone, swelling to t0 + dur, then cut. */
+  riser(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 1.6, s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < T * SR; j++) {
+      const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 900 * (1450 / 900) ** u, 3);
+      ph += (TAU * (450 * 1.6 ** u)) / SR;
+      const e = u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      m.add(s0 + j, (bp.run(N.white()) * 2.4 + Math.sin(ph) * 0.18) * e * g, (o.pan ?? 0) + 0.3 * Math.sin(u * 6));
+    }
+  },
+  /** Low thump: 60 → 40 Hz, long tail (−40 dB at ≈1,2 s). */
+  thump(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 200, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.6 * SR; j++) {
+      const t = j / SR; ph += (TAU * (40 + 20 * Math.exp(-t / 0.06))) / SR;
+      const x = (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * (0.75 * Math.exp(-t / 0.12) + 0.25 * Math.exp(-t / 0.35)) + lp.run(N.white()) * Math.exp(-t / 0.02) * 0.8;
+      m.add(s0 + j, x * Math.min(1, t / 0.004) * g * tail(j, 1.6 * SR), o.pan ?? 0);
+    }
+  },
+  /** Big low hit: thump + a sub rumble for the end card or a reveal. */
+  boom(m, t0, g, r, o) {
+    RECIPES.thump(m, t0, g, r, o);
+    const N = noises(r), lp = new Biquad().set("lp", 110, 0.7), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 2.4 * SR; j++) { const t = j / SR; m.add(s0 + j, (lp.run(N.white()) * 3 + Math.sin(TAU * 34 * t) * 0.5) * Math.exp(-t / 0.6) * Math.min(1, t / 0.01) * g * 0.8 * tail(j, 2.4 * SR), o.pan ?? 0); }
+  },
+  /** Small bell: 2,1 kHz fundamental (−20 dB in ≈0,43 s) + a 5,25–5,7 kHz cluster. */
+  ding(m, t0, g, r, o) {
+    const f = (o.f ?? 2109) * (0.99 + r() * 0.02), s0 = Math.floor(t0 * SR);
+    const parts = [[1, 1, 0.19], [2.49, 0.18, 0.07], [2.61, 0.16, 0.075], [2.7, 0.14, 0.065], [0.5, 0.12, 0.25]];
+    for (let j = 0; j < 1.2 * SR; j++) { const t = j / SR; let x = 0; for (const [k, a, tau] of parts) x += Math.sin(TAU * f * k * t) * a * Math.exp(-t / tau); m.add(s0 + j, x * Math.min(1, t / 0.002) * g * 0.6, o.pan ?? 0); }
+  },
+  /** A card or paper sliding in: an airy swish, then a small tap when it lands. */
+  slide(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 0.32, s0 = Math.floor((t0 - T) * SR);
+    for (let j = 0; j < T * SR; j++) { const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 7000 - 4000 * u, 1.2); m.add(s0 + j, bp.run(N.white()) * Math.sin(Math.PI * u) ** 1.5 * 0.4 * g, (o.pan ?? 0) - 0.4 + 0.8 * u); }
+    RECIPES["impact-soft"](m, t0, g * 0.45, r, { ...o, pan: o.pan ?? 0 });
+    RECIPES.click(m, t0, g * 0.25, r, o);
+  },
+  /** Rain from t0 for `dur` s (fades in 1 s, out 1,2 s): a bright hiss, a soft low body and the odd close drop, two
+   *  decorrelated sides. Not from the reference set; for a shot where it starts to rain. */
+  rain(m, t0, g, r, o) {
+    const T = o.dur ?? 4, s0 = Math.floor(t0 * SR), n = Math.floor((T + 1.2) * SR);
+    for (const side of [-0.7, 0.7]) {
+      const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), lp = new Biquad().set("lp", 7000, 0.7), body = new Biquad().set("lp", 700, 0.7), drop = new Biquad().set("bp", 3200, 4);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR, e = sm(0, 1, t) * (1 - sm(T, T + 1.2, t));
+        const d = r() < 0.0006 ? (r() * 2 - 1) * 6 : 0;
+        const x = lp.run(hp.run(N.white())) * 0.5 + body.run(N.pink()) * 0.9 + drop.run(d) * 0.6;
+        m.add(s0 + j, x * e * g, side);
+      }
+    }
+  },
+  /** Light shimmer: a few staggered high pings. */
+  sparkle(m, t0, g, r, o) { for (let k = 0; k < 7; k++) RECIPES.ding(m, t0 + k * 0.045 + r() * 0.03, g * (0.55 - k * 0.05), r, { f: 2600 + r() * 2600, pan: (r() * 2 - 1) * 0.6 }); },
+};
+
+// >>> PUSTAKA (the directed kits' copy of this file is written without the PUSTAKA parts: tools/build.mjs)
+// ------------------------------------------------------------------------------------------------ named sounds (library)
+// 91 sounds in 12 families, each made by code at render time (no audio files). A cue names one with `kind`:
+// { t, kind: "sapuan-pendek" }. Families 01–02 (scene changes, camera moves) PEAK at t; "menanjak-*" and
+// "simbal-terbalik" START at t and end 1 / 2 / 4 s later; everything else starts at t.
+const PUSTAKA = (() => {
+  const N = (s) => Math.max(1, Math.round(s * SR));
+  const db = (d) => 10 ** (d / 20);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const xlerp = (a, b, u) => a * (b / a) ** u; // exponential (pitch) interpolation
+  const rng = (seed) => { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
+  
+  // ---- sources ------------------------------------------------------------------------------------------------------------
+  const white = (n, r) => { const y = new Float64Array(n); for (let i = 0; i < n; i++) y[i] = r() * 2 - 1; return y; };
+  const pink = (n, r) => { // Paul Kellet's filter
+    const y = new Float64Array(n); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < n; i++) { const w = r() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856;
+      b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; y[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; }
+    return y;
+  };
+  const at = (v, i, n) => (typeof v === "number" ? v : typeof v === "function" ? v(i / SR, i / n) : v[i]);
+  /** oscillator with a frequency that may change per sample; shape: sin | tri | sqr | saw */
+  const osc = (n, f, shape = "sin", ph0 = 0) => {
+    const y = new Float64Array(n); let ph = ph0;
+    for (let i = 0; i < n; i++) { ph += at(f, i, n) / SR; const p = ph - Math.floor(ph);
+      y[i] = shape === "sin" ? Math.sin(TAU * p) : shape === "tri" ? 1 - 4 * Math.abs(p - 0.5) : shape === "sqr" ? (p < 0.5 ? 1 : -1) : 2 * p - 1; }
+    return y;
+  };
+  const curve = (n, fn) => { const y = new Float64Array(n); for (let i = 0; i < n; i++) y[i] = fn(i / SR, i / n); return y; };
+  const mul = (a, b) => { const y = new Float64Array(a.length); for (let i = 0; i < a.length; i++) y[i] = a[i] * at(b, i, a.length); return y; };
+  const add = (...xs) => { const n = Math.max(...xs.map((x) => x.length)), y = new Float64Array(n); for (const x of xs) for (let i = 0; i < x.length; i++) y[i] += x[i]; return y; };
+  const gain = (a, g) => mul(a, g);
+  /** exponential decay with a short attack (seconds) */
+  const dec = (attack, tau) => (t) => (t < attack ? (t / attack) ** 0.7 : Math.exp(-(t - attack) / tau));
+  /** a swell that peaks at `pos` (0…1 of the length) */
+  const bell = (pos, sharp = 1) => (_, u) => Math.sin(Math.PI * u ** (Math.log(0.5) / Math.log(pos))) ** sharp;
+  
+  // ---- filters ------------------------------------------------------------------------------------------------------------
+  /** state-variable filter (TPT), cutoff and Q may change per sample. mode: lp | hp | bp (unity peak) */
+  const svf = (x, fc, q, mode = "lp") => {
+    const y = new Float64Array(x.length); let s1 = 0, s2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const g = Math.tan(Math.PI * clamp(at(fc, i, x.length), 15, SR * 0.45) / SR), k = 1 / at(q, i, x.length);
+      const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2, v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+      s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+      y[i] = mode === "lp" ? v2 : mode === "bp" ? k * v1 : x[i] - k * v1 - v2;
+    }
+    return y;
+  };
+  const sat = (x, drive = 1) => { const y = new Float64Array(x.length), k = Math.tanh(drive); for (let i = 0; i < x.length; i++) y[i] = Math.tanh(x[i] * drive) / k; return y; };
+  const crush = (x, bits, hold) => { const y = new Float64Array(x.length), q = 2 ** (bits - 1); let v = 0; for (let i = 0; i < x.length; i++) { if (i % hold === 0) v = Math.round(x[i] * q) / q; y[i] = v; } return y; };
+  const rev = (x) => Float64Array.from(x).reverse();
+  const pad = (x, s) => { const y = new Float64Array(x.length + N(s)); y.set(x); return y; };
+  /** lay `src` into a longer buffer at `t` seconds */
+  const put = (dst, src, t, g = 1) => { const o = Math.round(t * SR); for (let i = 0; i < src.length && o + i < dst.length; i++) dst[o + i] += src[i] * g; return dst; };
+  
+  // ---- stereo ------------------------------------------------------------------------------------------------------------
+  const pan = (m, p = 0) => { const L = new Float64Array(m.length), R = new Float64Array(m.length); for (let i = 0; i < m.length; i++) { const a = (clamp(at(p, i, m.length), -1, 1) + 1) * Math.PI / 4; L[i] = m[i] * Math.cos(a) * Math.SQRT2; R[i] = m[i] * Math.sin(a) * Math.SQRT2; } return { L, R }; };
+  /** mid + a different "side" signal → a wide but mono-safe image */
+  const wide = (mid, side, w = 0.35, p = 0) => { const s = pan(mid, p); for (let i = 0; i < mid.length; i++) { s.L[i] += side[i] * w; s.R[i] -= side[i] * w; } return s; };
+  const smix = (...ss) => ({ L: add(...ss.map((s) => s.L)), R: add(...ss.map((s) => s.R)) });
+  const sgain = (s, g) => ({ L: mul(s.L, g), R: mul(s.R, g) });
+  /** small plate-like reverb (8 combs + 4 all-passes per side) */
+  const reverb = (s, { wet = 0.15, room = 0.78, damp = 0.35, tail = 0.8 } = {}) => {
+    const k = SR / 44100, CO = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], AP = [556, 441, 341, 225];
+    const one = (x, spread) => {
+      const n = x.length + N(tail), out = new Float64Array(n);
+      for (const c of CO) { const d = Math.round((c + spread) * k), b = new Float64Array(d); let p = 0, lp = 0;
+        for (let i = 0; i < n; i++) { const o = b[p]; lp = o * (1 - damp) + lp * damp; b[p] = (i < x.length ? x[i] : 0) + lp * room; out[i] += o; if (++p >= d) p = 0; } }
+      for (const a of AP) { const d = Math.round((a + spread) * k), b = new Float64Array(d); let p = 0;
+        for (let i = 0; i < n; i++) { const o = b[p], v = out[i]; b[p] = v + o * 0.5; out[i] = o - v; if (++p >= d) p = 0; } }
+      return gain(out, 0.0075);
+    };
+    const wl = one(add(s.L, gain(s.R, 0.3)), 0), wr = one(add(s.R, gain(s.L, 0.3)), 23);
+    return { L: add(pad(s.L, tail), gain(wl, wet / 0.15)), R: add(pad(s.R, tail), gain(wr, wet / 0.15)) };
+  };
+  
+  // ---- building blocks ----------------------------------------------------------------------------------------------------
+  /** air moving past: band of noise whose centre swells up to `f1` at the peak and falls to `f2` */
+  const whoosh = ({ dur, f0 = 250, f1 = 2200, f2 = 400, q = 1.1, pos = 0.45, sharp = 1.6, air = 0.25, low = 0.3, p0 = -0.6, p1 = 0.6, wet = 0.08, seed = 1, tone = 0, pf = null }) => {
+    const n = N(dur), r = rng(seed), b = bell(pos, 1), e = curve(n, bell(pos, sharp));
+    const fc = curve(n, (t, u) => xlerp(u < pos ? f0 : f2, f1, b(t, u) ** 1.3));
+    const band = (src) => svf(svf(src, fc, q, "bp"), (t, u) => fc[Math.min(n - 1, Math.round(u * n))] * 2.2, 0.7, "lp");
+    const mid = add(mul(band(pink(n, r)), e), gain(mul(svf(white(n, r), 5200, 0.7, "hp"), curve(n, bell(pos, sharp * 2.2))), air * 0.5),
+      gain(mul(svf(svf(pink(n, r), 220, 0.7, "lp"), 70, 0.7, "hp"), curve(n, bell(pos, sharp * 0.8))), low * 1.3),
+      tone ? gain(mul(osc(n, (t, u) => fc[Math.min(n - 1, Math.round(u * n))] * 0.5, "sin"), e), tone) : new Float64Array(n));
+    const side = mul(band(pink(n, r)), e);
+    return reverb(wide(mid, side, 0.45, pf ?? ((_, u) => lerp(p0, p1, u))), { wet, room: 0.7, tail: 0.5 });
+  };
+  /** a note: sine partials with their own decays */
+  const note = (f, parts, dur, attack = 0.002) => { const n = N(dur); return add(...parts.map(([ratio, g, tau, det = 0]) => mul(osc(n, f * ratio + det), (t) => g * dec(attack, tau)(t)))); };
+  const BELL = [[1, 1, 0.9], [2.0, 0.5, 0.6], [2.76, 0.32, 0.4], [5.4, 0.14, 0.22], [8.93, 0.06, 0.12]];
+  const MARIMBA = [[1, 1, 0.22], [4, 0.28, 0.05], [9.2, 0.08, 0.02]];
+  const GLASS = [[1, 1, 0.5], [2.01, 0.35, 0.35, 1.5], [3, 0.18, 0.2], [4.2, 0.08, 0.1]];
+  /** a short tuned blip with a pitch move */
+  const blip = (f0, f1, glide, tau, dur, shape = "sin") => { const n = N(dur); return mul(osc(n, (t) => xlerp(f1, f0, Math.exp(-t / glide)), shape), dec(0.0015, tau)); };
+  /** a click: a few milliseconds of band-limited noise + a tiny tone */
+  const click = ({ f = 2600, tau = 0.004, body = 0, bodyF = 180, bodyTau = 0.02, bright = 1, seed = 1, dur = 0.12 }) => {
+    const n = N(dur), r = rng(seed);
+    return add(mul(svf(white(n, r), f, 1.6, "bp"), (t) => bright * dec(0.0004, tau)(t)), mul(osc(n, f * 0.5), (t) => 0.35 * dec(0.0003, tau * 0.8)(t)),
+      body ? mul(osc(n, (t) => bodyF * (1 + 0.6 * Math.exp(-t / 0.006))), (t) => body * dec(0.001, bodyTau)(t)) : new Float64Array(n));
+  };
+  /** a hit: sub that drops in pitch + a burst of noise that closes + a click on top */
+  const hit = ({ f0 = 140, f1 = 48, glide = 0.045, subTau = 0.2, sub = 0.75, knock = 1.1, nz = 0.6, nzF0 = 6000, nzF1 = 300, nzTau = 0.06, snap = 0.5, drive = 1.6, dur = 0.9, seed = 1 }) => {
+    const n = N(dur), r = rng(seed);
+    const s = mul(osc(n, (t) => xlerp(f1, f0, Math.exp(-t / glide))), (t) => sub * dec(0.002, subTau)(t));
+    const z = mul(svf(pink(n, r), (t) => xlerp(nzF1, nzF0, Math.exp(-t / (nzTau * 0.8))), 0.8, "lp"), (t) => nz * 4 * dec(0.001, nzTau)(t));
+    // a phone speaker plays nothing below ~150 Hz: the knock (2.6× the sub, short) is what is heard there
+    const k = mul(osc(n, (t) => 2.6 * xlerp(f1, f0, Math.exp(-t / (glide * 0.7))), "tri"), (t) => knock * dec(0.0015, subTau * 0.6)(t));
+    return sat(add(s, k, z, gain(click({ f: 3200, tau: 0.003, seed: seed + 9, dur }), snap)), drive);
+  };
+  /** rising tension: noise and a tone that open and climb, cut at the end */
+  const riser = ({ dur, f0 = 200, f1 = 7000, tone = 0.25, t0 = 110, t1 = 880, trem = 0, curveP = 2.2, seed = 1 }) => {
+    const n = N(dur), r = rng(seed), amp = curve(n, (_, u) => u ** curveP * (trem ? 0.72 + 0.28 * Math.sin(TAU * (2 + trem * u * u) * u * dur) : 1) * Math.min(1, (1 - u) * dur / 0.012));
+    const fc = (_, u) => xlerp(f0, f1, u ** 1.4);
+    const mid = add(mul(svf(pink(n, r), fc, 1.4, "bp"), amp), gain(mul(svf(white(n, r), (_, u) => xlerp(2500, 9000, u), 0.7, "hp"), (t, u) => amp[Math.round(u * (n - 1))] * u), 0.22),
+      gain(mul(add(osc(n, (_, u) => xlerp(t0, t1, u ** 1.5), "tri"), gain(osc(n, (_, u) => xlerp(t0, t1, u ** 1.5) * 1.5, "sin"), 0.5)), amp), tone));
+    return wide(mid, mul(svf(pink(n, r), fc, 1.4, "bp"), amp), 0.5);
+  };
+  const seq = (dur, items) => { const y = new Float64Array(N(dur)); for (const [t, x, g = 1] of items) put(y, x, t, g); return y; };
+  const sseq = (dur, items) => { const L = new Float64Array(N(dur)), R = new Float64Array(N(dur)); for (const [t, x, g = 1] of items) { put(L, x.L, t, g); put(R, x.R, t, g); } return { L, R }; };
+  const mono = (m, p = 0, wet = 0, o = {}) => (wet ? reverb(pan(m, p), { wet, ...o }) : pan(m, p));
+  const key = (seed, f = 3200) => { const r = rng(seed); return add(click({ f: f * (0.85 + r() * 0.3), tau: 0.003, bright: 0.9, seed, dur: 0.09 }), gain(click({ f: 700, tau: 0.008, body: 0.8, bodyF: 140 + r() * 50, bodyTau: 0.018, bright: 0.5, seed: seed + 1, dur: 0.09 }), 0.7)); };
+  
+  // ---- the pack: [folder, name, peak dBFS, () => stereo, note] ----------------------------------------------------------------
+  const PACK = [
+    // 01 ---------------------------------------------------------------
+    ["01 Whoosh & Transisi", "whoosh-pendek", -3, () => whoosh({ dur: 0.38, f1: 2800, f2: 600, sharp: 2, seed: 11 })],
+    ["01 Whoosh & Transisi", "whoosh-sedang", -3, () => whoosh({ dur: 0.7, f1: 2100, seed: 12 })],
+    ["01 Whoosh & Transisi", "whoosh-panjang", -3, () => whoosh({ dur: 1.4, f0: 180, f1: 1500, f2: 260, sharp: 1.3, wet: 0.14, seed: 13 })],
+    ["01 Whoosh & Transisi", "whoosh-tebal", -2, () => whoosh({ dur: 0.9, f0: 120, f1: 800, f2: 160, low: 0.8, air: 0.08, q: 0.9, seed: 14 })],
+    ["01 Whoosh & Transisi", "whoosh-tipis", -5, () => whoosh({ dur: 0.5, f0: 1200, f1: 6500, f2: 2000, low: 0, air: 0.6, q: 1.4, seed: 15 })],
+    ["01 Whoosh & Transisi", "whoosh-ganda", -3, () => smix(whoosh({ dur: 0.34, f1: 2600, p0: -0.7, p1: 0.2, seed: 16 }), sgain({ L: put(new Float64Array(N(1.2)), whoosh({ dur: 0.4, f1: 3200, p0: 0.7, p1: -0.2, seed: 17 }).L, 0.24), R: put(new Float64Array(N(1.2)), whoosh({ dur: 0.4, f1: 3200, p0: 0.7, p1: -0.2, seed: 17 }).R, 0.24) }, 1))],
+    ["01 Whoosh & Transisi", "swish-cepat", -4, () => whoosh({ dur: 0.2, f0: 800, f1: 5200, f2: 1500, sharp: 2.4, low: 0.05, air: 0.5, wet: 0.04, seed: 18 })],
+    ["01 Whoosh & Transisi", "whoosh-kiri-ke-kanan", -3, () => whoosh({ dur: 0.8, p0: -1, p1: 1, seed: 19 })],
+    ["01 Whoosh & Transisi", "whoosh-kanan-ke-kiri", -3, () => whoosh({ dur: 0.8, p0: 1, p1: -1, seed: 20 })],
+    ["01 Whoosh & Transisi", "whoosh-bernada", -4, () => whoosh({ dur: 0.75, f0: 300, f1: 1800, f2: 500, tone: 0.25, q: 2.2, seed: 21 })],
+    ["01 Whoosh & Transisi", "transisi-hisap", -3, () => whoosh({ dur: 0.9, pos: 0.86, sharp: 1.2, f0: 200, f1: 4200, f2: 4200, wet: 0.03, p0: 0, p1: 0, seed: 22 }), "membesar lalu putus: pas sebelum potongan"],
+    ["01 Whoosh & Transisi", "transisi-whoosh-hit", -2, () => { const w = whoosh({ dur: 0.55, pos: 0.9, sharp: 2, f1: 3000, f2: 3000, wet: 0.03, p0: -0.4, p1: 0, seed: 23 }), h = reverb(pan(hit({ f0: 120, f1: 45, nz: 1.0, seed: 24 })), { wet: 0.18 }); const n = N(2); return { L: put(put(new Float64Array(n), w.L, 0, 0.8), h.L, 0.5), R: put(put(new Float64Array(n), w.R, 0, 0.8), h.R, 0.5) }; }, "whoosh yang mendarat di dentum"],
+    // 02 ---------------------------------------------------------------
+    ["02 Klik & UI", "klik-lembut", -10, () => mono(svf(click({ f: 1500, tau: 0.005, bright: 0.8, seed: 31 }), 4000, 0.7, "lp"))],
+    ["02 Klik & UI", "klik-tajam", -8, () => mono(click({ f: 3800, tau: 0.003, seed: 32 }))],
+    ["02 Klik & UI", "klik-ganda", -8, () => mono(seq(0.25, [[0, click({ f: 3000, seed: 33 })], [0.085, click({ f: 3600, seed: 34 }), 0.85]]))],
+    ["02 Klik & UI", "tap", -8, () => mono(click({ f: 1900, tau: 0.004, body: 1.1, bodyF: 190, bodyTau: 0.022, bright: 0.6, seed: 35, dur: 0.16 }))],
+    ["02 Klik & UI", "tombol", -8, () => mono(seq(0.3, [[0, click({ f: 2400, tau: 0.003, body: 0.7, bodyF: 260, seed: 36 })], [0.055, click({ f: 1700, tau: 0.005, body: 0.9, bodyF: 170, seed: 37 }), 0.9]])), "tekan lalu lepas"],
+    ["02 Klik & UI", "toggle-nyala", -9, () => mono(add(pad(click({ f: 2600, seed: 38 }), 0.2), blip(900, 520, 0.02, 0.05, 0.3)), 0, 0.05)],
+    ["02 Klik & UI", "toggle-mati", -9, () => mono(add(pad(click({ f: 2200, seed: 39 }), 0.2), blip(480, 820, 0.025, 0.05, 0.3)), 0, 0.05)],
+    ["02 Klik & UI", "hover", -14, () => mono(mul(osc(N(0.06), 2100), dec(0.002, 0.012)))],
+    ["02 Klik & UI", "geser", -9, () => whoosh({ dur: 0.16, f0: 1500, f1: 5000, f2: 2500, low: 0, air: 0.4, sharp: 2, wet: 0.02, p0: -0.3, p1: 0.3, seed: 40 })],
+    ["02 Klik & UI", "pilih", -9, () => mono(add(blip(1320, 880, 0.012, 0.06, 0.3), gain(click({ f: 3000, seed: 41, dur: 0.3 }), 0.4)), 0, 0.06)],
+    // 03 ---------------------------------------------------------------
+    ["03 Pop & Notifikasi", "pop-kecil", -7, () => mono(blip(1500, 700, 0.012, 0.022, 0.16))],
+    ["03 Pop & Notifikasi", "pop-sedang", -6, () => mono(add(blip(950, 380, 0.016, 0.035, 0.22), gain(click({ f: 2600, tau: 0.002, seed: 51, dur: 0.22 }), 0.25)))],
+    ["03 Pop & Notifikasi", "pop-besar", -5, () => mono(sat(add(blip(520, 170, 0.022, 0.055, 0.32), gain(click({ f: 1800, tau: 0.003, seed: 52, dur: 0.32 }), 0.3)), 1.4), 0, 0.05)],
+    ["03 Pop & Notifikasi", "pop-gelembung", -6, () => mono(mul(osc(N(0.2), (t) => 420 * (1 + 9 * t) ** 1.25), dec(0.004, 0.035)), 0, 0.05)],
+    ["03 Pop & Notifikasi", "plop", -6, () => mono(mul(osc(N(0.26), (t) => 300 + 950 * Math.exp(-t / 0.012) + 700 * Math.max(0, t - 0.03) * 8), dec(0.002, 0.04)), 0, 0.08), "tetes air"],
+    ["03 Pop & Notifikasi", "pop-tiga", -6, () => mono(seq(0.6, [[0, blip(800, 380, 0.014, 0.03, 0.2)], [0.11, blip(1000, 480, 0.014, 0.03, 0.2)], [0.22, blip(1300, 620, 0.014, 0.035, 0.25)]]), 0, 0.05), "tiga benda muncul berurutan"],
+    ["03 Pop & Notifikasi", "ding", -5, () => mono(note(1318.5, BELL, 1.6), 0, 0.2, { tail: 1.2 })],
+    ["03 Pop & Notifikasi", "ding-ganda", -5, () => mono(seq(1.9, [[0, note(1046.5, BELL, 1.2)], [0.17, note(1568, BELL, 1.6)]]), 0, 0.2, { tail: 1.2 })],
+    ["03 Pop & Notifikasi", "notifikasi", -6, () => mono(seq(1.2, [[0, note(784, MARIMBA, 0.6)], [0.1, note(987.8, MARIMBA, 0.6)], [0.2, note(1174.7, MARIMBA, 0.9)]]), 0, 0.15)],
+    ["03 Pop & Notifikasi", "sukses", -5, () => mono(seq(1.6, [[0, note(659.3, GLASS, 0.5)], [0.09, note(830.6, GLASS, 0.5)], [0.18, note(987.8, GLASS, 0.6)], [0.27, note(1318.5, GLASS, 1.2), 1.1]]), 0, 0.2, { tail: 1 })],
+    ["03 Pop & Notifikasi", "gagal", -6, () => mono(sat(seq(0.9, [[0, mul(osc(N(0.22), 233, "tri"), dec(0.004, 0.09))], [0.2, mul(osc(N(0.5), (t) => 174.6 - 12 * t, "tri"), dec(0.004, 0.18))]]), 1.5), 0, 0.1)],
+    // 04 ---------------------------------------------------------------
+    ["04 Impact & Hit", "hit-lembut", -4, () => mono(svf(hit({ f0: 110, f1: 55, sub: 0.5, knock: 1.3, nz: 0.4, nzF0: 2500, snap: 0.15, drive: 1.1, dur: 0.6 }), 3000, 0.7, "lp"), 0, 0.08)],
+    ["04 Impact & Hit", "hit-keras", -1.5, () => mono(hit({ f0: 170, f1: 50, nz: 0.9, snap: 0.9, drive: 2.4, seed: 61 }), 0, 0.1)],
+    ["04 Impact & Hit", "thump", -3, () => mono(hit({ f0: 95, f1: 42, glide: 0.06, subTau: 0.14, sub: 0.55, knock: 1.5, nz: 0.3, nzF0: 1200, snap: 0.05, drive: 1.2, dur: 0.6 }))],
+    ["04 Impact & Hit", "boom-sub", -1.5, () => mono(hit({ f0: 90, f1: 32, glide: 0.12, subTau: 0.75, sub: 0.6, knock: 1.4, nz: 0.9, nzF0: 2400, nzTau: 0.3, snap: 0.2, drive: 1.8, dur: 2.6, seed: 62 }), 0, 0.22, { room: 0.86, tail: 1.6 })],
+    ["04 Impact & Hit", "hit-logam", -3, () => { const r = rng(63), n = N(1.5); return mono(add(...[1, 1.59, 2.14, 2.83, 3.71, 4.9, 6.3].map((k, i) => mul(osc(n, 410 * k * (1 + (r() - 0.5) * 0.01)), (t) => (0.9 / (i + 1) ** 0.6) * dec(0.0005, 0.55 / (1 + i * 0.5))(t))), gain(pad(click({ f: 5200, tau: 0.004, seed: 64 }), 1.4), 1.2)), 0, 0.18, { tail: 1 }); }],
+    ["04 Impact & Hit", "hit-kayu", -4, () => { const r = rng(65), n = N(0.4), x = mul(white(n, r), dec(0.0003, 0.004)); return mono(add(gain(svf(x, 420, 14, "bp"), 6), gain(svf(x, 980, 18, "bp"), 3.5), gain(svf(x, 2300, 10, "bp"), 1.5), gain(x, 0.15)), 0, 0.07); }],
+    ["04 Impact & Hit", "pukul", -3, () => mono(hit({ f0: 220, f1: 70, glide: 0.02, subTau: 0.07, nz: 1.4, nzF0: 3500, nzF1: 500, nzTau: 0.045, snap: 0.6, drive: 2.2, dur: 0.4, seed: 66 }), 0, 0.05)],
+    ["04 Impact & Hit", "slam-sinematik", -1.5, () => { const h = hit({ f0: 150, f1: 36, glide: 0.09, subTau: 0.5, sub: 0.55, knock: 1.4, nz: 1.8, nzF0: 8000, nzF1: 180, nzTau: 0.3, snap: 1, drive: 2.6, dur: 2.2, seed: 67 }); return reverb(wide(h, mul(svf(pink(N(2.2), rng(68)), (t) => xlerp(200, 5000, Math.exp(-t / 0.3)), 0.8, "lp"), (t) => 2.5 * dec(0.002, 0.35)(t)), 0.5), { wet: 0.3, room: 0.88, tail: 2 }); }],
+    ["04 Impact & Hit", "hentak", -3, () => mono(seq(0.9, [[0, hit({ f0: 120, f1: 50, subTau: 0.1, nz: 0.5, nzF0: 2200, snap: 0.3, dur: 0.5, seed: 69 })], [0.045, hit({ f0: 90, f1: 44, subTau: 0.13, nz: 0.3, nzF0: 1200, snap: 0.1, dur: 0.6, seed: 70 }), 0.6]]), 0, 0.08), "langkah berat / benda besar mendarat"],
+    // 05 ---------------------------------------------------------------
+    ["05 Riser & Drop", "riser-pendek", -3, () => reverb(riser({ dur: 1, seed: 71 }), { wet: 0.1, tail: 0.5 })],
+    ["05 Riser & Drop", "riser-sedang", -3, () => reverb(riser({ dur: 2, seed: 72 }), { wet: 0.12, tail: 0.6 })],
+    ["05 Riser & Drop", "riser-panjang", -3, () => reverb(riser({ dur: 4, f0: 120, t0: 70, t1: 700, curveP: 2.8, seed: 73 }), { wet: 0.14, tail: 0.7 })],
+    ["05 Riser & Drop", "riser-bernada", -4, () => reverb(riser({ dur: 2, tone: 0.9, t0: 220, t1: 1760, f1: 5000, seed: 74 }), { wet: 0.14, tail: 0.6 })],
+    ["05 Riser & Drop", "riser-getar", -3, () => reverb(riser({ dur: 2.4, trem: 14, tone: 0.35, seed: 75 }), { wet: 0.1, tail: 0.5 }), "bergetar makin cepat"],
+    ["05 Riser & Drop", "riser-balik", -3, () => { const n = N(1.8), r = rng(76), c = mul(svf(white(n, r), (t) => xlerp(2500, 11000, Math.exp(-t / 0.5)), 0.8, "bp"), dec(0.001, 0.45)); const s = reverb(wide(c, mul(svf(white(n, r), 6000, 0.8, "bp"), dec(0.001, 0.45)), 0.5), { wet: 0.25, tail: 0.6 }); return { L: rev(s.L), R: rev(s.R) }; }, "simbal dibalik"],
+    ["05 Riser & Drop", "drop-sub", -1.5, () => mono(sat(add(mul(osc(N(1.8), (t) => xlerp(34, 230, Math.exp(-t / 0.28))), dec(0.004, 0.55)), mul(osc(N(1.8), (t) => 3 * xlerp(34, 230, Math.exp(-t / 0.28)), "tri"), (t) => 0.9 * dec(0.004, 0.45)(t))), 2), 0, 0.12, { tail: 1 })],
+    ["05 Riser & Drop", "drop-turun", -3, () => { const n = N(1.6), r = rng(77), fc = (_, u) => xlerp(7000, 180, u ** 0.7), a = (_, u) => (1 - u) ** 1.6 * Math.min(1, u * 60); return reverb(wide(add(mul(svf(pink(n, r), fc, 1.4, "bp"), a), gain(mul(osc(n, (_, u) => xlerp(900, 80, u ** 0.7), "tri"), a), 0.3)), mul(svf(pink(n, r), fc, 1.4, "bp"), a), 0.5), { wet: 0.15, tail: 0.8 }); }],
+    // 06 ---------------------------------------------------------------
+    ["06 Glitch & Digital", "glitch-pendek", -9, () => { const r = rng(81), n = N(0.28), y = new Float64Array(n); let i = 0; while (i < n) { const len = N(0.006 + r() * 0.035), k = r(), f = 200 * 2 ** (r() * 5); for (let j = 0; j < len && i + j < n; j++) y[i + j] = k < 0.25 ? 0 : k < 0.6 ? (Math.floor((j * f / SR) * 2) % 2 ? 0.7 : -0.7) : (r() * 2 - 1) * 0.8; i += len; } return pan(crush(y, 6, 3), (t) => Math.sin(t * 90) * 0.5); }],
+    ["06 Glitch & Digital", "glitch-gagap", -5, () => { const g = mul(add(osc(N(0.045), 660, "sqr"), white(N(0.045), rng(82))), dec(0.001, 0.02)), items = []; let t = 0; for (let k = 0; k < 7; k++) { items.push([t, g, 1 - k * 0.08]); t += 0.05 - k * 0.004; } return pan(crush(seq(0.5, items), 7, 2), (t2) => (Math.floor(t2 / 0.05) % 2 ? 0.5 : -0.5)); }],
+    ["06 Glitch & Digital", "glitch-statis", -6, () => { const n = N(0.6), r = rng(83), gate = curve(n, (t) => (Math.sin(t * 61) * Math.sin(t * 173) > -0.2 ? 1 : 0) * Math.min(1, t / 0.005) * Math.min(1, (0.6 - t) / 0.02)); return wide(mul(svf(white(n, r), 3200, 0.6, "bp"), gate), mul(svf(white(n, r), 5200, 0.6, "bp"), gate), 0.6); }],
+    ["06 Glitch & Digital", "bit-rusak", -8, () => mono(crush(mul(osc(N(0.45), (t) => 880 * 2 ** (-Math.floor(t / 0.05) * 0.25), "saw"), dec(0.001, 0.2)), 4, 9))],
+    ["06 Glitch & Digital", "data-blip", -8, () => { const r = rng(84), items = []; for (let k = 0; k < 6; k++) items.push([k * 0.055, mul(osc(N(0.04), 1200 * 2 ** (Math.floor(r() * 8) / 6), "sqr"), dec(0.001, 0.012)), 0.6]); return mono(svf(seq(0.45, items), 6000, 0.7, "lp"), 0, 0.05); }],
+    ["06 Glitch & Digital", "scan", -6, () => { const n = N(0.7); return reverb(pan(mul(add(osc(n, (_, u) => xlerp(300, 4200, u), "saw"), gain(osc(n, (_, u) => xlerp(303, 4250, u), "saw"), 0.8)), (_, u) => 0.5 * Math.sin(Math.PI * u) ** 0.6), (_, u) => lerp(-0.7, 0.7, u)), { wet: 0.12, tail: 0.4 }); }],
+    ["06 Glitch & Digital", "daya-nyala", -5, () => { const n = N(0.9); return mono(add(mul(osc(n, (_, u) => xlerp(90, 1100, u ** 0.6), "tri"), (_, u) => Math.sin(Math.PI * u ** 0.7) ** 0.8), gain(put(new Float64Array(n), note(1760, GLASS, 0.45), 0.42), 0.5)), 0, 0.15, { tail: 0.6 }); }],
+    ["06 Glitch & Digital", "daya-mati", -5, () => { const n = N(0.8); return mono(sat(mul(osc(n, (_, u) => xlerp(900, 50, u ** 0.55), "tri"), (_, u) => (1 - u) ** 1.2 * Math.min(1, u * 80)), 1.6), 0, 0.12, { tail: 0.5 }); }],
+    // 07 ---------------------------------------------------------------
+    ["07 Teks & Angka", "ketik-1", -9, () => mono(key(91))],
+    ["07 Teks & Angka", "ketik-2", -9, () => mono(key(93, 2700))],
+    ["07 Teks & Angka", "ketik-3", -9, () => mono(key(95, 3700))],
+    ["07 Teks & Angka", "ketik-spasi", -8, () => mono(add(pad(key(97, 1800), 0.08), gain(click({ f: 600, tau: 0.01, body: 1.2, bodyF: 110, bodyTau: 0.03, bright: 0.4, seed: 98, dur: 0.17 }), 0.9)))],
+    ["07 Teks & Angka", "ketik-rentet", -8, () => { const r = rng(99), items = []; let t = 0; for (let k = 0; k < 14; k++) { items.push([t, key(100 + k * 2, 2600 + r() * 1400), 0.7 + r() * 0.3]); t += 0.07 + r() * 0.06; } return pan(seq(t + 0.15, items), (t2) => Math.sin(t2 * 23) * 0.25); }, "14 ketukan, ±1,4 dtk"],
+    ["07 Teks & Angka", "teks-muncul", -9, () => { const items = []; for (let k = 0; k < 9; k++) items.push([k * 0.032, mul(osc(N(0.03), 1500 + k * 90), dec(0.001, 0.008)), 0.5 + k * 0.05]); return mono(seq(0.4, items), 0, 0.04); }, "huruf muncul satu-satu"],
+    ["07 Teks & Angka", "hitung-naik", -8, () => { const items = []; let t = 0; for (let k = 0; k < 22; k++) { items.push([t, mul(osc(N(0.03), 700 * 2 ** (k / 22)), dec(0.001, 0.009)), 0.55 + k * 0.02]); t += 0.075 - k * 0.0018; } return mono(seq(t + 0.1, items), 0, 0.04); }, "angka berputar naik, ±1,2 dtk"],
+    ["07 Teks & Angka", "hitung-selesai", -5, () => mono(add(pad(click({ f: 2800, seed: 131 }), 1.2), note(1568, BELL, 1.3), gain(note(2093, BELL, 1.3), 0.5)), 0, 0.2, { tail: 1 }), "angka berhenti"],
+    ["07 Teks & Angka", "garis-bawah", -8, () => { const n = N(0.32), r = rng(132), e = (_, u) => Math.sin(Math.PI * u) ** 0.5 * (0.75 + 0.25 * Math.sin(u * 60)); return pan(mul(svf(white(n, r), (_, u) => xlerp(2200, 3800, u), 2.5, "bp"), e), (_, u) => lerp(-0.5, 0.5, u)); }, "coretan spidol"],
+    ["07 Teks & Angka", "centang", -7, () => mono(add(pad(click({ f: 3000, seed: 133 }), 0.5), put(new Float64Array(N(0.62)), note(1174.7, MARIMBA, 0.25), 0.02), put(new Float64Array(N(0.62)), note(1760, MARIMBA, 0.5), 0.11)), 0, 0.1)],
+    // 08 ---------------------------------------------------------------
+    ["08 Spesial", "kilau", -6, () => { const r = rng(141), n = N(1.3), L = new Float64Array(n), R = new Float64Array(n); for (let k = 0; k < 16; k++) { const t = (k / 16) ** 0.8 * 0.75 + r() * 0.03, x = note(2600 * 2 ** (r() * 1.6), [[1, 1, 0.09], [2.4, 0.3, 0.04]], 0.4), p = r(); put(L, x, t, 0.5 * (1 - p)); put(R, x, t, 0.5 * p); } return reverb({ L, R }, { wet: 0.2, tail: 0.7 }); }],
+    ["08 Spesial", "ajaib", -5, () => { const n = N(1.6), y = new Float64Array(n); [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093].forEach((f, k) => put(y, note(f, GLASS, 0.9), k * 0.06, 0.6 + k * 0.05)); return reverb(pan(y, (_, u) => lerp(-0.5, 0.5, u)), { wet: 0.25, room: 0.84, tail: 1.2 }); }, "tangga nada naik berkilau"],
+    ["08 Spesial", "koin", -6, () => { const n = N(0.9), r = rng(142); return mono(add(...[1, 1.47, 2.09, 2.56, 3.42].map((k, i) => mul(osc(n, 2350 * k * (1 + (r() - 0.5) * 0.004)), (t) => (0.8 / (i + 1)) * dec(0.0004, 0.28 / (1 + i * 0.4))(t) * (1 + 0.25 * Math.sin(TAU * 31 * t)))), gain(pad(click({ f: 6000, tau: 0.002, seed: 143 }), 0.8), 0.6)), 0, 0.12, { tail: 0.6 }); }, "logam kecil berdenting"],
+    ["08 Spesial", "kamera", -7, () => mono(seq(0.4, [[0, click({ f: 2200, tau: 0.004, body: 0.8, bodyF: 320, bodyTau: 0.012, seed: 144 })], [0.012, mul(svf(white(N(0.06), rng(145)), 4200, 1.2, "bp"), dec(0.004, 0.018)), 0.8], [0.075, click({ f: 1700, tau: 0.005, body: 1, bodyF: 240, bodyTau: 0.016, seed: 146 }), 0.9]])), "rana kamera"],
+    ["08 Spesial", "lonceng", -5, () => mono(add(note(523.3, BELL, 2.4), gain(note(524.6, BELL, 2.4), 0.5)), 0, 0.25, { room: 0.86, tail: 1.6 })],
+    ["08 Spesial", "boing", -6, () => mono(mul(osc(N(0.7), (t) => 170 * (1 + 0.55 * Math.sin(TAU * 13 * t) * Math.exp(-t / 0.22)) * (1 + 0.5 * Math.exp(-t / 0.05)), "tri"), dec(0.003, 0.2)), 0, 0.08), "pegas kartun"],
+    ["08 Spesial", "siul-naik", -7, () => { const n = N(0.55), r = rng(147), f = (_, u) => xlerp(520, 1750, u ** 1.3) * (1 + 0.012 * Math.sin(u * 70)), e = (_, u) => Math.sin(Math.PI * u ** 0.6) ** 0.7; return mono(add(mul(osc(n, f), e), gain(mul(svf(white(n, r), f, 6, "bp"), e), 0.6)), 0, 0.12); }, "peluit geser naik"],
+    ["08 Spesial", "siul-turun", -7, () => { const n = N(0.7), r = rng(148), f = (_, u) => xlerp(1700, 380, u ** 0.8) * (1 + 0.012 * Math.sin(u * 70)), e = (_, u) => Math.sin(Math.PI * u ** 0.6) ** 0.7; return mono(add(mul(osc(n, f), e), gain(mul(svf(white(n, r), f, 6, "bp"), e), 0.6)), 0, 0.12); }, "peluit geser turun"],
+    ["08 Spesial", "detak-jantung", -3, () => mono(seq(1.1, [[0, hit({ f0: 75, f1: 44, glide: 0.05, subTau: 0.09, sub: 0.5, knock: 1.6, nz: 0.25, nzF0: 700, snap: 0, drive: 1.2, dur: 0.4 })], [0.27, hit({ f0: 68, f1: 40, glide: 0.05, subTau: 0.11, sub: 0.5, knock: 1.6, nz: 0.2, nzF0: 600, snap: 0, drive: 1.2, dur: 0.5 }), 0.75]]))],
+    ["08 Spesial", "tik-tok", -9, () => mono(seq(1.1, [[0, click({ f: 2400, tau: 0.005, body: 0.6, bodyF: 520, bodyTau: 0.01, seed: 149 })], [0.5, click({ f: 1900, tau: 0.006, body: 0.7, bodyF: 420, bodyTau: 0.012, seed: 150 }), 0.9]]), 0, 0.05), "jam: tik, lalu tok"],
+    // ---- added for the 12-folder layout ----------------------------------------------------------------------------------
+    ["02 Gerak Kamera", "dorong-masuk", -3, () => whoosh({ dur: 0.6, pos: 0.8, sharp: 1.4, f0: 260, f1: 4800, f2: 4800, tone: 0.18, q: 1.6, p0: 0, p1: 0, wet: 0.05, seed: 201 }), "kamera maju cepat ke objek"],
+    ["02 Gerak Kamera", "tarik-keluar", -3, () => whoosh({ dur: 0.65, pos: 0.2, sharp: 1.4, f0: 4200, f1: 4600, f2: 230, tone: 0.18, q: 1.6, p0: 0, p1: 0, wet: 0.1, seed: 202 }), "kamera mundur, pemandangan terbuka"],
+    ["02 Gerak Kamera", "mengitari", -3, () => whoosh({ dur: 1.6, pos: 0.5, sharp: 0.9, f0: 300, f1: 1700, f2: 300, q: 1, wet: 0.12, pf: (_, u) => Math.sin(TAU * u) * 0.9, seed: 203 }), "kamera memutari objek: kiri, kanan, kembali"],
+    ["02 Gerak Kamera", "guncang", -3, () => sseq(0.9, [[0, whoosh({ dur: 0.16, f0: 120, f1: 700, f2: 150, low: 0.9, air: 0.05, p0: -0.8, p1: -0.2, wet: 0.03, seed: 204 })], [0.09, whoosh({ dur: 0.16, f0: 120, f1: 800, f2: 150, low: 0.9, air: 0.05, p0: 0.8, p1: 0.2, wet: 0.03, seed: 205 }), 0.85], [0.18, whoosh({ dur: 0.18, f0: 110, f1: 600, f2: 140, low: 0.9, air: 0.05, p0: -0.6, p1: 0, wet: 0.03, seed: 206 }), 0.65], [0.28, whoosh({ dur: 0.2, f0: 100, f1: 500, f2: 130, low: 0.9, air: 0.05, p0: 0.5, p1: 0, wet: 0.03, seed: 207 }), 0.45]]), "kamera bergetar setelah hantaman"],
+    ["03 Muncul & Hilang", "lenyap", -7, () => mono(add(blip(1500, 190, 0.045, 0.06, 0.3), gain(svf(mul(white(N(0.3), rng(208)), (t) => dec(0.002, 0.03)(t)), 3000, 1, "hp"), 0.25)), 0, 0.06), "benda tersedot hilang"],
+    ["04 Tulisan & Caption", "cap-kata-kunci", -4, () => { const r = rng(209), n = N(0.5), x = mul(white(n, r), dec(0.0003, 0.005)); return mono(add(gain(svf(x, 520, 9, "bp"), 4), gain(svf(x, 1500, 7, "bp"), 2), gain(pad(hit({ f0: 130, f1: 60, subTau: 0.06, sub: 0.5, knock: 1.4, nz: 0.5, nzF0: 3000, snap: 0.7, dur: 0.3, seed: 210 }), 0.2), 0.7)), 0, 0.06); }, "kata penting jatuh ke layar seperti stempel"],
+    ["05 Angka & Data", "grafik-naik", -6, () => mono(seq(1.3, [392, 440, 523.3, 587.3, 659.3, 784, 880, 1046.5].map((f, k) => [k * 0.085, note(f, MARIMBA, 0.35), 0.6 + k * 0.05])), 0, 0.1), "batang grafik tumbuh satu per satu"],
+    ["05 Angka & Data", "grafik-turun", -6, () => mono(seq(1.3, [1046.5, 880, 784, 659.3, 587.3, 523.3, 440, 349.2].map((f, k) => [k * 0.085, note(f, MARIMBA, 0.35), 0.95 - k * 0.04])), 0, 0.1), "angka merosot"],
+    ["09 Kabar & Hasil", "peringatan", -7, () => mono(svf(seq(0.75, [[0, mul(osc(N(0.13), 880, "sqr"), dec(0.003, 0.08))], [0.15, mul(osc(N(0.13), 660, "sqr"), dec(0.003, 0.08))], [0.36, mul(osc(N(0.13), 880, "sqr"), dec(0.003, 0.08))], [0.51, mul(osc(N(0.2), 660, "sqr"), dec(0.003, 0.1))]]), 3200, 0.8, "lp"), 0, 0.08), "awas / perhatian"],
+    ["11 Lucu & Kartun", "terpeleset", -7, () => { const n = N(0.3), r = rng(211), f = (_, u) => xlerp(380, 2300, u ** 1.6), e = (_, u) => Math.sin(Math.PI * u ** 0.5) ** 0.6; return mono(add(mul(osc(n, f), e), gain(mul(svf(white(n, r), f, 6, "bp"), e), 0.5)), 0, 0.08); }, "kaki melayang"],
+    ["11 Lucu & Kartun", "wah-wah-gagal", -6, () => { const nada = (f, d, turun = 0) => { const n = N(d), fr = (t, u) => f * (1 - turun * u * u) * (1 + 0.012 * Math.sin(TAU * 5.5 * t) * Math.min(1, t * 4)), w = add(osc(n, fr, "saw"), gain(osc(n, (t, u) => fr(t, u) * 1.004, "saw"), 0.6)); return mul(svf(w, (t) => 500 + 1500 * Math.exp(-t / 0.09), 2.2, "lp"), (t, u) => Math.min(1, t / 0.02) * Math.min(1, (1 - u) * d / 0.06)); }; return mono(seq(2.3, [[0, nada(233.1, 0.36)], [0.4, nada(220, 0.36)], [0.8, nada(207.7, 0.36)], [1.2, nada(196, 1.0, 0.12), 1.05]]), 0, 0.14, { tail: 0.6 }); }, "empat nada turun: usaha yang gagal"],
+    ["11 Lucu & Kartun", "mata-berkedip", -10, () => mono(seq(0.3, [[0, mul(osc(N(0.03), 2400), dec(0.001, 0.008))], [0.1, mul(osc(N(0.03), 2900), dec(0.001, 0.008))]]))],
+    ["12 Ajaib & Kilau", "bintang-jatuh", -6, () => { const r = rng(212), n = N(1.2), L = new Float64Array(n), R = new Float64Array(n); for (let k = 0; k < 14; k++) { const u = k / 14, x = note(4200 * 2 ** (-u * 2.2) * (1 + (r() - 0.5) * 0.06), [[1, 1, 0.07], [2.4, 0.3, 0.03]], 0.3); put(L, x, u * 0.6, 0.55 * (1 - u)); put(R, x, u * 0.6, 0.55 * u); } const w = whoosh({ dur: 0.7, f0: 6000, f1: 7000, f2: 1500, pos: 0.15, low: 0, air: 0.5, p0: -0.6, p1: 0.6, wet: 0.05, seed: 213 }); put(L, w.L, 0, 0.35); put(R, w.R, 0, 0.35); return reverb({ L, R }, { wet: 0.2, tail: 0.7 }); }, "kilau meluncur turun dari kiri ke kanan"],
+  ];
+  
+  // the 12 folders by what a video needs; old working name → [folder, name]
+  const ATUR = {
+    "whoosh-pendek": ["01 Pindah Adegan", "sapuan-pendek"], "whoosh-sedang": ["01 Pindah Adegan", "sapuan-sedang"], "whoosh-panjang": ["01 Pindah Adegan", "sapuan-panjang"], "whoosh-tebal": ["01 Pindah Adegan", "sapuan-berat"],
+    "whoosh-tipis": ["01 Pindah Adegan", "sapuan-ringan"], "whoosh-ganda": ["01 Pindah Adegan", "sapuan-ganda"], "swish-cepat": ["01 Pindah Adegan", "kibas"], "whoosh-bernada": ["01 Pindah Adegan", "sapuan-bernada"],
+    "transisi-hisap": ["01 Pindah Adegan", "hisap-lalu-potong"], "transisi-whoosh-hit": ["01 Pindah Adegan", "sapuan-mendarat"],
+    "whoosh-kiri-ke-kanan": ["02 Gerak Kamera", "lewat-kiri-ke-kanan"], "whoosh-kanan-ke-kiri": ["02 Gerak Kamera", "lewat-kanan-ke-kiri"],
+    "pop-kecil": ["03 Muncul & Hilang", "muncul-kecil"], "pop-sedang": ["03 Muncul & Hilang", "muncul-sedang"], "pop-besar": ["03 Muncul & Hilang", "muncul-besar"], "pop-gelembung": ["03 Muncul & Hilang", "gelembung"],
+    plop: ["03 Muncul & Hilang", "tetes"], "pop-tiga": ["03 Muncul & Hilang", "muncul-beruntun"],
+    "ketik-1": ["04 Tulisan & Caption", "ketuk-a"], "ketik-2": ["04 Tulisan & Caption", "ketuk-b"], "ketik-3": ["04 Tulisan & Caption", "ketuk-c"], "ketik-spasi": ["04 Tulisan & Caption", "ketuk-spasi"],
+    "ketik-rentet": ["04 Tulisan & Caption", "mengetik"], "teks-muncul": ["04 Tulisan & Caption", "huruf-berbaris"], "garis-bawah": ["04 Tulisan & Caption", "coret-spidol"], centang: ["04 Tulisan & Caption", "centang"],
+    "hitung-naik": ["05 Angka & Data", "angka-berputar"], "hitung-selesai": ["05 Angka & Data", "angka-berhenti"], "data-blip": ["05 Angka & Data", "data-masuk"], scan: ["05 Angka & Data", "pindai"],
+    "hit-lembut": ["06 Dentum & Tekanan", "dentum-lembut"], "hit-keras": ["06 Dentum & Tekanan", "dentum-keras"], thump: ["06 Dentum & Tekanan", "gedebuk"], "boom-sub": ["06 Dentum & Tekanan", "gelegar"],
+    "hit-logam": ["06 Dentum & Tekanan", "denting-logam"], "hit-kayu": ["06 Dentum & Tekanan", "ketok-kayu"], pukul: ["06 Dentum & Tekanan", "pukulan"], "slam-sinematik": ["06 Dentum & Tekanan", "hantaman-besar"], hentak: ["06 Dentum & Tekanan", "hentakan"],
+    "riser-pendek": ["07 Naik & Tegang", "menanjak-1-detik"], "riser-sedang": ["07 Naik & Tegang", "menanjak-2-detik"], "riser-panjang": ["07 Naik & Tegang", "menanjak-4-detik"], "riser-bernada": ["07 Naik & Tegang", "menanjak-bernada"],
+    "riser-getar": ["07 Naik & Tegang", "menanjak-bergetar"], "riser-balik": ["07 Naik & Tegang", "simbal-terbalik"], "drop-sub": ["07 Naik & Tegang", "jatuh-dalam"], "drop-turun": ["07 Naik & Tegang", "meluncur-turun"],
+    "detak-jantung": ["07 Naik & Tegang", "detak-jantung"], "tik-tok": ["07 Naik & Tegang", "detik-jam"],
+    "klik-lembut": ["08 Tombol & Layar", "klik-lembut"], "klik-tajam": ["08 Tombol & Layar", "klik-tajam"], "klik-ganda": ["08 Tombol & Layar", "klik-ganda"], tap: ["08 Tombol & Layar", "ketuk-layar"], tombol: ["08 Tombol & Layar", "tombol-ditekan"],
+    "toggle-nyala": ["08 Tombol & Layar", "saklar-nyala"], "toggle-mati": ["08 Tombol & Layar", "saklar-mati"], hover: ["08 Tombol & Layar", "sentuh"], geser: ["08 Tombol & Layar", "usap"], pilih: ["08 Tombol & Layar", "pilih"], kamera: ["08 Tombol & Layar", "jepret"],
+    ding: ["09 Kabar & Hasil", "denting"], "ding-ganda": ["09 Kabar & Hasil", "denting-ganda"], notifikasi: ["09 Kabar & Hasil", "pesan-masuk"], sukses: ["09 Kabar & Hasil", "berhasil"], gagal: ["09 Kabar & Hasil", "gagal"],
+    "glitch-pendek": ["10 Layar Rusak", "rusak-sekejap"], "glitch-gagap": ["10 Layar Rusak", "tersendat"], "glitch-statis": ["10 Layar Rusak", "semut"], "bit-rusak": ["10 Layar Rusak", "pecah-bit"], "daya-nyala": ["10 Layar Rusak", "menyala"], "daya-mati": ["10 Layar Rusak", "padam"],
+    boing: ["11 Lucu & Kartun", "pegas"], "siul-naik": ["11 Lucu & Kartun", "siul-naik"], "siul-turun": ["11 Lucu & Kartun", "siul-turun"],
+    kilau: ["12 Ajaib & Kilau", "kilau"], ajaib: ["12 Ajaib & Kilau", "tangga-ajaib"], koin: ["12 Ajaib & Kilau", "koin"], lonceng: ["12 Ajaib & Kilau", "lonceng"],
+  };
+  for (const e of PACK) { const m = ATUR[e[1]]; if (m) { e[0] = m[0]; e[1] = m[1]; } else if (!/^(02|03|04|05|09|11|12) /.test(e[0]) || /^0[1-8] (Whoosh|Klik|Pop|Impact|Riser|Glitch|Teks|Spesial)/.test(e[0])) throw new Error("belum diatur: " + e[1]); }
+  PACK.sort((a, b) => a[0].localeCompare(b[0]));
+  const cache = new Map();
+  const get = (name) => {
+    if (cache.has(name)) return cache.get(name);
+    const e = PACK.find((x) => x[1] === name); if (!e) return null;
+    const s = e[3](); let L = svf(s.L, 20, 0.7, "hp"), R = svf(s.R, 20, 0.7, "hp"), pk = 0, ipk = 0;
+    for (let i = 0; i < L.length; i++) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (v > pk) { pk = v; ipk = i; } }
+    let end = L.length - 1; const th = pk * 10 ** (-66 / 20); while (end > 0 && Math.abs(L[end]) < th && Math.abs(R[end]) < th) end--;
+    const n = Math.min(L.length, end + 1 + N(0.02)), fo = Math.min(N(0.02), n >> 2), l = new Float32Array(n), r = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const w = Math.min(1, (i + 1) / 8, (n - 1 - i) / fo) / (pk || 1); l[i] = L[i] * w; r[i] = R[i] * w; }
+    const out = { L: l, R: r, at: ["01 Pindah Adegan","02 Gerak Kamera"].includes(e[0]) ? ipk : 0, family: e[0], peak: e[2] };
+    cache.set(name, out); return out;
+  };
+  return { get, names: PACK.map((e) => e[1]), list: PACK.map((e) => ({ family: e[0], name: e[1], peak: e[2], note: e[4] ?? "" })) };
+})();
+export const LIBRARY = PUSTAKA.list;
+for (const name of PUSTAKA.names) {
+  KINDS.push(name);
+  RECIPES[name] = (m, t0, g, r, o) => {
+    const s = PUSTAKA.get(name), i0 = Math.floor(t0 * SR) - s.at, b = clamp(o.pan ?? 0, -1, 1), gl = g * Math.min(1, 1 - b), gr = g * Math.min(1, 1 + b);
+    for (let j = 0; j < s.L.length; j++) { const i = i0 + j; if (i >= 0 && i < m.n) { m.L[i] += s.L[j] * gl; m.R[i] += s.R[j] * gr; } }
+  };
+}
+// <<< PUSTAKA
+// ------------------------------------------------------------------------------------------------ ambience
+const AMBIENCE = {
+  ruangan: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -60 },
+  dapur: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -50 },
+  teras: { room: -52, breeze: -47, birds: 0.22, traffic: -52, hum: -99 },
+  luar: { room: -54, breeze: -45, birds: 0.18, traffic: -47, hum: -99 },
+  jalan: { room: -54, breeze: -50, birds: 0.05, traffic: -41, hum: -99 },
+  alam: { room: -56, breeze: -43, birds: 0.45, traffic: -99, hum: -99 },
+  studio: { room: -58, breeze: -99, birds: 0, traffic: -99, hum: -99 },
+};
+const ambience = (m, place, seconds, r) => {
+  const a = AMBIENCE[place] ?? AMBIENCE.ruangan, N = noises(r);
+  const roomLp = new Biquad().set("lp", 260, 0.7), br = new Biquad().set("bp", 700, 0.6), tr = new Biquad().set("lp", 140, 0.7);
+  for (let i = 0; i < m.n; i++) {
+    const t = i / SR, fade = sm(0, 0.6, t) * (1 - sm(seconds - 0.8, seconds, t));
+    let l = roomLp.run(N.brown()) * db(a.room) * 3;
+    if (a.breeze > -90) l += br.run(N.pink()) * db(a.breeze) * 3 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1));
+    if (a.traffic > -90) l += tr.run(N.brown()) * db(a.traffic) * 3 * (0.6 + 0.4 * Math.sin(t * 0.21 + 2));
+    if (a.hum > -90) l += (Math.sin(TAU * 50 * t) + 0.5 * Math.sin(TAU * 100 * t)) * db(a.hum);
+    m.L[i] += l * fade; m.R[i] += l * fade * (0.92 + 0.08 * Math.sin(t * 0.5));
+  }
+  // birds: short FM chirps in phrases of 2–4 every few seconds
+  if (a.birds > 0) for (let t = 1 + r() * 2; t < seconds - 1; t += 2.2 + r() * 4 / (a.birds * 4 + 0.2)) {
+    const pan = r() * 1.6 - 0.8, base = 2800 + r() * 1800, n = 2 + Math.floor(r() * 3), g = db(-40) * a.birds * 2.4 * (0.5 + r() * 0.5);
+    for (let k = 0; k < n; k++) { const t1 = t + k * (0.09 + r() * 0.06), d = 0.04 + r() * 0.08, s0 = Math.floor(t1 * SR); let ph = 0;
+      for (let j = 0; j < d * SR; j++) { const u = j / (d * SR); ph += (TAU * base * (1 + 0.35 * Math.sin(Math.PI * u) + 0.08 * Math.sin(TAU * 38 * j / SR))) / SR; m.add(s0 + j, Math.sin(ph) * Math.sin(Math.PI * u) ** 2 * g, pan); } }
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ music beds
+// chords (MIDI), tempo, and which layers play. Quiet by design: the VO sits on top and ducks it further.
+const SCORES = {
+  penasaran: { chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bpm: 96, arp: true, pulse: false, shimmer: false },
+  tegang: { chords: [[50, 53, 57], [46, 50, 53], [50, 53, 57], [48, 52, 55]], bpm: 110, arp: false, pulse: true, shimmer: false },
+  kagum: { chords: [[48, 55, 62, 64], [53, 60, 67, 69], [57, 60, 64, 67], [55, 62, 67, 71]], bpm: 72, arp: false, pulse: false, shimmer: true },
+  tenang: { chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bpm: 76, arp: true, pulse: false, shimmer: false },
+  ceria: { chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bpm: 112, arp: true, pulse: false, shimmer: false },
+  hangat: { chords: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]], bpm: 84, arp: true, pulse: false, shimmer: false },
+  misteri: { chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], bpm: 70, arp: false, pulse: false, shimmer: true },
+};
+const pluck = (m, t0, f, g, pan, r, len = 0.9) => { // Karplus–Strong
+  const P = Math.max(2, Math.round(SR / f)), buf = Float32Array.from({ length: P }, () => r() * 2 - 1); let idx = 0; const s0 = Math.floor(t0 * SR);
+  for (let j = 0; j < len * SR; j++) { const a = buf[idx], b = buf[(idx + 1) % P]; buf[idx] = (a + b) * 0.4985; idx = (idx + 1) % P; m.add(s0 + j, a * g * Math.min(1, j / 60), pan); }
+};
+/** A soft mallet (marimba-like): the fundamental + the 3,9× and 10× bar partials that die fast. */
+const mallet = (m, t0, f, g, pan) => {
+  const s0 = Math.floor(t0 * SR), n = Math.floor(0.9 * SR);
+  for (let j = 0; j < n; j++) { const t = j / SR; m.add(s0 + j, (Math.sin(TAU * f * t) * Math.exp(-t / 0.26) + 0.35 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / 0.045) + 0.1 * Math.sin(TAU * f * 10.2 * t) * Math.exp(-t / 0.012)) * g * Math.min(1, j / 40) * tail(j, n), pan); }
+};
+// which eighth notes of a bar the mallet melody plays, per mood (1 = a note); it carries the mid band (0,5–2 kHz) that the
+// pad leaves out, so a film without a narrator does not sound dull
+const MELODY = { penasaran: [1, 0, 0, 1, 0, 0, 1, 0], tegang: [1, 1, 0, 1, 1, 0, 1, 0], kagum: [1, 0, 0, 0, 1, 0, 0, 0], tenang: [1, 0, 0, 0, 0, 1, 0, 0], ceria: [1, 0, 1, 1, 0, 1, 0, 1], hangat: [1, 0, 0, 1, 0, 0, 1, 0], misteri: [1, 0, 0, 0, 0, 0, 1, 0] };
+const music = (m, segs, seconds, r, level) => {
+  // the pad stays out of the voice band: low-passed at 1,3 kHz (speech lives at 0,3–4 kHz, the VO ducks the rest)
+  const lp = [new Biquad().set("lp", 1300, 0.7), new Biquad().set("lp", 1300, 0.7)];
+  const pad = new Float32Array(m.n);
+  segs.forEach((s, k) => {
+    const sc = SCORES[s.mood] ?? SCORES.penasaran, a = s.t, b = segs[k + 1]?.t ?? seconds, B = 60 / sc.bpm, bar = 4 * B;
+    const gate = (t) => sm(a - 0.8, a + 0.8, t) * (1 - sm(b - 0.8, b + 0.8, t)) * sm(0, 1.5, t) * (1 - sm(seconds - 1.5, seconds, t));
+    // pad: detuned sines on the chord, slow swell per bar
+    for (let i = Math.max(0, Math.floor((a - 0.8) * SR)); i < Math.min(m.n, Math.ceil((b + 0.8) * SR)); i++) {
+      const t = i / SR, g = gate(t); if (g < 1e-4) continue;
+      const ch = sc.chords[Math.floor(Math.max(0, t - a) / bar) % sc.chords.length], within = (Math.max(0, t - a) % bar) / bar;
+      let x = 0; for (const n of ch) { const f = mtof(n); x += Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 1.004 * t + 1); }
+      x += 0.45 * Math.sin(TAU * mtof(ch[0] - 12) * t);
+      pad[i] += x * g * (0.75 + 0.25 * Math.sin(Math.PI * within)) * 0.017;
+      if (sc.shimmer) pad[i] += Math.sin(TAU * mtof(ch[ch.length - 1] + 12) * t) * g * 0.012 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    }
+    for (let t = a; t < b; t += B / 2) {
+      const g = gate(t); if (g < 0.05) continue;
+      const step = Math.round((t - a) / (B / 2)), ch = sc.chords[Math.floor((t - a) / bar) % sc.chords.length];
+      if (sc.arp && step % 2 === 0) pluck(m, t, mtof(ch[(step / 2) % ch.length] + 12), 0.04 * g * level, (step % 4 ? 0.3 : -0.3), r, 0.8);
+      if (sc.pulse) pluck(m, t, mtof(ch[0] - 12), (step % 2 ? 0.035 : 0.055) * g * level, 0, r, 0.35);
+      const mel = MELODY[s.mood] ?? MELODY.penasaran;
+      if (mel[step % 8]) { // a chord tone two octaves up, now and then the next scale step for a little line
+        const n = ch[Math.floor(r() * ch.length)] + 24 + (r() < 0.25 ? 2 : 0);
+        mallet(m, t, mtof(n), (step % 8 === 0 ? 0.075 : 0.058) * g * level * (0.85 + r() * 0.3), (r() * 2 - 1) * 0.45);
+      }
+    }
+  });
+  for (let i = 0; i < m.n; i++) { const x = pad[i] * level; m.L[i] += lp[0].run(x); m.R[i] += lp[1].run(x * 0.96); }
+};
+
+// ------------------------------------------------------------------------------------------------ the plan
+/** Default level per kind (dBFS peak-ish before the VO is mixed on top). */
+const LEVEL = { whoosh: -15, "whoosh-fast": -14, pop: -17, click: -20, tick: -19, "impact-hard": -10, "impact-soft": -11, blade: -14, riser: -16, thump: -12, boom: -11, ding: -16, slide: -18, sparkle: -20, rain: -24 };
+// >>> PUSTAKA
+// named sounds: dB for a peak-normalised sound; each family's reference is matched to the classic kind it replaces
+const FAMILY_LEVEL = {"10":[-16.5,-6],"11":[-16.5,-6],"12":[-23.4,-6],"01":[-21.5,-3],"02":[-21.5,-3],"03":[-16.5,-6],"04":[-19.2,-8],"05":[-19.5,-5],"06":[-11.5,-1.5],"07":[-21,-3],"08":[-19.2,-8],"09":[-19.5,-5]};
+for (const s of LIBRARY) { const f = FAMILY_LEVEL[s.family.slice(0, 2)]; LEVEL[s.name] = (f ? f[0] + (s.peak - f[1]) : -18 + s.peak); }
+// <<< PUSTAKA
+
+/**
+ * plan: { duration, place?, music?: [{ t, mood }], musicLevel?: dB, cues: [{ t, kind, g?: dB, pan?, dur?, f?, prompt? }], seed? }
+ * samples(cue) → Float32Array (mono, 48 kHz) or null: a buyer's ElevenLabs effect that replaces the synthesised one.
+ * Returns { L, R, sr, used: { synth, sample } }.
+ */
+export const renderPlan = (plan, { samples } = {}) => {
+  const seconds = plan.duration + 0.4, m = new Mix(seconds), seed = plan.seed ?? 1;
+  ambience(m, plan.place ?? "ruangan", seconds, rng(seed * 7 + 3));
+  const segs = (plan.music?.length ? plan.music : [{ t: 0, mood: "penasaran" }]).slice().sort((a, b) => a.t - b.t);
+  if (plan.music !== null) music(m, segs, seconds, rng(seed * 11 + 5), db(plan.musicLevel ?? 0));
+  const used = { synth: 0, sample: 0 };
+  plan.cues.slice().sort((a, b) => a.t - b.t).forEach((c, k) => {
+    const g = db((LEVEL[c.kind] ?? -16) + (c.g ?? 0));
+    const s = samples?.(c);
+    if (s) { // a real recorded / generated effect: peak-normalised to the kind's level
+      let pk = 1e-6; for (const v of s) pk = Math.max(pk, Math.abs(v));
+      const s0 = Math.floor(c.t * SR) - (c.kind.startsWith("whoosh") || c.kind === "riser" || c.kind === "slide" ? Math.floor(Math.min(s.length, 0.3 * SR)) : 0);
+      for (let j = 0; j < s.length; j++) m.add(s0 + j, (s[j] / pk) * g, c.pan ?? 0);
+      used.sample++;
+      return;
+    }
+    const rec = RECIPES[c.kind];
+    if (!rec) throw new Error(`unknown sound cue kind "${c.kind}" (use one of: ${KINDS.join(", ")})`);
+    rec(m, c.t, g, rng(seed * 1000 + k * 17 + 1), c);
+    used.synth++;
+  });
+  // gentle safety limiter
+  for (let i = 0; i < m.n; i++) { m.L[i] = Math.tanh(m.L[i] * 1.1) / 1.1; m.R[i] = Math.tanh(m.R[i] * 1.1) / 1.1; }
+  return { L: m.L, R: m.R, sr: SR, used };
+};
+
+// ------------------------------------------------------------------------------------------------ directed styles
+// The directed styles (BEDAH, CERDIK, NEGERI, …) keep their own engines and scores; their common effects (whoosh, pop,
+// ding, tick, thud, riser, sparkle, boom) are swapped for the tuned recipes above AT THE SAME LOUDNESS: the style's own
+// effect is drawn once, measured (K-weighted, loudest 100 ms), taken out again, and the recipe is written at that level.
+// So the balance each style was mixed with stays, only the sound itself changes. Deterministic like the rest.
+
+// ITU-R BS.1770 K-weighting at 48 kHz (shelf + RLB high-pass): b0 b1 b2 a1 a2
+const KW = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+const kLevel = (chs, from = 0, to = chs[0].length) => {
+  const w = Math.round(0.1 * SR), e = new Float64Array(Math.max(0, to - from));
+  for (const x of chs) {
+    const st = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = from; i < to; i++) {
+      let v = x[i];
+      for (let k = 0; k < 2; k++) { const [b0, b1, b2, a1, a2] = KW[k], s = st[k]; const y = b0 * v + b1 * s[0] + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = y; v = y; }
+      e[i - from] += v * v;
+    }
+  }
+  let run = 0, best = 0;
+  for (let i = 0; i < e.length; i++) { run += e[i]; if (i >= w) run -= e[i - w]; if (run > best) best = run; }
+  return Math.sqrt(best / w);
+};
+
+/** A MIDI note moved by octaves to the one closest to `hz` (keeps a style's key, lands near the reference pitch). */
+export const nearOctave = (midi, hz) => { const ref = 69 + 12 * Math.log2(hz / 440); return mtof(midi + 12 * Math.round((ref - midi) / 12)); };
+
+/**
+ * Swap one of a style's own effects for the tuned recipe(s), at the loudness the style's effect had.
+ *   targets  [{ L, R, g? }]: the buffers the style's effect writes into; the first is measured, the recipe goes into every
+ *            one with its g (a reverb send keeps its share). Arrays of the same length.
+ *   cues     { t, kind, g?, pan?, dur?, f? } or a list (a composite: their own level offsets kept, the whole matched)
+ *   old      () => void: draws the style's effect into the targets (it is measured, then removed). Calling it keeps the
+ *            style's random sequence exactly as before, so everything after it sounds the same.
+ *   o        { wrap? (a looping film: indices wrap around), after? (s the effect may last after t, default 4), seed? }
+ * Returns the gain applied (0 when the style's effect was silent).
+ */
+export const swapCue = (targets, cues, old, o = {}) => {
+  const list = (Array.isArray(cues) ? cues : [cues]).filter((c) => RECIPES[c.kind]);
+  const n = targets[0].L.length;
+  if (!list.length) { old(); return 0; }
+  const t0 = Math.min(...list.map((c) => c.t)), t1 = Math.max(...list.map((c) => c.t));
+  const a = Math.floor((t0 - 3) * SR), len = Math.max(1, Math.ceil((t1 + (o.after ?? 4)) * SR) - a);
+  const idx = o.wrap ? (j) => (((a + j) % n) + n) % n : (j) => a + j;
+  const ok = o.wrap ? () => true : (i) => i >= 0 && i < n;
+  const snap = targets.map((tg) => { const l = new Float32Array(len), r = new Float32Array(len); for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { l[j] = tg.L[i]; r[j] = tg.R[i]; } } return [l, r]; });
+  old();
+  const d = [new Float32Array(len), new Float32Array(len)];
+  let first = -1, last = -1;
+  for (let j = 0; j < len; j++) { const i = idx(j); if (!ok(i)) continue; d[0][j] = targets[0].L[i] - snap[0][0][j]; d[1][j] = targets[0].R[i] - snap[0][1][j]; if (d[0][j] || d[1][j]) { if (first < 0) first = j; last = j; } }
+  targets.forEach((tg, k) => { for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { tg.L[i] = snap[k][0][j]; tg.R[i] = snap[k][1][j]; } } });
+  if (first < 0) return 0;
+  if (last > len - 0.05 * SR && !swapCue.warned) { swapCue.warned = true; console.warn(`swapCue: the effect at ${t0.toFixed(2)} s runs past its window (pass a longer \`after\`)`); }
+  const want = kLevel(d, first, last + 1);
+  const m = { n: len, L: new Float32Array(len), R: new Float32Array(len), add: Mix.prototype.add };
+  list.forEach((c, k) => RECIPES[c.kind](m, c.t - a / SR, db(c.g ?? 0), rng((o.seed ?? Math.round(c.t * 1000)) + k * 17 + 1), c));
+  let m0 = 0, m1 = len - 1; while (m0 < len && !m.L[m0] && !m.R[m0]) m0++; while (m1 > m0 && !m.L[m1] && !m.R[m1]) m1--;
+  const have = m0 < len ? kLevel([m.L, m.R], m0, m1 + 1) : 0;
+  if (!(want > 1e-7 && have > 1e-9)) return 0;
+  const s = want / have;
+  targets.forEach((tg) => { const g = s * (tg.g ?? 1); for (let j = m0; j <= m1; j++) { const i = idx(j); if (ok(i)) { tg.L[i] += m.L[j] * g; tg.R[i] += m.R[j] * g; } } });
+  return s;
+};
+
+/** ffmpeg volume (dB) that brings a voice-over to −16 LUFS before a style mixes it, so a quiet phone recording and a loud
+ *  generated voice sit the same way over the music. 0 when it cannot be measured. */
+export const voGainDb = (file, target = -16) => lufsGainDb(file, target);
+/** dB that brings any audio file to `target` LUFS integrated (−12 … +18; 0 when it cannot be measured). */
+export const lufsGainDb = (file, target) => {
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const I = Number((r.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+) LUFS/) ?? [])[1]);
+    return Number.isFinite(I) && I > -70 ? clamp(target - I, -12, 18) : 0;
+  } catch { return 0; }
+};
+
+/**
+ * Master a mix into a video: the audio brought to `target` LUFS, a true-peak limiter at 192 kHz, AAC; the delivered
+ * file is measured and, when the encoder pushed a peak over `tpMax` (square-wave music can add 2 dB), encoded again with
+ * a lower ceiling. Video stream copied. Returns { lufs, tp }.
+ */
+export const masterInto = (video, audio, out, { dur, target = -14, tpMax = -1, bitrate = "256k" } = {}) => {
+  const gain = lufsGainDb(audio, target);
+  let ceiling = 0.79, meas = { lufs: NaN, tp: NaN };
+  for (let k = 0; k < 4; k++) {
+    const r = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-i", audio, "-filter_complex",
+      `[1:a]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(4)}:level=false:attack=2:release=80,aresample=48000[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", ...(dur ? ["-t", dur.toFixed(3)] : []), out], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`master failed: ${(r.stderr ?? "").slice(-400)}`);
+    const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    meas = { lufs: Number((e.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+)/) ?? [])[1]), tp: Number((e.match(/True peak:\s*\n\s*Peak:\s+(-?[\d.]+)/) ?? [])[1]) };
+    if (!(meas.tp > tpMax)) break;
+    ceiling *= 10 ** ((tpMax - 0.3 - meas.tp) / 20);
+  }
+  return meas;
+};
+
+export const writeWav = (file, L, R, sr = SR) => {
+  const n = L.length, buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { buf.writeInt16LE(Math.round(clamp(L[i], -1, 1) * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(clamp(R[i], -1, 1) * 32767), 46 + i * 4); }
+  fs.writeFileSync(file, buf);
+};
+
+==== 21831 scripts/suara.mjs
+#!/usr/bin/env node
+// Kreatorlab — suara: VO dibuat langsung di ElevenLabs oleh Claude (satu suara atau banyak tokoh), plus penyambung
+// potongan suara. Dipakai Kreatorlab Motion Graphics dan Motion 3D.
+//   node <skill>/scripts/suara.mjs cek                              status sambungan ElevenLabs (+ sisa kredit)
+//   node <skill>/scripts/suara.mjs kunci <API-key>                  cek kuncinya, lalu simpan di komputer ini
+//                                                                    (~/.kreatorlab/elevenlabs.json, hanya bisa dibaca pemiliknya)
+//   node <skill>/scripts/suara.mjs lepas                            hapus kunci yang tersimpan
+//   node <skill>/scripts/suara.mjs daftar [--cari <kata>] [--json]  suara di akun ElevenLabs: nama, ciri, id
+//   node <skill>/scripts/suara.mjs rencana <naskah> [--tulis <suara.json>] [--json]
+//        siapa bicara (narator + tokoh), jumlah karakter, perkiraan kredit; --tulis = templat pilihan suara per tokoh
+//   node <skill>/scripts/suara.mjs buat <naskah> <keluar.mp3|.wav> --suara <suara.json> [--model eleven_v4] [--ya]
+//        VO seluruh naskah, tiap tokoh dengan suaranya. Tanpa --ya hanya menampilkan perkiraan kredit (exit 3):
+//        --ya baru dipakai setelah pembeli setuju, karena kreditnya dari akun pembeli.
+//   node <skill>/scripts/suara.mjs gabung <keluar.wav> <potongan…> [--jeda 0.45] [--naskah <naskah>]
+//        sambung potongan suara jadi satu file (urut nama file: 01-…, 02-…): hening di ujung dipotong, keras-pelan
+//        tiap potongan disamakan, jeda wajar di antaranya. --naskah: tampilkan giliran bicara di naskah untuk dicocokkan.
+// Naskah (format NASKAH): baris `NAMA: teks` = tokoh bicara; baris lain = narator; `[huruf kecil]` = aba-aba ekspresi
+// (ikut dikirim ke Eleven v4/v3); dilewati: `JUDUL:`/`TOKOH:`, baris arahan `[HURUF BESAR] …`, dan `SUARA:` (ciri suara:
+// `SUARA: Pak Darsa = bapak tua, logat Jawa`; tanpa `=` → ciri narator).
+// Kunci: ELEVENLABS_API_KEY atau ~/.kreatorlab/elevenlabs.json. Kunci tidak pernah dicetak utuh.
+// Baris pertama keluaran (untuk Claude): ELEVENLABS TERSAMBUNG · BELUM TERSAMBUNG · KUNCI DITOLAK · TIDAK BISA MENGHUBUNGI ·
+// KREDIT KURANG · PERLU PERSETUJUAN · VO SIAP · GABUNG SIAP · GAGAL. Node bawaan saja (+ ffmpeg untuk gabung/potongan).
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, chmodSync, unlinkSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+
+const BASE = (process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io').replace(/\/+$/, '');
+const HOME = os.homedir();
+const KEY_FILE = path.join(HOME, '.kreatorlab', 'elevenlabs.json');
+const MODEL = 'eleven_v4'; // v4: tag ekspresi [whispers] dll. ikut terbaca; --model eleven_v3 juga bisa
+const MAX_CHARS = 1800; // Text to Dialogue: ≤ 2.000 karakter per permintaan (semua teks digabung)
+const SR = 48000;
+
+const [cmd, ...rest] = process.argv.slice(2);
+const flags = {}; const pos = [];
+for (let i = 0; i < rest.length; i++) {
+  const a = rest[i];
+  if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); if (v !== undefined) flags[k] = v; else if (rest[i + 1] && !rest[i + 1].startsWith('--') && !['ya', 'json'].includes(k)) flags[k] = rest[++i]; else flags[k] = true; }
+  else pos.push(a);
+}
+const out = (...l) => console.log(l.join('\n'));
+const die = (code, ...l) => { out(...l); process.exit(code); };
+const fmt = (n) => Math.round(n).toLocaleString('id-ID');
+
+// ------------------------------------------------------------------------------------------------ kunci
+const readKey = () => {
+  if (process.env.ELEVENLABS_API_KEY?.trim()) return {key: process.env.ELEVENLABS_API_KEY.trim(), dari: 'ELEVENLABS_API_KEY'};
+  try { const j = JSON.parse(readFileSync(KEY_FILE, 'utf8')); if (j.key) return {key: j.key, dari: KEY_FILE}; } catch {}
+  return null;
+};
+const mask = (k) => (k.length > 8 ? `${k.slice(0, 3)}…${k.slice(-4)}` : '…');
+
+// ------------------------------------------------------------------------------------------------ http
+const api = async (key, method, url, body, {audio = false, tries = 3} = {}) => {
+  for (let i = 0; ; i++) {
+    let res;
+    try {
+      res = await fetch(BASE + url, {method, headers: {'xi-api-key': key, ...(body ? {'Content-Type': 'application/json'} : {}), Accept: audio ? 'audio/mpeg' : 'application/json'},
+        body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(audio ? 240000 : 30000)});
+    } catch (e) {
+      if (i + 1 < tries) { await new Promise((r) => setTimeout(r, 1500 * (i + 1))); continue; }
+      return {ok: false, net: true, status: 0, msg: String(e?.cause?.code ?? e?.message ?? e)};
+    }
+    if (res.ok) return {ok: true, status: res.status, data: audio ? Buffer.from(await res.arrayBuffer()) : await res.json()};
+    const txt = await res.text();
+    let det = txt; try { const j = JSON.parse(txt); det = j.detail ?? j; } catch {}
+    const status = typeof det === 'object' ? det.status ?? det.code ?? '' : '';
+    const msg = typeof det === 'object' ? det.message ?? JSON.stringify(det) : String(det).slice(0, 300);
+    if ((res.status === 429 || res.status >= 500) && i + 1 < tries && status !== 'quota_exceeded') { await new Promise((r) => setTimeout(r, [2000, 5000, 10000][i] ?? 10000)); continue; }
+    return {ok: false, status: res.status, code: String(status), msg};
+  }
+};
+const failLine = (r) => {
+  if (r.net) return ['TIDAK BISA MENGHUBUNGI ElevenLabs dari sini (' + r.msg + ').', 'Sandbox/jaringan ini tidak mengizinkan api.elevenlabs.io: pakai pilihan tempel teks, rekam sendiri, atau kirim file.'];
+  if (r.status === 401 && /permission/i.test(r.code + r.msg)) return ['KUNCI DITOLAK: kunci ini tidak punya izin untuk fitur itu (' + r.msg + ').', 'Buat kunci baru dengan izin Text to Speech + Voices (baca).'];
+  if (r.status === 401) return ['KUNCI DITOLAK: kunci API ElevenLabs tidak dikenali (' + r.msg + ').'];
+  if (r.status === 402 || /quota|credit/i.test(r.code)) return ['KREDIT KURANG: ' + r.msg];
+  return [`GAGAL (HTTP ${r.status}${r.code ? ' ' + r.code : ''}): ${r.msg}`];
+};
+const exitFor = (r) => (r.net ? 4 : r.status === 401 ? 6 : r.status === 402 || /quota|credit/i.test(r.code) ? 5 : 1);
+
+const subscription = async (key) => {
+  const r = await api(key, 'GET', '/v1/user/subscription');
+  if (!r.ok) return r;
+  const d = r.data;
+  return {ok: true, tier: d.tier, sisa: Math.max(0, (d.character_limit ?? 0) - (d.character_count ?? 0)), batas: d.character_limit, reset: d.next_character_count_reset_unix};
+};
+const voices = async (key) => {
+  let all = [], token = null;
+  for (let page = 0; page < 10; page++) {
+    const r = await api(key, 'GET', `/v2/voices?page_size=100${token ? `&next_page_token=${encodeURIComponent(token)}` : ''}`);
+    if (!r.ok) {
+      if (page === 0 && r.status === 404) { const r1 = await api(key, 'GET', '/v1/voices'); return r1.ok ? {ok: true, list: r1.data.voices ?? []} : r1; }
+      return r;
+    }
+    all = all.concat(r.data.voices ?? []);
+    if (!r.data.has_more || !r.data.next_page_token) break;
+    token = r.data.next_page_token;
+  }
+  return {ok: true, list: all};
+};
+
+// ------------------------------------------------------------------------------------------------ naskah
+const HEADER = /^(JUDUL|TOKOH)\s*:/;
+const SUARA = /^SUARA\s*:\s*(.*)$/;
+const DIRECTION = /^\[[A-ZÀ-Þ0-9][A-ZÀ-Þ0-9 _'’.-]*\]/;
+const LABEL = /^([A-ZÀ-Þ][A-ZÀ-Þ0-9.'’ -]{0,40}?)\s*:\s+(\S.*)$/;
+const NARRATOR = new Set(['NARATOR', 'NARRATOR', 'NARASI', 'PENCERITA']);
+const keyOf = (s) => { const k = s.toUpperCase().replace(/\s+/g, ' ').trim(); return NARRATOR.has(k) ? 'NARATOR' : k; };
+const parseNaskah = (text) => {
+  const ciri = {}; const turns = []; const masalah = [];
+  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim();
+    if (!line || HEADER.test(line) || DIRECTION.test(line) || /^#/.test(line) || /^```/.test(line)) continue;
+    const sv = line.match(SUARA);
+    if (sv) { const [a, b] = sv[1].split('='); if (b !== undefined) ciri[keyOf(a)] = b.trim(); else if (a.trim()) ciri.NARATOR = a.trim(); continue; }
+    const m = line.match(LABEL);
+    const who = m ? keyOf(m[1]) : 'NARATOR';
+    let t = (m ? m[2] : line).replace(/\*/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+    if (/<<[^>]*>>/.test(t)) masalah.push(`masih ada isian kosong: ${t.match(/<<[^>]*>>/)[0]}`);
+    if (!t) continue;
+    const last = turns[turns.length - 1];
+    if (last && last.who === who) last.text += '\n' + t; else turns.push({who, text: t}); // satu baris naskah = satu baris (jeda alami)
+  }
+  const speakers = {};
+  for (const tr of turns) { const s = (speakers[tr.who] ??= {baris: 0, karakter: 0}); s.baris++; s.karakter += tr.text.length; }
+  return {turns, speakers, ciri, masalah, karakter: turns.reduce((n, t) => n + t.text.length, 0)};
+};
+const splitLong = (t) => {
+  if (t.length <= MAX_CHARS) return [t];
+  const parts = t.match(/[^.!?…]+[.!?…]+["”’)]*\s*|[^.!?…]+$/g) ?? [t];
+  const res = []; let cur = '';
+  for (const p of parts) { if ((cur + p).length > MAX_CHARS && cur) { res.push(cur.trim()); cur = ''; } cur += p; }
+  if (cur.trim()) res.push(cur.trim());
+  return res.flatMap((x) => (x.length > MAX_CHARS ? x.match(new RegExp(`.{1,${MAX_CHARS}}(\\s|$)`, 'g')).map((y) => y.trim()) : [x]));
+};
+const chunksOf = (turns) => {
+  const pieces = turns.flatMap((t) => splitLong(t.text).map((text) => ({who: t.who, text})));
+  const chunks = []; let cur = []; let n = 0;
+  for (const p of pieces) { if (n + p.text.length > MAX_CHARS && cur.length) { chunks.push(cur); cur = []; n = 0; } cur.push(p); n += p.text.length; }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+};
+
+// ------------------------------------------------------------------------------------------------ audio (ffmpeg)
+const ffmpegBin = () => {
+  for (const c of [process.env.KREATORLAB_FFMPEG, path.join(HOME, '.kreatorlab', 'env', 'bin', 'ffmpeg'), path.join(HOME, '.voynann', 'env', 'bin', 'ffmpeg'), 'ffmpeg']) {
+    if (!c) continue;
+    const r = spawnSync(c, ['-version'], {encoding: 'utf8'});
+    if (r.status === 0) return c;
+  }
+  return null;
+};
+const decode = (ff, file, {trim = false, level = false} = {}) => {
+  const af = [];
+  if (trim) af.push('silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05', 'areverse', 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.08', 'areverse');
+  if (level) af.push('loudnorm=I=-19:TP=-2:LRA=11');
+  const r = spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-i', file, ...(af.length ? ['-af', af.join(',')] : []), '-ar', String(SR), '-ac', '1', '-f', 's16le', '-'], {maxBuffer: 1 << 30});
+  if (r.status !== 0) throw new Error(`ffmpeg tidak bisa membaca ${path.basename(file)}: ${String(r.stderr).slice(0, 200)}`);
+  return r.stdout;
+};
+const wavOf = (pcm) => {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+};
+const silence = (s) => Buffer.alloc(Math.round(s * SR) * 2);
+const writeAudio = (ff, pcm, dest) => {
+  mkdirSync(path.dirname(path.resolve(dest)), {recursive: true});
+  if (dest.toLowerCase().endsWith('.wav')) { writeFileSync(dest, wavOf(pcm)); return; }
+  const tmp = dest + '.tmp.wav'; writeFileSync(tmp, wavOf(pcm));
+  const r = spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', dest]);
+  unlinkSync(tmp);
+  if (r.status !== 0) throw new Error('ffmpeg gagal menulis ' + dest);
+};
+const natural = (a, b) => path.basename(a).localeCompare(path.basename(b), undefined, {numeric: true, sensitivity: 'base'});
+
+// ------------------------------------------------------------------------------------------------ perintah
+const main = async () => {
+  if (cmd === 'cek') {
+    const k = readKey();
+    if (!k) die(1, 'BELUM TERSAMBUNG: belum ada kunci API ElevenLabs di komputer ini.');
+    const s = await subscription(k.key);
+    if (s.ok) die(0, `ELEVENLABS TERSAMBUNG · paket ${s.tier} · sisa ±${fmt(s.sisa)} kredit dari ${fmt(s.batas)} · kunci ${mask(k.key)} (${k.dari === KEY_FILE ? 'tersimpan' : k.dari})`);
+    if (s.status === 401 && !/permission/i.test(s.code + s.msg)) die(6, ...failLine(s));
+    if (s.net) die(4, ...failLine(s));
+    const v = await voices(k.key); // kunci terbatas tanpa izin baca akun: cukup bisa membaca suara
+    if (v.ok) die(0, `ELEVENLABS TERSAMBUNG · ${v.list.length} suara · sisa kredit tidak terbaca (izin kunci terbatas) · kunci ${mask(k.key)}`);
+    die(exitFor(v), ...failLine(v));
+  }
+  if (cmd === 'kunci') {
+    const key = (pos[0] ?? '').trim();
+    if (!/^[A-Za-z0-9_\-]{20,}$/.test(key)) die(2, 'Pakai: suara.mjs kunci <API-key ElevenLabs> (dari elevenlabs.io › Developers › API Keys).');
+    const v = await voices(key);
+    if (!v.ok) die(exitFor(v), ...failLine(v), 'Kunci TIDAK disimpan.');
+    mkdirSync(path.dirname(KEY_FILE), {recursive: true, mode: 0o700});
+    writeFileSync(KEY_FILE, JSON.stringify({key, tersimpan: new Date().toISOString()}, null, 1) + '\n', {mode: 0o600});
+    try { chmodSync(KEY_FILE, 0o600); } catch {}
+    const s = await subscription(key);
+    die(0, `ELEVENLABS TERSAMBUNG · kunci ${mask(key)} disimpan di ${KEY_FILE} · ${v.list.length} suara${s.ok ? ` · sisa ±${fmt(s.sisa)} kredit` : ''}`);
+  }
+  if (cmd === 'lepas') {
+    if (existsSync(KEY_FILE)) { unlinkSync(KEY_FILE); die(0, `KUNCI DIHAPUS dari ${KEY_FILE}.`); }
+    die(0, 'Tidak ada kunci tersimpan.' + (process.env.ELEVENLABS_API_KEY ? ' (ELEVENLABS_API_KEY masih ada di lingkungan.)' : ''));
+  }
+  if (cmd === 'daftar') {
+    const k = readKey(); if (!k) die(1, 'BELUM TERSAMBUNG: belum ada kunci API ElevenLabs.');
+    const v = await voices(k.key); if (!v.ok) die(exitFor(v), ...failLine(v));
+    const q = typeof flags.cari === 'string' ? flags.cari.toLowerCase() : '';
+    const rows = v.list.map((x) => ({nama: x.name, id: x.voice_id, kategori: x.category, ...(x.labels ?? {}), keterangan: (x.description ?? '').replace(/\s+/g, ' ').slice(0, 90)}))
+      .filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+    if (flags.json) die(0, JSON.stringify(rows, null, 1));
+    die(0, `SUARA DI AKUN: ${rows.length}${q ? ` (cari "${q}")` : ''}`, ...rows.map((r) => `- ${r.nama} · ${[r.gender, r.age, r.accent, r.use_case ?? r.descriptive, r.kategori].filter(Boolean).join(', ')} · id ${r.id}${r.keterangan ? ' · ' + r.keterangan : ''}`));
+  }
+  if (cmd === 'rencana' || cmd === 'buat') {
+    const file = pos[0];
+    if (!file || !existsSync(file)) die(2, `Pakai: suara.mjs ${cmd} <naskah.txt> …`);
+    const N = parseNaskah(readFileSync(file, 'utf8'));
+    if (!N.turns.length) die(2, 'GAGAL: tidak ada baris yang dibaca di naskah ini.');
+    if (N.masalah.length) die(2, 'GAGAL: ' + N.masalah.join('; ') + ' — lengkapi naskahnya dulu.');
+    const chunks = chunksOf(N.turns);
+    const summary = [`NASKAH: ${Object.keys(N.speakers).length} suara · ${fmt(N.karakter)} karakter · ±${fmt(N.karakter)} kredit (±1 per karakter) · ${chunks.length} permintaan`,
+      ...Object.entries(N.speakers).map(([w, s]) => `- ${w}: ${s.baris} giliran, ${fmt(s.karakter)} karakter${N.ciri[w] ? ' — ' + N.ciri[w] : ''}`)];
+    if (cmd === 'rencana') {
+      if (flags.tulis) {
+        const dest = flags.tulis; let cur = {};
+        try { cur = JSON.parse(readFileSync(dest, 'utf8')); } catch {}
+        const suara = {};
+        for (const w of Object.keys(N.speakers)) suara[w] = {id: cur.suara?.[w]?.id ?? null, nama: cur.suara?.[w]?.nama ?? null, ciri: N.ciri[w] ?? cur.suara?.[w]?.ciri ?? ''};
+        mkdirSync(path.dirname(path.resolve(dest)), {recursive: true});
+        writeFileSync(dest, JSON.stringify({model: cur.model ?? MODEL, suara}, null, 1) + '\n');
+        summary.push(`Templat pilihan suara: ${dest} (isi "id" + "nama" tiap tokoh dari \`suara.mjs daftar\`).`);
+      }
+      if (flags.json) die(0, JSON.stringify({speakers: N.speakers, ciri: N.ciri, karakter: N.karakter, permintaan: chunks.length, giliran: N.turns}, null, 1));
+      die(0, ...summary);
+    }
+    // ---- buat
+    const dest = pos[1];
+    if (!dest || !/\.(mp3|wav)$/i.test(dest)) die(2, 'Pakai: suara.mjs buat <naskah> <keluar.mp3|.wav> --suara <suara.json> [--ya]');
+    if (existsSync(dest)) die(2, `GAGAL: ${dest} sudah ada; pilih nama baru (file suara lama tidak ditimpa).`);
+    if (typeof flags.suara !== 'string' || !existsSync(flags.suara)) die(2, 'GAGAL: --suara <suara.json> belum ada. Buat dengan `suara.mjs rencana <naskah> --tulis input/suara.json`, lalu isi id suaranya.');
+    const pilih = JSON.parse(readFileSync(flags.suara, 'utf8'));
+    const model = typeof flags.model === 'string' ? flags.model : pilih.model ?? MODEL;
+    const kurang = Object.keys(N.speakers).filter((w) => !pilih.suara?.[w]?.id);
+    if (kurang.length) die(2, `GAGAL: belum ada suara untuk ${kurang.join(', ')} di ${flags.suara}.`);
+    const k = readKey(); if (!k) die(1, 'BELUM TERSAMBUNG: belum ada kunci API ElevenLabs.');
+    const s = await subscription(k.key);
+    if (s.net) die(4, ...failLine(s));
+    if (s.ok && s.sisa < N.karakter) die(5, `KREDIT KURANG: naskah ini butuh ±${fmt(N.karakter)} kredit, sisa di akun ±${fmt(s.sisa)}.`);
+    if (!flags.ya) die(3, `PERLU PERSETUJUAN: ±${fmt(N.karakter)} kredit dari akun ElevenLabs pembeli${s.ok ? ` (sisa ±${fmt(s.sisa)})` : ''}. Setelah pembeli setuju, jalankan lagi dengan --ya.`, ...summary.slice(1).map((l) => l + ` → ${pilih.suara[l.slice(2, l.indexOf(':'))]?.nama ?? ''}`));
+    const ff = chunks.length > 1 || dest.toLowerCase().endsWith('.wav') ? ffmpegBin() : null;
+    if ((chunks.length > 1 || dest.toLowerCase().endsWith('.wav')) && !ff) die(1, 'GAGAL: perlu ffmpeg untuk menyambung potongan (jalankan setup-tools), atau keluarkan sebagai .mp3.');
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'kreatorlab-suara-'));
+    const parts = [];
+    try {
+      for (const [i, ch] of chunks.entries()) {
+        const voicesIn = [...new Set(ch.map((p) => p.who))];
+        const r = voicesIn.length === 1
+          ? await api(k.key, 'POST', `/v1/text-to-speech/${encodeURIComponent(pilih.suara[voicesIn[0]].id)}?output_format=mp3_44100_128`, {text: ch.map((p) => p.text).join(' '), model_id: model}, {audio: true})
+          : await api(k.key, 'POST', '/v1/text-to-dialogue?output_format=mp3_44100_128', {inputs: ch.map((p) => ({text: p.text, voice_id: pilih.suara[p.who].id})), model_id: model}, {audio: true});
+        if (!r.ok) die(exitFor(r), ...failLine(r), i ? `(${i} dari ${chunks.length} potongan sudah jadi; belum ada file yang ditulis)` : '');
+        const f = path.join(tmp, `p${String(i).padStart(3, '0')}.mp3`); writeFileSync(f, r.data); parts.push(f);
+      }
+      let dur = null;
+      if (parts.length === 1 && !ff) { mkdirSync(path.dirname(path.resolve(dest)), {recursive: true}); writeFileSync(dest, readFileSync(parts[0])); }
+      else {
+        const pcm = Buffer.concat(parts.flatMap((p, i) => [decode(ff, p, {trim: parts.length > 1}), ...(i < parts.length - 1 ? [silence(0.35)] : [])]));
+        dur = pcm.length / 2 / SR; writeAudio(ff, pcm, dest);
+      }
+      writeFileSync(dest.replace(/\.(mp3|wav)$/i, '.suara.json'), JSON.stringify({model, suara: pilih.suara, karakter: N.karakter, potongan: parts.length, naskah: path.basename(file), dibuat: new Date().toISOString()}, null, 1) + '\n');
+      die(0, `VO SIAP: ${dest}${dur ? ` · ${dur.toFixed(1)} dtk` : ''} · ${fmt(N.karakter)} karakter · ${Object.keys(N.speakers).length} suara · ${parts.length} permintaan`);
+    } finally { rmSync(tmp, {recursive: true, force: true}); }
+  }
+  if (cmd === 'gabung') {
+    const [dest, ...files0] = pos;
+    if (!dest || !files0.length) die(2, 'Pakai: suara.mjs gabung <keluar.wav> <potongan…> [--jeda 0.45] [--naskah <naskah>]');
+    if (existsSync(dest)) die(2, `GAGAL: ${dest} sudah ada; pilih nama baru.`);
+    const files = files0.flatMap((f) => (existsSync(f) && statSync(f).isDirectory() ? readdirSync(f).filter((x) => /\.(mp3|wav|m4a|aac|ogg|opus|flac|aiff?)$/i.test(x)).map((x) => path.join(f, x)) : [f])).sort(natural);
+    const hilang = files.filter((f) => !existsSync(f)); if (hilang.length) die(2, 'GAGAL: file tidak ada: ' + hilang.join(', '));
+    const ff = ffmpegBin(); if (!ff) die(1, 'GAGAL: perlu ffmpeg (jalankan setup-tools).');
+    const gap = Number(flags.jeda ?? 0.45);
+    const bufs = files.map((f) => decode(ff, f, {trim: true, level: true}));
+    const pcm = Buffer.concat([silence(0.3), ...bufs.flatMap((b, i) => [b, silence(i < bufs.length - 1 ? gap : 0.4)])]);
+    writeAudio(ff, pcm, dest);
+    const lines = [`GABUNG SIAP: ${dest} · ${(pcm.length / 2 / SR).toFixed(1)} dtk · ${files.length} potongan (urutan di bawah)`,
+      ...files.map((f, i) => `${String(i + 1).padStart(2)}. ${path.basename(f)} · ${(bufs[i].length / 2 / SR).toFixed(1)} dtk`)];
+    if (typeof flags.naskah === 'string' && existsSync(flags.naskah)) {
+      const N = parseNaskah(readFileSync(flags.naskah, 'utf8'));
+      lines.push(`Giliran bicara di naskah (${N.turns.length}) — cocokkan dengan urutan file:`, ...N.turns.map((t, i) => `${String(i + 1).padStart(2)}. ${t.who}: ${t.text.replace(/\[[^\]]*\]\s*/g, '').slice(0, 60)}`));
+    }
+    die(0, ...lines);
+  }
+  die(2, readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 16).map((l) => l.slice(3)).join('\n'));
+};
+main().catch((e) => die(1, 'GAGAL: ' + (e?.message ?? e)));
+
+==== 3 src/brand.json
+{}
+
+==== 5014 src/core/materials/textures.ts
+// Procedural, deterministic textures (no image assets): perforated grilles and boards.
+
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, type ColorSpace } from "three";
+
+const toTexture = (data: Uint8Array, w: number, h: number, colorSpace: ColorSpace = SRGBColorSpace) => {
+  const t = new DataTexture(data, w, h, RGBAFormat);
+  t.colorSpace = colorSpace;
+  t.generateMipmaps = true;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+};
+
+type Rgb = [number, number, number];
+const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+/**
+ * Hex-packed micro perforation. Alpha carries the outline mask (stadium / circle) for
+ * alpha-to-coverage, so edges stay anti-aliased under MSAA.
+ */
+export const perforation = ({
+  w = 1024, h = 1024, across = 18, hole = 0.36, base = "#3a3a3d", rim = "#55565a", deep = "#0d0d0f",
+  mask = "none" as "none" | "stadium" | "circle",
+}) => {
+  const data = new Uint8Array(w * h * 4);
+  const pitch = w / across;
+  const rowH = pitch * Math.sqrt(3) / 2;
+  const B = hex(base), R = hex(rim), D = hex(deep);
+  const r = pitch * hole;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const row = Math.round(y / rowH);
+      const cy = row * rowH;
+      const off = row % 2 ? pitch / 2 : 0;
+      const cx = Math.round((x - off) / pitch) * pitch + off;
+      // nearest of the two candidate rows keeps the hex lattice exact
+      let d = Math.hypot(x - cx, y - cy);
+      const row2 = row + (y > cy ? 1 : -1);
+      const off2 = row2 % 2 ? pitch / 2 : 0;
+      const cx2 = Math.round((x - off2) / pitch) * pitch + off2;
+      d = Math.min(d, Math.hypot(x - cx2, y - row2 * rowH));
+      const inHole = Math.min(1, Math.max(0, (r - d) / 1.2));
+      const onRim = Math.min(1, Math.max(0, 1 - Math.abs(d - r - 1.2) / 1.6));
+      const c = B.map((b, i) => b + (R[i] - b) * onRim * 0.8 + (D[i] - b) * inHole);
+      let a = 255;
+      if (mask !== "none") {
+        const u = (x + 0.5) / w - 0.5, v = (y + 0.5) / h - 0.5;
+        let dist: number;
+        if (mask === "circle") dist = 0.5 - Math.hypot(u, v);
+        else {
+          // stadium in a w×h box (aspect-correct)
+          const aspect = w / h;
+          const hx = 0.5 * aspect - 0.5;
+          const px = Math.max(Math.abs(u * aspect) - hx, 0);
+          dist = 0.5 - Math.hypot(px, v);
+        }
+        a = Math.round(Math.min(1, Math.max(0, dist * h * 0.6 + 0.5)) * 255);
+      }
+      const k = (y * w + x) * 4;
+      data[k] = c[0];
+      data[k + 1] = c[1];
+      data[k + 2] = c[2];
+      data[k + 3] = a;
+    }
+  return toTexture(data, w, h);
+};
+
+/** Seeded PRNG (Park–Miller). */
+export const prng = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/** Circuit board: graphite substrate, routed traces, vias and champagne pads. */
+export const circuitBoard = (size = 1024, seed = 11) => {
+  const rnd = prng(seed);
+  const S = size;
+  const data = new Uint8Array(S * S * 4);
+  const base = hex("#2c2d30"), trace = hex("#45474b"), pad = hex("#c8b48c"), via = hex("#8d8a84");
+  const set = (x: number, y: number, c: Rgb, a = 1) => {
+    if (x < 0 || y < 0 || x >= S || y >= S) return;
+    const k = (y * S + x) * 4;
+    for (let i = 0; i < 3; i++) data[k + i] = data[k + i] + (c[i] - data[k + i]) * a;
+  };
+  for (let i = 0; i < S * S; i++) {
+    const n = (rnd() - 0.5) * 6;
+    data[i * 4] = base[0] + n;
+    data[i * 4 + 1] = base[1] + n;
+    data[i * 4 + 2] = base[2] + n;
+    data[i * 4 + 3] = 255;
+  }
+  const disc = (cx: number, cy: number, r: number, c: Rgb, hollow = 0) => {
+    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++)
+      for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+        const d = Math.hypot(x - cx, y - cy);
+        const a = Math.min(1, Math.max(0, r - d + 0.5)) * (hollow ? Math.min(1, Math.max(0, d - hollow + 0.5)) : 1);
+        if (a > 0) set(x, y, c, a);
+      }
+  };
+  const line = (x0: number, y0: number, x1: number, y1: number, wdt: number) => {
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    for (let s = 0; s <= L; s += 0.5) {
+      const x = x0 + ((x1 - x0) * s) / L, y = y0 + ((y1 - y0) * s) / L;
+      disc(x, y, wdt / 2, trace);
+    }
+  };
+  // Manhattan + 45° routing from random pins
+  for (let i = 0; i < 70; i++) {
+    let x = rnd() * S, y = rnd() * S;
+    const steps = 2 + Math.floor(rnd() * 3);
+    const w = 3 + rnd() * 4;
+    for (let s = 0; s < steps; s++) {
+      const dir = Math.floor(rnd() * 8) * (Math.PI / 4);
+      const len = 40 + rnd() * 180;
+      const nx = x + Math.cos(dir) * len, ny = y + Math.sin(dir) * len;
+      line(x, y, nx, ny, w);
+      x = nx;
+      y = ny;
+    }
+    disc(x, y, w * 1.6, via, w * 0.7);
+  }
+  for (let i = 0; i < 40; i++) disc(rnd() * S, rnd() * S, 5 + rnd() * 5, pad);
+  return toTexture(data, S, S);
+};

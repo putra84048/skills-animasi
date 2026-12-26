@@ -1,0 +1,4308 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 24254 project/library/lexicon-id.json
+{
+ "doc": "Indonesian word lists for the story analyzer (scripts/analyze.mjs + scripts/story-nlp.mjs). Keys are lowercase ROOTS or word forms (one or two words) — the analyzer strips affixes (me-/mem-/men-/meng-/meny-, ber-, ter-, di-, ke-, -kan, -i, -an, -nya, -lah), so a root covers every form (\"ambil\" = mengambil, mengambilnya, diambil). object values: a library object id, \"builtin:<id>\", \"prop:<id>\" (held prop), \"world:<thing>\" (built by the world itself: doors, windows, lamps), \"ui:<thing>\" (shown as a screen/card insert: a message, a photo, CCTV footage), \"look:<thing>\" (clothing / accessory on a person), \"generate:<english name>\" (author it from primitives) or \"complex:<english name>\" (too organic / detailed for primitives). actions: an engine action, \"face:<face>\" or \"unsupported:<what>\". states: what happens to a thing (on / off / sound / out / open / shut / buzz). sources: sound sources → SFX. figures: words for an unnamed (often uncanny) person. stop: words that are never names or objects.",
+ "places": {
+  "rumah sakit": "hospital",
+  "bangsal": "hospital",
+  "lorong": "corridor",
+  "icu": "hospital",
+  "ugd": "hospital",
+  "puskesmas": "hospital",
+  "klinik": "hospital",
+  "pasar": "market",
+  "lapak": "market",
+  "los": "market",
+  "warung": "shop",
+  "toko": "shop",
+  "kios": "shop",
+  "hutan": "forest",
+  "jalan setapak": "forest",
+  "kemah": "forest",
+  "perkemahan": "forest",
+  "gunung": "mountain",
+  "kebun": "garden",
+  "sawah": "ricefield",
+  "sekolah": "school",
+  "kelas": "school",
+  "kantin": "school",
+  "kantor": "office",
+  "ruang rapat": "office",
+  "meja kerja": "office",
+  "rumah": "house",
+  "kamar": "house",
+  "dapur": "house",
+  "ruang tamu": "house",
+  "teras": "house",
+  "kos": "kos",
+  "kamar kos": "kos",
+  "jalan": "street",
+  "jalan raya": "street",
+  "trotoar": "street",
+  "gang": "street",
+  "perempatan": "street",
+  "halte": "street",
+  "kota": "street",
+  "pantai": "coast",
+  "pesisir": "coast",
+  "mercusuar": "coast",
+  "laut": "coast",
+  "dermaga": "coast",
+  "stasiun": "station",
+  "masjid": "mosque",
+  "taman": "park",
+  "perpustakaan": "library",
+  "kafe": "cafe",
+  "ruang kerja": "office",
+  "lantai": "building",
+  "gedung": "building",
+  "kantor polisi": "office",
+  "ruangan": "room",
+  "ruang": "room",
+  "kamar mandi": "house",
+  "toilet": "house",
+  "parkiran": "street",
+  "basemen": "building",
+  "rooftop": "building",
+  "atap gedung": "building",
+  "gerbang kos": "kos",
+  "rumah kos": "kos",
+  "kos-kosan": "kos",
+  "sudut kamar": "house",
+  "ujung ruangan": "room",
+  "ujung lorong": "corridor",
+  "pantri": "office",
+  "pantry": "office",
+  "ruang baca": "library",
+  "ruang tunggu": "hospital",
+  "kamar tidur": "house",
+  "ruang makan": "house",
+  "minimarket": "shop",
+  "supermarket": "shop",
+  "swalayan": "shop",
+  "kasir": "shop",
+  "apotek": "shop",
+  "laundry": "shop"
+ },
+ "time": {
+  "malam": "night",
+  "tengah malam": "night",
+  "dini hari": "night",
+  "gelap": "night",
+  "subuh": "dawn",
+  "fajar": "dawn",
+  "pagi": "day",
+  "siang": "day",
+  "sore": "dusk",
+  "senja": "dusk",
+  "petang": "dusk",
+  "magrib": "dusk",
+  "larut": "night",
+  "larut malam": "night",
+  "tengah hari": "day",
+  "dini": "night",
+  "jam malam": "night",
+  "pagi buta": "dawn",
+  "malam hari": "night",
+  "siang hari": "day",
+  "sore hari": "dusk",
+  "matahari terbit": "dawn",
+  "matahari terbenam": "dusk"
+ },
+ "roles": {
+  "suster": "perawat",
+  "perawat": "perawat",
+  "dokter": "dokter",
+  "pedagang": "pedagang",
+  "penjual": "pedagang",
+  "pembeli": "ibu",
+  "pemuda": "pemuda",
+  "pemudi": "pemudi",
+  "nenek": "ibu",
+  "kakek": "kakek",
+  "ibu": "ibu",
+  "bu": "ibu",
+  "bapak": "bapak",
+  "pak": "bapak",
+  "anak": "anak",
+  "pendaki": "pendaki",
+  "penjaga": "penjaga-mercusuar",
+  "mbak": "pemudi",
+  "mas": "pemuda",
+  "guru": "bapak",
+  "murid": "anak",
+  "satpam": "bapak",
+  "ibu kos": "ibu",
+  "bapak kos": "bapak",
+  "karyawan": "pemuda",
+  "pegawai": "pemuda",
+  "adik": "anak",
+  "kakak": "pemudi",
+  "pasien": "kakek",
+  "nelayan": "penjaga-mercusuar",
+  "polisi": "bapak",
+  "petugas": "bapak",
+  "sopir": "bapak",
+  "mahasiswa": "pemuda",
+  "mahasiswi": "pemudi",
+  "teman": "pemuda",
+  "penumpang": "pemuda",
+  "supir": "bapak"
+ },
+ "objects": {
+  "kursi roda": "wheelchair",
+  "infus": "iv-stand",
+  "tiang infus": "iv-stand",
+  "meja perawat": "nurse-desk",
+  "meja jaga": "nurse-desk",
+  "troli": "med-trolley",
+  "kursi tunggu": "waiting-chairs",
+  "kursi": "office-chair",
+  "lapak": "market-stall",
+  "keranjang": "orange-basket",
+  "timbangan": "market-scale",
+  "kantong": "plastic-bag",
+  "kantong plastik": "plastic-bag",
+  "kresek": "plastic-bag",
+  "uang": "money",
+  "kaleng": "money-tin",
+  "krat": "crate-stack",
+  "peti": "crate-stack",
+  "karung": "rice-sack",
+  "beras": "rice-sack",
+  "jeruk": "orange-basket",
+  "buah": "fruit-stall",
+  "sayur": "market-stall",
+  "cabai": "market-stall",
+  "tomat": "market-stall",
+  "burung hantu": "owl-branch",
+  "tenda": "tent",
+  "papan": "signpost",
+  "rambu": "signpost",
+  "api unggun": "campfire",
+  "pohon": "builtin:tree-broad",
+  "pinus": "builtin:tree-pine",
+  "kelapa": "builtin:tree-palm",
+  "semak": "builtin:bush",
+  "batu": "builtin:rock",
+  "ranting": "builtin:log",
+  "batang": "builtin:log",
+  "rumput": "builtin:grass-tuft",
+  "pakis": "builtin:fern",
+  "senter": "prop:flashlight",
+  "lentera": "prop:lantern",
+  "ponsel": "prop:phone",
+  "hp": "prop:phone",
+  "telepon": "prop:phone",
+  "buku": "prop:book",
+  "gelas": "prop:mug",
+  "cangkir": "prop:mug",
+  "kopi": "prop:mug",
+  "teropong": "prop:binoculars",
+  "pintu": "world:door",
+  "jendela": "world:window",
+  "lampu": "world:lamp",
+  "tangga": "world:stairs",
+  "dinding": "world:wall",
+  "atap": "world:roof",
+  "meja": "generate:table / desk",
+  "lemari": "library:wardrobe",
+  "rak": "generate:shelf",
+  "kasur": "library:bed",
+  "ranjang": "library:bed",
+  "sofa": "library:sofa",
+  "papan tulis": "library:blackboard",
+  "bangku": "generate:bench / seat",
+  "laptop": "library:laptop",
+  "komputer": "generate:desktop computer",
+  "tas": "generate:bag",
+  "payung": "generate:umbrella",
+  "kotak": "generate:box",
+  "botol": "generate:bottle",
+  "piring": "generate:plate",
+  "kulkas": "library:fridge",
+  "televisi": "library:tv-cabinet",
+  "tv": "library:tv-cabinet",
+  "jam": "library:wall-clock",
+  "gerobak": "generate:food cart",
+  "tiang listrik": "generate:utility pole",
+  "lampu jalan": "world:lamp-post",
+  "mobil": "complex:car",
+  "motor": "complex:motorcycle",
+  "sepeda": "complex:bicycle",
+  "bus": "complex:bus",
+  "kapal": "complex:boat",
+  "perahu": "complex:boat",
+  "pesawat": "complex:airplane",
+  "kucing": "complex:cat",
+  "anjing": "complex:dog",
+  "ayam": "complex:chicken",
+  "kambing": "complex:goat",
+  "sapi": "complex:cow",
+  "kuda": "complex:horse",
+  "ikan": "complex:fish",
+  "burung": "complex:bird",
+  "gitar": "complex:guitar",
+  "piano": "complex:piano",
+  "patung": "complex:statue",
+  "boneka": "complex:doll",
+  "sekeranjang": "orange-basket",
+  "kembalian": "money",
+  "dompet": "generate:wallet",
+  "sekantong": "plastic-bag",
+  "printer": "library:office-printer",
+  "mesin cetak": "library:office-printer",
+  "fotokopi": "library:office-printer",
+  "mesin fotokopi": "library:office-printer",
+  "kertas": "generate:paper sheet",
+  "lembar": "generate:paper sheet",
+  "lembaran": "generate:paper sheet",
+  "dokumen": "generate:paper sheet",
+  "daftar absensi": "generate:attendance sheet",
+  "absensi": "generate:attendance sheet",
+  "map": "generate:folder",
+  "berkas": "generate:folder",
+  "kamera keamanan": "library:cctv-camera",
+  "kamera pengawas": "library:cctv-camera",
+  "cctv": "library:cctv-camera",
+  "layar": "generate:screen / monitor",
+  "monitor": "library:desk-monitor",
+  "jam dinding": "library:wall-clock",
+  "meja kerja": "library:office-desk",
+  "kubikel": "library:office-desk",
+  "lemari arsip": "library:filing-cabinet",
+  "dispenser": "generate:water dispenser",
+  "lift": "world:lift door",
+  "cermin": "generate:mirror",
+  "gagang pintu": "world:door handle",
+  "gagang": "world:door handle",
+  "ambang pintu": "world:door",
+  "gerbang": "world:gate",
+  "pagar": "world:fence",
+  "kipas": "library:standing-fan",
+  "kipas angin": "library:standing-fan",
+  "bantal": "generate:pillow",
+  "foto": "ui:photo on the phone",
+  "pesan": "ui:phone message",
+  "rekaman": "ui:video footage",
+  "notifikasi": "ui:phone message",
+  "video": "ui:video footage",
+  "jaket": "look:jacket",
+  "kemeja": "look:collared shirt",
+  "baju": "look:clothes",
+  "gelang": "look:bracelet",
+  "gelang benang": "look:bracelet",
+  "kacamata": "look:glasses",
+  "topi": "look:cap",
+  "kerudung": "look:hijab",
+  "hijab": "look:hijab",
+  "seragam": "look:uniform",
+  "bel": "generate:call bell",
+  "bel panggilan": "generate:call bell",
+  "telur": "generate:egg tray",
+  "pondok": "generate:wooden cabin",
+  "pondok kayu": "generate:wooden cabin",
+  "kelinci": "complex:rabbit",
+  "lampu meja": "generate:desk lamp",
+  "lampu senter": "prop:flashlight",
+  "kamera": "generate:camera",
+  "jam masuk": "ui:attendance entry",
+  "jam keluar": "ui:attendance entry",
+  "daftar": "generate:paper sheet",
+  "ombak": "world:waves",
+  "kabut": "world:fog",
+  "meja baca": "library:reading-table",
+  "langit": "world:sky",
+  "angkot": "complex:minibus (angkot)",
+  "taksi": "complex:car",
+  "ojek": "complex:motorcycle",
+  "kereta": "complex:train",
+  "becak": "complex:pedicab",
+  "spion": "world:mirror (vehicle)",
+  "loker": "library:locker-row",
+  "surat": "generate:folded letter",
+  "amplop": "generate:envelope",
+  "kue": "generate:cake",
+  "lilin": "generate:candles",
+  "oven": "generate:oven",
+  "kompor": "library:kitchen-counter",
+  "panci": "generate:pot",
+  "kunci": "generate:key",
+  "halte": "generate:bus stop shelter",
+  "kasir": "library:counter",
+  "mesin kasir": "generate:cash register",
+  "antrean": "world:queue (2–3 people at most)",
+  "qris": "library:qris",
+  "uang tunai": "money",
+  "tempat tidur": "library:bed",
+  "whiteboard": "library:whiteboard",
+  "meja makan": "library:dining-table",
+  "meja tamu": "library:coffee-table",
+  "rak buku": "library:bookshelf",
+  "rak sepatu": "library:shoe-rack",
+  "foto keluarga": "library:wall-photo",
+  "bingkai foto": "library:wall-photo",
+  "mading": "library:notice-board",
+  "papan pengumuman": "library:notice-board",
+  "tiang bendera": "library:flagpole",
+  "bendera": "library:flagpole",
+  "meja sekolah": "library:school-desk",
+  "bangku sekolah": "library:school-chair",
+  "kursi kantor": "library:office-chair",
+  "meja rapat": "library:meeting-table",
+  "tanaman": "library:potted-plant",
+  "pot": "library:potted-plant"
+ },
+ "actions": {
+  "berjalan": "walk",
+  "melangkah": "walk",
+  "jalan": "walk",
+  "menyusuri": "walk",
+  "menghampiri": "walk",
+  "mendekat": "walk",
+  "mendekati": "walk",
+  "pulang": "walk",
+  "berlari": "run",
+  "lari": "run",
+  "berlarian": "run",
+  "duduk": "sit",
+  "terduduk": "sit",
+  "berdiri": "standUp",
+  "bangkit": "standUp",
+  "menunjuk": "point",
+  "mengambil": "pickUp",
+  "memungut": "pickUp",
+  "meraih": "reach",
+  "meletakkan": "putDown",
+  "menaruh": "putDown",
+  "menimbang": "putDown",
+  "memasukkan": "pickUp",
+  "memberikan": "give",
+  "menyerahkan": "give",
+  "memberi": "give",
+  "menyodorkan": "give",
+  "menerima": "receive",
+  "membuka": "open",
+  "menutup": "close",
+  "mendorong": "push",
+  "berlutut": "kneel",
+  "jongkok": "kneel",
+  "berjongkok": "kneel",
+  "mengunci": "kneel",
+  "menulis": "write",
+  "mencatat": "write",
+  "menoleh": "look",
+  "melihat": "look",
+  "menatap": "look",
+  "memandang": "look",
+  "mengamati": "look",
+  "memperhatikan": "look",
+  "berhenti": "freeze",
+  "terdiam": "freeze",
+  "membeku": "freeze",
+  "mematung": "freeze",
+  "mengintip": "peer",
+  "mengarahkan": "raise",
+  "mengangkat": "raise",
+  "menyorot": "raise",
+  "berpikir": "think",
+  "mengangguk": "nod",
+  "menggeleng": "shake",
+  "menghela": "sigh",
+  "berbicara": "talk",
+  "berkata": "talk",
+  "bertanya": "talk",
+  "menjawab": "talk",
+  "menawar": "talk",
+  "menggigil": "shiver",
+  "tidur": "sleep",
+  "terbangun": "wake",
+  "bangun": "wake",
+  "terkejut": "startle",
+  "kaget": "startle",
+  "melambai": "wave",
+  "menelepon": "phone",
+  "membaca": "phone",
+  "berbaring": "lie",
+  "memeluk": "unsupported:hug",
+  "berenang": "unsupported:swim",
+  "memanjat": "unsupported:climb",
+  "melompat": "unsupported:jump",
+  "menari": "unsupported:dance",
+  "makan": "unsupported:eat",
+  "minum": "unsupported:drink",
+  "mengemudi": "unsupported:drive",
+  "menyetir": "unsupported:drive",
+  "naik": "unsupported:ride/climb",
+  "menggendong": "unsupported:carry a person",
+  "memukul": "unsupported:hit",
+  "jatuh": "unsupported:fall",
+  "terjatuh": "unsupported:fall",
+  "menangis": "face:sad",
+  "bersembunyi": "unsupported:hide",
+  "membayar": "give",
+  "datang": "walk",
+  "menata": "reach",
+  "menerangi": "raise",
+  "tersesat": "walk",
+  "susur": "walk",
+  "dekati": "walk",
+  "pergi": "walk",
+  "tunjuk": "point",
+  "ambil": "pickUp",
+  "pungut": "pickUp",
+  "raih": "reach",
+  "sentuh": "reach",
+  "pegang": "reach",
+  "tekan": "reach",
+  "letak": "putDown",
+  "taruh": "putDown",
+  "simpan": "putDown",
+  "beri": "give",
+  "serah": "give",
+  "sodor": "give",
+  "bayar": "give",
+  "terima": "receive",
+  "buka": "open",
+  "tutup": "close",
+  "dorong": "push",
+  "lutut": "kneel",
+  "tulis": "write",
+  "catat": "write",
+  "toleh": "look",
+  "lihat": "look",
+  "tatap": "look",
+  "pandang": "look",
+  "amati": "look",
+  "perhati": "look",
+  "perhatikan": "look",
+  "periksa": "look",
+  "baca": "look",
+  "perbesar": "phone",
+  "potret": "phone",
+  "telepon": "phone",
+  "henti": "freeze",
+  "intip": "peer",
+  "sorot": "raise",
+  "angkat": "pickUp",
+  "pikir": "think",
+  "angguk": "nod",
+  "geleng": "shake",
+  "hela": "sigh",
+  "bicara": "talk",
+  "tanya": "talk",
+  "jawab": "talk",
+  "tawar": "talk",
+  "bisik": "talk",
+  "teriak": "talk",
+  "gigil": "shiver",
+  "gemetar": "shiver",
+  "kejut": "startle",
+  "lambai": "wave",
+  "baring": "lie",
+  "balik": "turn",
+  "putar": "turn",
+  "turut": "nod",
+  "peluk": "unsupported:hug",
+  "renang": "unsupported:swim",
+  "panjat": "unsupported:climb",
+  "lompat": "unsupported:jump",
+  "tari": "unsupported:dance",
+  "setir": "unsupported:drive",
+  "gendong": "unsupported:carry a person",
+  "sembunyi": "unsupported:hide",
+  "tangis": "face:sad",
+  "tawa": "face:laugh",
+  "senyum": "face:smile",
+  "meninggalkan": "walk",
+  "menjaga": "stand",
+  "berjaga": "stand",
+  "mengirim": "phone",
+  "mengirimkan": "phone",
+  "terlihat": "none",
+  "tampak": "none",
+  "kelihatan": "none",
+  "tertulis": "none",
+  "tercatat": "none",
+  "terdengar": "none",
+  "terasa": "none",
+  "masuk ke": "walk",
+  "masuk": "walk",
+  "keluar": "walk",
+  "tiup": "unsupported:blow (lean in, face only)",
+  "tepuk": "unsupported:clap",
+  "temu": "look",
+  "tancap": "putDown",
+  "keluarkan": "pickUp",
+  "mengeluarkan": "pickUp",
+  "menunggu": "stand",
+  "tunggu": "stand"
+ },
+ "emotions": {
+  "takut": "fear",
+  "ketakutan": "fear",
+  "ngeri": "fear",
+  "panik": "panic",
+  "lega": "relief",
+  "tersenyum": "smile",
+  "senyum": "smile",
+  "tertawa": "laugh",
+  "sedih": "sad",
+  "menangis": "sad",
+  "cemas": "uneasy",
+  "gelisah": "uneasy",
+  "khawatir": "uneasy",
+  "tersesat": "uneasy",
+  "kaget": "surprised",
+  "terkejut": "surprised",
+  "ternyata": "surprised",
+  "penasaran": "curious",
+  "tenang": "calm",
+  "serius": "serious",
+  "waspada": "alert",
+  "curiga": "alert",
+  "bingung": "think",
+  "lelah": "drowsy",
+  "mengantuk": "drowsy",
+  "ramah": "smile",
+  "senang": "smile",
+  "bahagia": "smile",
+  "gemetar": "fear",
+  "merinding": "fear",
+  "mengerikan": "fear",
+  "seram": "fear",
+  "yakin": "serious",
+  "heran": "curious",
+  "tersentak": "surprised",
+  "napas gemetar": "fear"
+ },
+ "sounds": {
+  "ranting": "twig",
+  "patah": "twig",
+  "berderit": "creak",
+  "derit": "creak",
+  "ketukan": "knock",
+  "mengetuk": "knock",
+  "klik": "click",
+  "terkunci": "click",
+  "mengunci": "click",
+  "bip": "beep",
+  "monitor": "beep",
+  "uang": "coins",
+  "koin": "coins",
+  "kantong": "bag",
+  "kresek": "bag",
+  "roda": "roll",
+  "meluncur": "roll",
+  "angin": "wind-gust",
+  "guntur": "thunder",
+  "petir": "thunder",
+  "ombak": "wave-crash",
+  "lonceng": "bell",
+  "bel": "bell",
+  "mesin": "engine",
+  "notifikasi": "notif",
+  "jantung": "heartbeat",
+  "napas": "breath",
+  "gemerisik": "rustle",
+  "daun": "rustle",
+  "kembalian": "coins",
+  "langkah kaki": "steps",
+  "dengung": "hum",
+  "berdengung": "hum",
+  "dering": "notif",
+  "jepret": "click",
+  "statis": "static",
+  "radio": "radio"
+ },
+ "figures": {
+  "sosok": "figure",
+  "seseorang": "figure",
+  "bayangan": "figure",
+  "orang lain": "figure",
+  "laki-laki": "figure",
+  "perempuan": "figure",
+  "pria": "figure",
+  "wanita": "figure",
+  "hantu": "figure",
+  "makhluk": "figure",
+  "seorang laki-laki": "figure",
+  "seorang perempuan": "figure",
+  "penumpang lain": "figure",
+  "orang asing": "figure"
+ },
+ "states": {
+  "nyala": "on",
+  "padam": "off",
+  "mati": "off",
+  "bunyi": "sound",
+  "dering": "sound",
+  "getar": "buzz",
+  "keluar": "out",
+  "muncul": "appear",
+  "hilang": "vanish",
+  "lenyap": "vanish",
+  "buka": "open",
+  "tutup": "shut",
+  "kedip": "flicker",
+  "kelip": "flicker",
+  "masuk": "arrive",
+  "datang": "arrive"
+ },
+ "sources": {
+  "printer": "machine",
+  "mesin": "machine",
+  "fotokopi": "machine",
+  "pintu": "door-open",
+  "kamera": "click",
+  "klik": "click",
+  "jepret": "click",
+  "bel": "bell",
+  "lonceng": "bell",
+  "ponsel": "notif",
+  "hp": "notif",
+  "pesan": "notif",
+  "langkah": "steps",
+  "kaki": "steps",
+  "jantung": "heartbeat",
+  "napas": "breath",
+  "angin": "wind-gust",
+  "semak": "rustle",
+  "daun": "rustle",
+  "ranting": "twig",
+  "ombak": "wave-crash",
+  "petir": "thunder",
+  "guntur": "thunder",
+  "radio": "radio",
+  "monitor": "beep",
+  "mesin jahit": "machine",
+  "roda": "roll",
+  "ketukan": "knock",
+  "ketuk": "knock"
+ },
+ "stop": [
+  "ada",
+  "adalah",
+  "agar",
+  "akan",
+  "akhirnya",
+  "aku",
+  "andaikan",
+  "aneh",
+  "apa",
+  "apalagi",
+  "arah",
+  "artinya",
+  "asalkan",
+  "atas",
+  "atau",
+  "aturan",
+  "awalnya",
+  "ayo",
+  "badan",
+  "bagian",
+  "bahkan",
+  "bahwa",
+  "balik",
+  "baris",
+  "baru",
+  "bawah",
+  "bayangin",
+  "bayangkan",
+  "beberapa",
+  "begitu",
+  "belakang",
+  "belas",
+  "beliau",
+  "belum",
+  "benar",
+  "berbeda",
+  "besok",
+  "biarpun",
+  "biasa",
+  "bukan",
+  "bunyi",
+  "cara",
+  "coba",
+  "cuma",
+  "dalam",
+  "dan",
+  "dari",
+  "deh",
+  "dengan",
+  "depan",
+  "detik",
+  "detik-detik",
+  "di",
+  "dia",
+  "dirinya",
+  "ditambah",
+  "dong",
+  "engkau",
+  "fenomena",
+  "hai",
+  "hal",
+  "hal-hal",
+  "halo",
+  "hampir",
+  "hanya",
+  "harga",
+  "hati",
+  "hingga",
+  "ia",
+  "ialah",
+  "ini",
+  "itu",
+  "jadi",
+  "jam",
+  "jangan",
+  "jauh",
+  "jika",
+  "juga",
+  "jumlah",
+  "justru",
+  "kaki",
+  "kalau",
+  "kali",
+  "kalimat",
+  "kami",
+  "kamu",
+  "karena",
+  "ke",
+  "keadaan",
+  "kecuali",
+  "kedua",
+  "keduanya",
+  "kegelapan",
+  "kemarin",
+  "kembali",
+  "kemudian",
+  "kepala",
+  "ketiga",
+  "ketika",
+  "kita",
+  "kok",
+  "lagi",
+  "lain",
+  "lainnya",
+  "lalu",
+  "langsung",
+  "lebih",
+  "lho",
+  "luar",
+  "lusa",
+  "maaf",
+  "maka",
+  "malamnya",
+  "mari",
+  "masih",
+  "mata",
+  "mengerikan",
+  "menit",
+  "mereka",
+  "meskipun",
+  "mulai",
+  "nama",
+  "namun",
+  "nanti",
+  "napas",
+  "nomor",
+  "normal",
+  "orang",
+  "pada",
+  "padahal",
+  "paginya",
+  "paling",
+  "pelan-pelan",
+  "per",
+  "pergelangan",
+  "perlahan",
+  "permisi",
+  "persis",
+  "pertama",
+  "pikiran",
+  "puluh",
+  "pun",
+  "rambut",
+  "rambutnya",
+  "rasa",
+  "ratus",
+  "ribu",
+  "saat",
+  "saja",
+  "sama",
+  "sampai",
+  "samping",
+  "sana",
+  "sangat",
+  "saya",
+  "seakan",
+  "sebab",
+  "sebelum",
+  "sebelumnya",
+  "sebenarnya",
+  "sebentar",
+  "sebuah",
+  "sebulan",
+  "sedang",
+  "seekor",
+  "sehingga",
+  "sejenak",
+  "sekarang",
+  "selamat",
+  "selembar",
+  "semakin",
+  "semalaman",
+  "sementara",
+  "semua",
+  "semuanya",
+  "sendiri",
+  "sendirian",
+  "seolah",
+  "seorang",
+  "seperti",
+  "sesaat",
+  "sesekali",
+  "sesuatu",
+  "sesudah",
+  "sesudahnya",
+  "setelah",
+  "setiap",
+  "sewa",
+  "sewanya",
+  "siangnya",
+  "siapa",
+  "siapa-siapa",
+  "sih",
+  "sini",
+  "sisi",
+  "situ",
+  "sorenya",
+  "sosok",
+  "suara",
+  "sudah",
+  "sudut",
+  "sungguh",
+  "supaya",
+  "tadi",
+  "tak",
+  "tangan",
+  "tangannya",
+  "tapi",
+  "tengah",
+  "tepat",
+  "terakhir",
+  "terima",
+  "terkadang",
+  "ternyata",
+  "tersebut",
+  "tetapi",
+  "tiba-tiba",
+  "tidak",
+  "tolong",
+  "tubuh",
+  "tunggu",
+  "ujung",
+  "untuk",
+  "wajah",
+  "wajahnya",
+  "waktu",
+  "walau",
+  "walaupun",
+  "ya",
+  "yang"
+ ],
+ "abstract": [
+  "aturan",
+  "nasihat",
+  "janji",
+  "izin",
+  "kabar",
+  "cerita",
+  "perintah",
+  "tugas",
+  "kesempatan",
+  "waktu",
+  "jawaban",
+  "pertanyaan",
+  "alasan",
+  "peringatan",
+  "salam"
+ ],
+ "generic_places": [
+  "dinding",
+  "gedung",
+  "jalan",
+  "kamar",
+  "kasir",
+  "kota",
+  "lantai",
+  "lorong",
+  "ruang",
+  "ruangan",
+  "sudut kamar",
+  "ujung ruangan"
+ ],
+ "place_hints": {
+  "perawat": "hospital",
+  "suster": "hospital",
+  "dokter": "hospital",
+  "pasien": "hospital",
+  "nurse-desk": "hospital",
+  "wheelchair": "hospital",
+  "iv-stand": "hospital",
+  "pedagang": "market",
+  "penjual": "market",
+  "market-stall": "market",
+  "market-scale": "market",
+  "ibu kos": "kos",
+  "bapak kos": "kos",
+  "karyawan": "office",
+  "pegawai": "office",
+  "penjaga": "coast",
+  "pendaki": "forest",
+  "guru": "school",
+  "murid": "school",
+  "library:sofa": "house",
+  "library:fridge": "house",
+  "library:tv-cabinet": "house",
+  "library:dining-table": "house",
+  "library:coffee-table": "house",
+  "library:kitchen-counter": "house",
+  "library:shoe-rack": "house",
+  "library:wall-photo": "house",
+  "library:bed": "house",
+  "library:blackboard": "school",
+  "library:school-desk": "school",
+  "library:school-chair": "school",
+  "library:notice-board": "school",
+  "library:flagpole": "school",
+  "library:locker-row": "school",
+  "library:office-printer": "office",
+  "library:office-desk": "office",
+  "library:office-chair": "office",
+  "library:filing-cabinet": "office",
+  "library:meeting-table": "office",
+  "library:counter": "shop",
+  "library:qris": "shop",
+  "library:store-shelf": "shop",
+  "library:bookshelf": "library",
+  "library:reading-table": "library",
+  "library:wardrobe": "house"
+ },
+ "implied": {
+  "office": [
+   "office desks with monitors / computers",
+   "office chairs",
+   "ceiling panel lights",
+   "a printer / copier corner",
+   "filing cabinets",
+   "windows with the city outside"
+  ],
+  "hospital": [
+   "nurse station desk",
+   "beds or waiting chairs",
+   "IV stands",
+   "handrails",
+   "ceiling tubes",
+   "door signs"
+  ],
+  "kos": [
+   "bed / mattress",
+   "wardrobe",
+   "small desk",
+   "a corridor of numbered doors",
+   "a yard / gate"
+  ],
+  "house": [
+   "sofa or chairs",
+   "table",
+   "cabinet",
+   "window with curtains",
+   "ceiling lamp"
+  ],
+  "market": [
+   "stalls in rows",
+   "goods on the counters",
+   "string lights / awnings",
+   "shop façades around"
+  ],
+  "forest": [
+   "trees in layers",
+   "bushes and ferns",
+   "a path",
+   "rocks and logs"
+  ],
+  "coast": [
+   "sea",
+   "rocks",
+   "boat",
+   "lighthouse"
+  ],
+  "library": [
+   "bookshelves",
+   "reading tables",
+   "chairs",
+   "ceiling lights"
+  ],
+  "park": [
+   "trees",
+   "benches",
+   "lamp posts",
+   "paths"
+  ],
+  "school": [
+   "desks and chairs in rows",
+   "whiteboard",
+   "teacher's desk",
+   "corridor lockers"
+  ],
+  "street": [
+   "buildings",
+   "sidewalk",
+   "street lamps",
+   "parked vehicles off focus"
+  ]
+ },
+ "generic_subjects": [
+  "otak",
+  "kita",
+  "manusia",
+  "orang",
+  "orang-orang",
+  "fenomena",
+  "ilmuwan",
+  "penelitian",
+  "peneliti",
+  "tubuh",
+  "pikiran",
+  "psikologi",
+  "sains",
+  "cerita-cerita",
+  "banyak",
+  "sebagian",
+  "kebanyakan",
+  "mata",
+  "telinga",
+  "indra"
+ ],
+ "explain_cues": [
+  "disebut",
+  "dinamakan",
+  "dikenal",
+  "artinya",
+  "berarti",
+  "misalnya",
+  "contohnya",
+  "faktanya",
+  "secara",
+  "psikologi",
+  "ilmiah",
+  "penelitian",
+  "fenomena",
+  "teori",
+  "efek",
+  "bias"
+ ]
+}
+==== 20154 project/scripts/analyze.mjs
+// Story analyzer: script + word-timed VO → what the story needs, before any world or story.json is written.
+//   node scripts/analyze.mjs stories/<id> [--lexicon=library/lexicon-id.json]
+// Reads stories/<id>/script.txt and words.json ([word, t0, t1] in VO seconds). Writes
+//   stories/<id>/analysis.json   sentences with times + pauses, suggested scene cuts, and the story read in
+//                                context (scripts/story-nlp.mjs): time of day with its evidence and the story's
+//                                clock, location + areas, characters (named, roles, figures, a double), who does
+//                                what to which object and whether it is acted / on a screen / dialogue / written /
+//                                hypothetical / negated, state changes of things, sounds, dialogue and written text
+//   stories/<id>/REQUIREMENTS.md what can be reused (worlds, library objects, looks, actions, SFX), what must be
+//                                generated (world, objects from primitives) and what is not supported
+// Words the lexicon does not know are still listed ("unlisted things"), so read the report, not only the tables.
+
+import fs from "node:fs";
+import path from "node:path";
+import { analyzeStory } from "./story-nlp.mjs";
+
+const args = process.argv.slice(2);
+const dir = args.find((a) => !a.startsWith("--"));
+const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split("=").slice(1).join("=");
+if (!dir || !fs.existsSync(path.join(dir, "words.json"))) {
+  console.error("usage: node scripts/analyze.mjs stories/<id>   (needs script.txt and words.json there)");
+  process.exit(1);
+}
+const id = path.basename(dir);
+const LEX = JSON.parse(fs.readFileSync(opt("lexicon", "library/lexicon-id.json"), "utf8"));
+const words = JSON.parse(fs.readFileSync(path.join(dir, "words.json"), "utf8")).map((w) => (Array.isArray(w) ? w : [w.w ?? w.word, w.t0 ?? w.start, w.t1 ?? w.end]));
+const script = fs.existsSync(path.join(dir, "script.txt")) ? fs.readFileSync(path.join(dir, "script.txt"), "utf8") : words.map((w) => w[0]).join(" ");
+const r2 = (x) => Math.round(x * 100) / 100;
+
+// ── sentences, pauses, paragraphs ─────────────────────────────────────────
+const sentences = [];
+let cur = null;
+words.forEach(([w, t0, t1], i) => {
+  if (!cur) cur = { i: sentences.length, text: "", t0, t1, w0: i, w1: i };
+  cur.text += (cur.text ? " " : "") + w;
+  cur.t1 = t1; cur.w1 = i;
+  if (/[.!?…]["”']?$/.test(w) || i === words.length - 1) { sentences.push(cur); cur = null; }
+});
+sentences.forEach((s, k) => {
+  s.pauseAfter = r2((sentences[k + 1]?.t0 ?? s.t1) - s.t1);
+  s.t0 = r2(s.t0); s.t1 = r2(s.t1);
+  s.cue = words[s.w0][0].replace(/[^\p{L}\p{N}-]/gu, "");
+});
+const pauses = [];
+for (let i = 1; i < words.length; i++) { const g = words[i][1] - words[i - 1][2]; if (g >= 0.3) pauses.push({ after: words[i - 1][0], before: words[i][0], at: r2(words[i - 1][2]), len: r2(g) }); }
+const paras = script.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const perPara = paras.map((p) => p.split(/(?<=[.!?…]["”]?)\s+/).filter((x) => /\p{L}/u.test(x)).length);
+const paraOk = perPara.reduce((a, b) => a + b, 0) === sentences.length;
+let k0 = 0;
+const paraOf = [];
+if (paraOk) perPara.forEach((n, pi) => { for (let k = 0; k < n; k++) paraOf[k0 + k] = pi; k0 += n; });
+// Scene cuts: paragraphs when the script has real multi-sentence paragraphs; otherwise the narrator's long pauses
+// and turn words ("Tapi", "Tiba-tiba", "Sore itu", "Beberapa detik kemudian"), kept between ~6 and ~25 s.
+// (an ellipsis is a pause, not a sentence end, when judging whether paragraphs hold several sentences)
+const fullStops = paras.map((p) => p.split(/(?<=[^.][.!?]["”]?)\s+(?=["“]?\p{Lu})/u).filter((x) => /\p{L}/u.test(x)).length);
+const multi = paraOk && fullStops.filter((n) => n > 1).length >= Math.max(2, paras.length / 3);
+const gaps = sentences.slice(0, -1).map((s) => s.pauseAfter).sort((a, b) => a - b);
+const longGap = Math.max(0.8, gaps[Math.floor(gaps.length * 0.7)] ?? 0.8);
+const TURN = /^(tapi|namun|tiba-tiba|lalu|kemudian|sementara|keesokan|beberapa|sore|malam|pagi|siang|subuh|dan|padahal|kali|saat|ketika)$/i;
+const scenes = [];
+sentences.forEach((s, k) => {
+  if (k === 0) return scenes.push({ at: s.cue, t0: s.t0, sentences: [k], why: "start" });
+  const last = scenes.at(-1), len = s.t0 - last.t0, gap = sentences[k - 1].pauseAfter;
+  let why = null;
+  const startsSentence = /^["“]?\p{Lu}/u.test(words[s.w0][0]); // never cut inside a sentence ("…dua pagi... jangan …")
+  if (!startsSentence) why = null;
+  else if (multi) { if (paraOf[k] !== paraOf[k - 1]) why = "paragraph break in the script"; }
+  else if (len >= 6 && gap >= longGap) why = `pause ${gap}s before it`;
+  else if (len >= 6 && gap >= 0.6 && TURN.test(s.cue)) why = `turn word “${s.cue}” after a ${gap}s pause`;
+  else if (len >= 25 && gap >= 0.45) why = `the scene is ${Math.round(len)} s long`;
+  if (why) scenes.push({ at: s.cue, t0: s.t0, sentences: [k], why }); else last.sentences.push(k);
+});
+
+// ── the story in context ──────────────────────────────────────────────────
+const S = analyzeStory(script, words, LEX);
+
+// ── requirements: reuse / generate / unsupported ──────────────────────────
+const ls = (d, ext) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(ext)).map((f) => path.join(d, f)) : []);
+const objDirs = ["assets/objects", path.join(dir, "objects"), "library/objects"];
+const objFile = (oid) => objDirs.map((d) => path.join(d, `${oid}.json`)).find((f) => fs.existsSync(f));
+const BUILTIN = ["tree-pine", "tree-broad", "tree-palm", "bush", "fern", "rock", "log", "grass-tuft"];
+const PROPS = ["phone", "binoculars", "lantern", "flashlight", "mug", "book"];
+const ACTIONS = ["stand", "look", "turn", "walk", "run", "startle", "freeze", "peer", "point", "reach", "wave", "phone", "binoculars", "raise", "think", "nod", "shake", "sigh", "talk", "shiver", "sit", "standUp", "write", "lie", "sleep", "wake", "sitUp", "push", "pickUp", "putDown", "give", "receive", "open", "close", "kneel", "pickUp+putDown"];
+const looksSrc = fs.existsSync("src/cine/character/looks.ts") ? fs.readFileSync("src/cine/character/looks.ts", "utf8") : "";
+const LOOKS = [...looksSrc.matchAll(/^ {2}"?([a-z][a-z-]*)"?: \{/gm)].map((m) => m[1]);
+const sfxSrc = fs.existsSync("scripts/sound-story.ts") ? fs.readFileSync("scripts/sound-story.ts", "utf8") : "";
+const SFX = [...sfxSrc.matchAll(/case "([a-z-]+)":/g)].map((m) => m[1]);
+const BUILTIN_WORLDS = { kos: "built-in world 'kos' (boarding house: room, corridor, stairs, yard)", coast: "built-in world 'coast' (lighthouse, beach, sea)" };
+const worldFiles = [...ls("worlds", ".world.json"), ...ls("library/worlds", ".world.json"), ...(fs.existsSync("stories") ? fs.readdirSync("stories", { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => ls(path.join("stories", e.name), ".world.json")) : [])];
+const worldDocs = worldFiles.map((f) => { try { const w = JSON.parse(fs.readFileSync(f, "utf8")); return { file: f, id: w.id, doc: w.doc ?? "" }; } catch { return null; } }).filter(Boolean);
+const KIND_WORDS = { hospital: ["hospital", "ward", "clinic"], corridor: ["corridor"], market: ["market", "stall"], forest: ["forest", "track", "camp"], school: ["school", "classroom"], office: ["office"], house: ["house", "home", "room", "kitchen"], street: ["street", "road", "sidewalk"], coast: ["coast", "beach", "lighthouse"], kos: ["kos", "boarding"], shop: ["shop", "store", "kiosk"], library: ["library", "reading"], park: ["park"] };
+const kinds = Object.entries(S.location.kinds).sort((a, b) => b[1] - a[1]).filter(([, w], i, all) => w >= 1 && w >= all[0][1] * 0.5).map(([k]) => k);
+const worldReq = kinds.map((k) => {
+  // the script's own place comes first: a ready world is a starting point only when the script really is in that kind
+  // of place, and then adapted, never the same world as is twice (references/cinestory/worlds.md › Ready-made worlds)
+  if (BUILTIN_WORLDS[k]) return { kind: k, status: "ready-if-same-place", use: `${BUILTIN_WORLDS[k]} — only when the script really is in that kind of place and the last films did not use it as is; otherwise write ${id}.world.json for the script's place`, ready: k };
+  // best match, not the first: the kind's main word counts most ("house" beats a passing "room")
+  const words = KIND_WORDS[k] ?? [k];
+  const score = (d) => words.reduce((n, x, i) => n + (new RegExp(`\\b${x}`).test(d.doc.toLowerCase()) ? (i === 0 ? 3 : 1) : 0), 0);
+  const w = worldDocs.map((d) => ({ d, s: score(d) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)[0]?.d;
+  return w ? { kind: k, status: "adapt-or-generate", use: `the script's own place first: write ${id}.world.json (${k}). ${w.file} is a ready world of this kind — start from an adapted copy (stories/${id}/<name>.world.json with this script's rooms, objects, materials) only when the script really is in that kind of place; never the same world as is twice`, ready: w.file, note: w.doc } : { kind: k, status: "generate", use: `write ${id}.world.json (${k}): rooms/ground/paths/objects/scatter/lights + places with marks` };
+});
+const objReq = [];
+for (const o of [...S.objects].sort((a, b) => Number(b.used) - Number(a.used))) {
+  const [kind, name] = o.value.includes(":") ? o.value.split(/:(.*)/s) : ["library", o.value];
+  let status, note;
+  if (kind === "library") { const f = objFile(name); status = f ? "reuse" : "generate"; note = f ? f : `library id "${name}" missing — author it`; }
+  else if (kind === "builtin") { status = BUILTIN.includes(name) ? "reuse" : "generate"; note = `built-in ${name}`; }
+  else if (kind === "prop") { status = PROPS.includes(name) ? "reuse" : "unsupported"; note = `held prop "${name}" (cast "prop")`; }
+  else if (kind === "world") { status = "world"; note = `made by the world DSL (${name})`; }
+  else if (kind === "ui") { status = "ui"; note = `${name}: show as a screen / card insert (ui card, text, a cut to a full-frame view) — screens cannot show live pictures`; }
+  else if (kind === "look") { status = "look"; note = `${name} on a person: choose the look / custom colours (references/cinestory/directing.md › Characters); accessories the rig lacks are said, not shown`; }
+  else if (kind === "generate") { status = "generate"; note = `no library object for "${name}" — build from primitives into assets/objects/<id>.json, check it on the object sheet`; }
+  else { status = "complex"; note = `"${name}" is too organic/detailed for primitives — needs a model asset, an agreed simplified stand-in, or keep it off screen (do NOT silently substitute)`; }
+  objReq.push({ word: o.word, t: o.mentions[0], mentions: o.mentions.length, story: o.used, need: name, status, note });
+}
+const acted = S.interactions.filter((i) => i.mode === "acted" || i.mode === "state");
+const actReq = acted.map((a) => ({ t: a.t, word: a.word, who: a.who, action: a.action, obj: a.obj, with: a.with, target: a.target, mode: a.mode, status: a.supported === false ? "unsupported" : ACTIONS.includes(a.action) ? "supported" : "unsupported" }));
+const notActed = S.interactions.filter((i) => !(i.mode === "acted" || i.mode === "state"));
+const lookFor = (p) => p.look ?? (p.kind === "figure" && p.double ? `same look as ${p.double.of}` : undefined);
+const lookReq = [...S.characters.map((c) => ({ who: c.name, look: lookFor(c) })), ...S.unnamed.map((u) => ({ who: u.id, look: lookFor(u), double: u.double }))].map((x) => ({ ...x, status: x.look && (LOOKS.includes(x.look) || x.look.startsWith("same look")) ? "reuse" : "choose" }));
+const sfxReq = S.sounds.map((s) => ({ word: s.word, t: s.t, sfx: s.sfx, status: SFX.includes(s.sfx) ? "available" : "missing" }));
+
+const analysis = {
+  id, vo: { words: words.length, start: r2(words[0][1]), end: r2(words.at(-1)[2]) },
+  sentences: sentences.map(({ i, text, t0, t1, pauseAfter, cue }) => ({ i, text, t0, t1, pauseAfter, cue, para: paraOk ? paraOf[i] : undefined })),
+  pauses, scenes: scenes.map((s) => ({ ...s, text: s.sentences.map((k) => sentences[k].text).join(" ") })),
+  protagonist: S.protagonist, explanation: S.explanation, unmapped: S.unmapped, characters: S.characters, unnamed: S.unnamed, time: S.time, location: S.location,
+  objects: S.objects, mentions: S.mentions, interactions: S.interactions, states: S.states, sounds: S.sounds, emotions: S.emotions, dialogue: S.dialogue, texts: S.texts,
+  requirements: { implied: LEX.implied?.[S.location.main] ?? [], world: worldReq, time: S.time.stated ? S.time.value : "day (nothing said — decide from the story)", clock: S.time.clocks.find((c) => !c.rule)?.clock, objects: objReq, actions: actReq, looks: lookReq, sfx: sfxReq },
+};
+fs.writeFileSync(path.join(dir, "analysis.json"), JSON.stringify(analysis, null, 1));
+
+const who = (w) => (w ?? "?").replace(/^role:/, "");
+const md = [
+  `# Requirements — ${id}`, "",
+  `VO ${analysis.vo.start}–${analysis.vo.end} s · ${sentences.length} sentences · ${scenes.length} suggested scenes · time: **${analysis.requirements.time}**${analysis.requirements.clock ? ` · clock ${analysis.requirements.clock}` : ""} · place: **${S.location.main ?? "?"}**`, "",
+  "## Time of day", "", ...(S.time.evidence.length ? S.time.evidence.map((e) => `- ${e}`) : ["- nothing in the script says it — decide from the story"]), ...S.time.ignored.map((e) => `- ignored: ${e}`), ...S.time.clocks.map((c) => `- clock ${c.t}s “${c.text}” → **${c.clock}**${c.rule ? " (a rule / not now)" : ""}`), "",
+  "## Location", "", `- main: **${S.location.main ?? "?"}** (${Object.entries(S.location.kinds).map(([k, v]) => `${k} ${Math.round(v * 10) / 10}`).join(", ")})`, ...S.location.areas.map((a) => `- area: ${a.name} (${a.kind}, first at ${a.t}s)`), "",
+  "## World", "", ...(worldReq.length ? worldReq.map((w) => `- ${w.kind}: **${w.status}** — ${w.use}`) : ["- no place found — decide from the script"]), "",
+  "Ready-made worlds in this project (accelerators, not a menu: the script's own place comes first; use one only when the script really is in that kind of place, and then as an adapted copy — `node scripts/worlds.mjs <id>` lists places, marks, seats and props):", "",
+  ...Object.entries(BUILTIN_WORLDS).map(([k, v]) => `- \`${k}\` — ${v}`), ...worldDocs.map((d) => `- \`${d.id}\` (${d.file}) — ${d.doc}`), "",
+  "## Characters", "", ...(S.characters.length + S.unnamed.length ? [
+    ...S.characters.map((c) => `- **${c.name}**${c.role ? ` (${c.role})` : ""}${c.name === S.protagonist ? " — protagonist" : ""} — ${c.mentions.length} mentions from ${c.mentions[0]}s`),
+    ...S.unnamed.map((u) => `- ${u.kind === "figure" ? `a figure (“${u.role}”)` : `unnamed ${u.role}`} — from ${u.mentions[0]}s${u.double ? ` — **a double of ${u.double.of}** (${u.double.evidence.join(", ")}): same look` : ""}`)] : ["- none found (pronouns only? read the script)"]), "",
+  "## Objects (story objects first)", "", "| word | needs | status | story object | note |", "|---|---|---|---|---|", ...objReq.map((o) => `| ${o.word} (${o.t}s, ×${o.mentions}) | ${o.need} | **${o.status}** | ${o.story ? "yes" : ""} | ${o.note} |`), "",
+  ...((LEX.implied?.[S.location.main] ?? []).length ? [`## Implied by the place (${S.location.main}) — dress the set, the script does not name them`, "", ...LEX.implied[S.location.main].map((x) => `- ${x}`), ""] : []),
+  ...(S.mentions.length ? ["## Unlisted things (not in the lexicon — decide: build, world, or ignore)", "", ...S.mentions.map((m) => `- ${m.t}s **${m.word}** — “${m.context}”`), ""] : []),
+  "## Interactions — acted on screen", "", ...(actReq.length ? actReq.map((a) => `- ${a.t}s “${a.word}” → **${who(a.who)}: ${a.action}**${a.obj ? ` ${a.obj}` : ""}${a.with ? ` with ${a.with}` : ""}${a.target ? ` → ${a.target}` : ""}${a.mode === "state" ? " (a pose, not a movement)" : ""}${a.status === "unsupported" ? " — **unsupported**: stage around it" : ""}`) : ["- none"]), "",
+  ...(S.unmapped.length ? ["## Verbs the lexicon does not know (decide: an action, a state, a face, or nothing)", "", ...S.unmapped.map((u) => `- ${u.t}s **${u.word}** — “${u.sentence}”`), ""] : []),
+  "## Not acted (do NOT stage these as actions)", "", ...(notActed.length ? notActed.map((a) => `- ${a.t}s “${a.word}” (${who(a.who)}: ${a.action}) — ${{ "on-screen": "seen on a screen / photo: show it in that view", dialogue: "said in dialogue", written: "written text: show as an insert / card", hypothetical: "a rule / an 'if' / 'as if'", negated: "negated", said: "a rule or words handed over, not an object", "unclear who": "who does it is not said (heard in the dark?)", "non-cast": "done by an animal / thing: off screen or by sound" }[a.mode] ?? a.mode}`) : ["- none"]), "",
+  "## State changes (set props / object states on these words)", "", ...(S.states.length ? S.states.map((s) => `- ${s.t}s ${s.thing}: **${s.state}**${s.by ? ` (by ${who(s.by)})` : ""}${s.mode !== "acted" ? ` — ${s.mode}` : ""}`) : ["- none"]), "",
+  ...(S.explanation.length ? ["## Explanation passages (explain with graphics: mood \"science\", the mind studio or ui cards — not acted by the cast)", "", ...S.explanation.map((e) => `- ${e.t}s ${e.text}`), ""] : []),
+  "## Dialogue and written text", "", ...(S.dialogue.length + S.texts.length ? [...S.dialogue.map((d) => `- ${d.t}s said by **${who(d.speaker)}**: “${d.text}” → a \`talk\` beat`), ...S.texts.map((d) => `- ${d.t}s written on **${d.on}**: “${d.text}” → insert / ui card`)] : ["- none"]), "",
+  "## Sounds", "", ...(sfxReq.length ? sfxReq.map((s) => `- ${s.t}s “${s.word}” → ${s.sfx} (${s.status})`) : ["- none"]), "",
+  "## Emotions", "", ...(S.emotions.length ? S.emotions.map((e) => `- ${e.t}s “${e.word}” → face ${e.face}${e.who ? ` (${who(e.who)})` : ""}`) : ["- none"]), "",
+  "## Looks", "", ...lookReq.map((l) => `- ${who(l.who)}: ${l.look ?? "?"} (${l.status})`), "",
+  "## Scenes (cue → text)", "", ...analysis.scenes.map((s) => `- **${s.t0}s "${s.at}"** (${s.why}): ${s.text}`), "",
+  "## Pauses to keep (≥ 0.3 s)", "", ...(pauses.length ? pauses.map((p) => `- ${p.at}s, ${p.len}s after "${p.after}"`) : ["- none"]), "",
+  "Read in context (quotes, conditions, negation, screens, pronouns), but it is still a reading aid: check the interactions against the script before directing.", "",
+].join("\n");
+fs.writeFileSync(path.join(dir, "REQUIREMENTS.md"), md);
+
+const count = (arr, st) => arr.filter((x) => x.status === st).length;
+console.log(`${id}: ${sentences.length} sentences, ${scenes.length} scenes, ${pauses.length} pauses ≥0.3 s`);
+console.log(`  time: ${analysis.requirements.time}${analysis.requirements.clock ? ` (clock ${analysis.requirements.clock})` : ""} · place: ${S.location.main ?? "?"} · areas: ${S.location.areas.map((a) => a.name).join(", ") || "-"}`);
+console.log(`  characters: ${[...S.characters.map((c) => c.name), ...S.unnamed.map((u) => (u.double ? `${u.id} (double of ${u.double.of})` : who(u.id)))].join(", ") || "-"}`);
+console.log(`  world: ${worldReq.map((w) => `${w.kind}→${w.status}`).join(", ") || "-"}`);
+console.log(`  objects: ${count(objReq, "reuse")} reuse · ${count(objReq, "generate")} generate · ${count(objReq, "world")} world-built · ${count(objReq, "ui")} ui · ${count(objReq, "look")} look · ${count(objReq, "complex")} complex · ${count(objReq, "unsupported")} unsupported · ${S.mentions.length} unlisted`);
+console.log(`  acted: ${actReq.map((a) => `${who(a.who)}:${a.action}${a.obj ? "(" + a.obj + ")" : ""}${a.status === "supported" ? "" : "!"}`).join(", ") || "-"}`);
+console.log(`  not acted: ${notActed.map((a) => `${a.action}[${a.mode}]`).join(", ") || "-"} · states: ${S.states.length} · dialogue: ${S.dialogue.length} · written: ${S.texts.length}`);
+console.log(`  → ${path.join(dir, "analysis.json")} · ${path.join(dir, "REQUIREMENTS.md")}`);
+
+==== 30192 project/scripts/lib/sfx-engine.mjs
+// Kreatorlab sound engine (classic and light styles): one sound plan → a stereo 48 kHz bed = music + room ambience + SFX.
+// Everything is synthesised (no samples, nothing to license). The SFX recipes were tuned against a reference set made with
+// ElevenLabs sound effects: envelope (attack, decay to −20/−40 dB), spectral centroid and band balance of each kind
+// (whoosh ≈ 350 Hz soft / ≈ 1,4 kHz fast; pop = 3,6 kHz click + 1 kHz body; metal impact = inharmonic 0,7–2,5 kHz
+// partials; soft impact = 55 Hz thud; bell = 2,1 kHz + a 5,5 kHz cluster…). A buyer's own ElevenLabs effects can replace
+// any cue (library in ~/.kreatorlab/sfx, see scripts/sound.mjs). Deterministic: the same plan gives the same file.
+//   import { renderPlan, writeWav, KINDS, MOODS, PLACES } from "./sfx-engine.mjs"
+
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+export const KINDS = ["whoosh", "whoosh-fast", "pop", "click", "tick", "impact-hard", "impact-soft", "blade", "riser", "thump", "boom", "ding", "slide", "sparkle", "rain"];
+export const MOODS = ["penasaran", "tegang", "kagum", "tenang", "ceria", "hangat", "misteri"];
+export const PLACES = ["ruangan", "dapur", "teras", "luar", "jalan", "alam", "studio"];
+
+const SR = 48000;
+const TAU = Math.PI * 2;
+const db = (d) => 10 ** (d / 20);
+const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/** Seeded random (Park–Miller), 0…1. */
+const rng = (seed) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** RBJ biquad with per-call coefficient updates (for sweeps). */
+class Biquad {
+  constructor() { this.x1 = this.x2 = this.y1 = this.y2 = 0; this.set("lp", 1000, 0.7); }
+  set(type, f, q) {
+    const w = (TAU * clamp(f, 10, SR * 0.45)) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; } // band-pass, 0 dB peak
+    a0 = 1 + a; a1 = -2 * c; a2 = 1 - a;
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+}
+/** Pink-ish noise (Kellet) and brown noise from one seeded source. */
+const noises = (r) => {
+  let b0 = 0, b1 = 0, b2 = 0, br = 0;
+  return {
+    white: () => r() * 2 - 1,
+    pink: () => { const w = r() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return (b0 + b1 + b2 + w * 0.1848) * 0.18; },
+    brown: () => { br = (br + (r() * 2 - 1) * 0.02) * 0.998; return br * 3.2; },
+  };
+};
+
+// ------------------------------------------------------------------------------------------------ the mix buffer
+class Mix {
+  constructor(seconds) { this.n = Math.ceil(seconds * SR); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
+  /** equal-power pan, −1 … 1 */
+  add(i, v, pan = 0) { if (i < 0 || i >= this.n) return; const a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4); this.L[i] += v * Math.cos(a); this.R[i] += v * Math.sin(a); }
+}
+
+// ------------------------------------------------------------------------------------------------ SFX recipes
+// Each recipe writes one event at t0 (seconds). g = linear gain, r = seeded random for small per-hit variation.
+const env = (t, attack, tau) => (t < attack ? (t / attack) ** 1.5 : Math.exp(-(t - attack) / tau));
+/** 40 ms fade at the end of a recipe's window, so no event is ever cut off with a click. */
+const tail = (j, n) => Math.min(1, (n - j) / (0.04 * SR));
+
+const RECIPES = {
+  /** Soft pass-by: ≈0,23 s swell, centre 500 → 360 → 330 Hz, sub layer, panned across. */
+  whoosh(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lp = new Biquad().set("lp", 1400, 0.7), sub = new Biquad().set("lp", 150, 0.7);
+    const A = o.dur ? o.dur * 0.4 : 0.23, T = A + 0.9, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? -0.6;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 500 - 140 * (t / A) : 360 - 30 * Math.min(1, (t - A) / 0.5), 0.75);
+      const e = env(t, A, 0.15), x = lp.run(bp.run(N.pink())) * 2.4 + sub.run(N.brown()) * 0.16;
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 + (-2 * p0) * Math.min(1, t / T));
+    }
+  },
+  /** Fast swipe: 0,09 s attack, centre 1,6 → 1,4 → 0,8 kHz, a little air on the peak. */
+  "whoosh-fast"(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lo = new Biquad().set("bp", 320, 0.8), air = new Biquad().set("hp", 3200, 0.7);
+    const A = 0.09, T = 0.75, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? 0.5;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 1600 - 200 * (t / A) : 1400 * Math.exp(-(t - A) / 0.35) + 600, 0.9);
+      const e = env(t, A, 0.075 + 0.1 * sm(0.15, 0.5, t)), w = N.pink();
+      const x = bp.run(w) * 1.0 + lo.run(N.pink()) * 1.9 + air.run(N.white()) * 0.07 * Math.exp(-Math.abs(t - A) / 0.05);
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 - 2 * p0 * Math.min(1, t / 0.4));
+    }
+  },
+  /** Bubbly pop: a 3,6 kHz bright ring + a 1 kHz body that drops in pitch. */
+  pop(m, t0, g, r, o) {
+    const f1 = (o.f ?? 950) * (0.96 + r() * 0.08), f2 = 3600 * (0.97 + r() * 0.06), N = noises(r), bp = new Biquad().set("bp", f2, 10), s0 = Math.floor(t0 * SR);
+    let ph1 = 0, ph2 = 0;
+    for (let j = 0; j < 0.4 * SR; j++) {
+      const t = j / SR; ph1 += (TAU * f1 * (1 + 0.25 * Math.exp(-t / 0.008))) / SR; ph2 += (TAU * f2) / SR;
+      const a = Math.min(1, t / 0.0012);
+      const x = Math.sin(ph1) * Math.exp(-t / 0.04) * 0.55 + (Math.sin(ph2) * 0.6 + bp.run(N.white()) * 2.2) * Math.exp(-t / 0.075);
+      m.add(s0 + j, x * a * g, o.pan ?? 0);
+    }
+  },
+  /** UI tap: tiny click + 1,2 kHz tone. */
+  click(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2500, 0.7), f = (o.f ?? 1200) * (0.97 + r() * 0.06), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 0.12 * SR; j++) { const t = j / SR; m.add(s0 + j, (hp.run(N.white()) * Math.exp(-t / 0.002) * 0.9 + Math.sin(TAU * f * t) * Math.exp(-t / 0.015) * 0.5) * g, o.pan ?? 0); }
+  },
+  /** Clock tick: crisp click + wooden body modes (281 / 516 Hz) and two short high partials. */
+  tick(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1500, 0.7), s0 = Math.floor(t0 * SR), d = 0.97 + r() * 0.06;
+    const modes = [[281, 0.4, 0.025], [516, 0.35, 0.02], [1688, 0.8, 0.012], [4523, 0.75, 0.007]];
+    for (let j = 0; j < 0.25 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.003) * 2.6;
+      for (const [f, a, tau] of modes) x += Math.sin(TAU * f * d * t) * a * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0005) * g, o.pan ?? 0);
+    }
+  },
+  /** Hard hit on metal: a bright transient + inharmonic partials 0,7–2,5 kHz (−20 dB in ≈0,16 s) + a short low body. */
+  "impact-hard"(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), body = new Biquad().set("lp", 220, 0.8), s0 = Math.floor(t0 * SR), d = 0.95 + r() * 0.1;
+    const parts = [[727, 0.4, 0.12], [1008, 0.5, 0.1], [1641, 0.65, 0.085], [2016, 1.0, 0.08], [2484, 0.9, 0.07], [3150, 0.75, 0.055], [4210, 0.6, 0.045], [5630, 0.45, 0.035]];
+    for (let j = 0; j < 0.9 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.007) * 2.2 + body.run(N.white()) * Math.exp(-t / 0.03) * 1.6;
+      for (const [f, a, tau] of parts) x += Math.sin(TAU * f * d * t + f) * a * 0.42 * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0004) * g, o.pan ?? 0);
+    }
+  },
+  /** Soft landing: a 75 → 48 Hz thud (−20 dB in ≈0,26 s), faint 160–470 Hz knock, a muffled noise puff. */
+  "impact-soft"(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 320, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.0 * SR; j++) {
+      const t = j / SR; ph += (TAU * (48 + 27 * Math.exp(-t / 0.05))) / SR;
+      let x = Math.sin(ph) * Math.exp(-t / 0.115) * 1.0 + lp.run(N.white()) * Math.exp(-t / 0.03) * 1.2;
+      for (const [f, a] of [[164, 0.16], [211, 0.12], [281, 0.08]]) x += Math.sin(TAU * f * t) * a * Math.exp(-t / 0.07);
+      m.add(s0 + j, x * Math.min(1, t / 0.008) * g, o.pan ?? 0);
+    }
+  },
+  /** Blade through hard plastic: a scraping 3–8 kHz band with resonances at 3,6 / 5,5 / 6,8 kHz. */
+  blade(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2800, 0.7), top = new Biquad().set("lp", 7500, 0.7), rs = [3600, 5500, 6800].map((f) => new Biquad().set("bp", f * (0.97 + r() * 0.06), 6));
+    const T = o.dur ?? 0.16, s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < (T + 0.25) * SR; j++) {
+      const t = j / SR, w = N.white(), scrape = 0.6 + 0.4 * Math.sin(TAU * (55 + 25 * Math.sin(t * 9)) * t);
+      const e = t < 0.015 ? t / 0.015 : t < T ? 1 - 0.3 * (t / T) : 0.7 * Math.exp(-(t - T) / 0.03);
+      const x = top.run(hp.run(w) * 0.6 + rs.reduce((s, b) => s + b.run(w), 0) * 1.6);
+      m.add(s0 + j, x * e * scrape * g * tail(j, (T + 0.25) * SR), o.pan ?? 0);
+    }
+  },
+  /** Tension riser: a 900 → 1450 Hz noise band and a rising tone, swelling to t0 + dur, then cut. */
+  riser(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 1.6, s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < T * SR; j++) {
+      const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 900 * (1450 / 900) ** u, 3);
+      ph += (TAU * (450 * 1.6 ** u)) / SR;
+      const e = u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      m.add(s0 + j, (bp.run(N.white()) * 2.4 + Math.sin(ph) * 0.18) * e * g, (o.pan ?? 0) + 0.3 * Math.sin(u * 6));
+    }
+  },
+  /** Low thump: 60 → 40 Hz, long tail (−40 dB at ≈1,2 s). */
+  thump(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 200, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.6 * SR; j++) {
+      const t = j / SR; ph += (TAU * (40 + 20 * Math.exp(-t / 0.06))) / SR;
+      const x = (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * (0.75 * Math.exp(-t / 0.12) + 0.25 * Math.exp(-t / 0.35)) + lp.run(N.white()) * Math.exp(-t / 0.02) * 0.8;
+      m.add(s0 + j, x * Math.min(1, t / 0.004) * g * tail(j, 1.6 * SR), o.pan ?? 0);
+    }
+  },
+  /** Big low hit: thump + a sub rumble for the end card or a reveal. */
+  boom(m, t0, g, r, o) {
+    RECIPES.thump(m, t0, g, r, o);
+    const N = noises(r), lp = new Biquad().set("lp", 110, 0.7), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 2.4 * SR; j++) { const t = j / SR; m.add(s0 + j, (lp.run(N.white()) * 3 + Math.sin(TAU * 34 * t) * 0.5) * Math.exp(-t / 0.6) * Math.min(1, t / 0.01) * g * 0.8 * tail(j, 2.4 * SR), o.pan ?? 0); }
+  },
+  /** Small bell: 2,1 kHz fundamental (−20 dB in ≈0,43 s) + a 5,25–5,7 kHz cluster. */
+  ding(m, t0, g, r, o) {
+    const f = (o.f ?? 2109) * (0.99 + r() * 0.02), s0 = Math.floor(t0 * SR);
+    const parts = [[1, 1, 0.19], [2.49, 0.18, 0.07], [2.61, 0.16, 0.075], [2.7, 0.14, 0.065], [0.5, 0.12, 0.25]];
+    for (let j = 0; j < 1.2 * SR; j++) { const t = j / SR; let x = 0; for (const [k, a, tau] of parts) x += Math.sin(TAU * f * k * t) * a * Math.exp(-t / tau); m.add(s0 + j, x * Math.min(1, t / 0.002) * g * 0.6, o.pan ?? 0); }
+  },
+  /** A card or paper sliding in: an airy swish, then a small tap when it lands. */
+  slide(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 0.32, s0 = Math.floor((t0 - T) * SR);
+    for (let j = 0; j < T * SR; j++) { const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 7000 - 4000 * u, 1.2); m.add(s0 + j, bp.run(N.white()) * Math.sin(Math.PI * u) ** 1.5 * 0.4 * g, (o.pan ?? 0) - 0.4 + 0.8 * u); }
+    RECIPES["impact-soft"](m, t0, g * 0.45, r, { ...o, pan: o.pan ?? 0 });
+    RECIPES.click(m, t0, g * 0.25, r, o);
+  },
+  /** Rain from t0 for `dur` s (fades in 1 s, out 1,2 s): a bright hiss, a soft low body and the odd close drop, two
+   *  decorrelated sides. Not from the reference set; for a shot where it starts to rain. */
+  rain(m, t0, g, r, o) {
+    const T = o.dur ?? 4, s0 = Math.floor(t0 * SR), n = Math.floor((T + 1.2) * SR);
+    for (const side of [-0.7, 0.7]) {
+      const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), lp = new Biquad().set("lp", 7000, 0.7), body = new Biquad().set("lp", 700, 0.7), drop = new Biquad().set("bp", 3200, 4);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR, e = sm(0, 1, t) * (1 - sm(T, T + 1.2, t));
+        const d = r() < 0.0006 ? (r() * 2 - 1) * 6 : 0;
+        const x = lp.run(hp.run(N.white())) * 0.5 + body.run(N.pink()) * 0.9 + drop.run(d) * 0.6;
+        m.add(s0 + j, x * e * g, side);
+      }
+    }
+  },
+  /** Light shimmer: a few staggered high pings. */
+  sparkle(m, t0, g, r, o) { for (let k = 0; k < 7; k++) RECIPES.ding(m, t0 + k * 0.045 + r() * 0.03, g * (0.55 - k * 0.05), r, { f: 2600 + r() * 2600, pan: (r() * 2 - 1) * 0.6 }); },
+};
+
+// ------------------------------------------------------------------------------------------------ ambience
+const AMBIENCE = {
+  ruangan: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -60 },
+  dapur: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -50 },
+  teras: { room: -52, breeze: -47, birds: 0.22, traffic: -52, hum: -99 },
+  luar: { room: -54, breeze: -45, birds: 0.18, traffic: -47, hum: -99 },
+  jalan: { room: -54, breeze: -50, birds: 0.05, traffic: -41, hum: -99 },
+  alam: { room: -56, breeze: -43, birds: 0.45, traffic: -99, hum: -99 },
+  studio: { room: -58, breeze: -99, birds: 0, traffic: -99, hum: -99 },
+};
+const ambience = (m, place, seconds, r) => {
+  const a = AMBIENCE[place] ?? AMBIENCE.ruangan, N = noises(r);
+  const roomLp = new Biquad().set("lp", 260, 0.7), br = new Biquad().set("bp", 700, 0.6), tr = new Biquad().set("lp", 140, 0.7);
+  for (let i = 0; i < m.n; i++) {
+    const t = i / SR, fade = sm(0, 0.6, t) * (1 - sm(seconds - 0.8, seconds, t));
+    let l = roomLp.run(N.brown()) * db(a.room) * 3;
+    if (a.breeze > -90) l += br.run(N.pink()) * db(a.breeze) * 3 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1));
+    if (a.traffic > -90) l += tr.run(N.brown()) * db(a.traffic) * 3 * (0.6 + 0.4 * Math.sin(t * 0.21 + 2));
+    if (a.hum > -90) l += (Math.sin(TAU * 50 * t) + 0.5 * Math.sin(TAU * 100 * t)) * db(a.hum);
+    m.L[i] += l * fade; m.R[i] += l * fade * (0.92 + 0.08 * Math.sin(t * 0.5));
+  }
+  // birds: short FM chirps in phrases of 2–4 every few seconds
+  if (a.birds > 0) for (let t = 1 + r() * 2; t < seconds - 1; t += 2.2 + r() * 4 / (a.birds * 4 + 0.2)) {
+    const pan = r() * 1.6 - 0.8, base = 2800 + r() * 1800, n = 2 + Math.floor(r() * 3), g = db(-40) * a.birds * 2.4 * (0.5 + r() * 0.5);
+    for (let k = 0; k < n; k++) { const t1 = t + k * (0.09 + r() * 0.06), d = 0.04 + r() * 0.08, s0 = Math.floor(t1 * SR); let ph = 0;
+      for (let j = 0; j < d * SR; j++) { const u = j / (d * SR); ph += (TAU * base * (1 + 0.35 * Math.sin(Math.PI * u) + 0.08 * Math.sin(TAU * 38 * j / SR))) / SR; m.add(s0 + j, Math.sin(ph) * Math.sin(Math.PI * u) ** 2 * g, pan); } }
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ music beds
+// chords (MIDI), tempo, and which layers play. Quiet by design: the VO sits on top and ducks it further.
+const SCORES = {
+  penasaran: { chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bpm: 96, arp: true, pulse: false, shimmer: false },
+  tegang: { chords: [[50, 53, 57], [46, 50, 53], [50, 53, 57], [48, 52, 55]], bpm: 110, arp: false, pulse: true, shimmer: false },
+  kagum: { chords: [[48, 55, 62, 64], [53, 60, 67, 69], [57, 60, 64, 67], [55, 62, 67, 71]], bpm: 72, arp: false, pulse: false, shimmer: true },
+  tenang: { chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bpm: 76, arp: true, pulse: false, shimmer: false },
+  ceria: { chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bpm: 112, arp: true, pulse: false, shimmer: false },
+  hangat: { chords: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]], bpm: 84, arp: true, pulse: false, shimmer: false },
+  misteri: { chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], bpm: 70, arp: false, pulse: false, shimmer: true },
+};
+const pluck = (m, t0, f, g, pan, r, len = 0.9) => { // Karplus–Strong
+  const P = Math.max(2, Math.round(SR / f)), buf = Float32Array.from({ length: P }, () => r() * 2 - 1); let idx = 0; const s0 = Math.floor(t0 * SR);
+  for (let j = 0; j < len * SR; j++) { const a = buf[idx], b = buf[(idx + 1) % P]; buf[idx] = (a + b) * 0.4985; idx = (idx + 1) % P; m.add(s0 + j, a * g * Math.min(1, j / 60), pan); }
+};
+/** A soft mallet (marimba-like): the fundamental + the 3,9× and 10× bar partials that die fast. */
+const mallet = (m, t0, f, g, pan) => {
+  const s0 = Math.floor(t0 * SR), n = Math.floor(0.9 * SR);
+  for (let j = 0; j < n; j++) { const t = j / SR; m.add(s0 + j, (Math.sin(TAU * f * t) * Math.exp(-t / 0.26) + 0.35 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / 0.045) + 0.1 * Math.sin(TAU * f * 10.2 * t) * Math.exp(-t / 0.012)) * g * Math.min(1, j / 40) * tail(j, n), pan); }
+};
+// which eighth notes of a bar the mallet melody plays, per mood (1 = a note); it carries the mid band (0,5–2 kHz) that the
+// pad leaves out, so a film without a narrator does not sound dull
+const MELODY = { penasaran: [1, 0, 0, 1, 0, 0, 1, 0], tegang: [1, 1, 0, 1, 1, 0, 1, 0], kagum: [1, 0, 0, 0, 1, 0, 0, 0], tenang: [1, 0, 0, 0, 0, 1, 0, 0], ceria: [1, 0, 1, 1, 0, 1, 0, 1], hangat: [1, 0, 0, 1, 0, 0, 1, 0], misteri: [1, 0, 0, 0, 0, 0, 1, 0] };
+const music = (m, segs, seconds, r, level) => {
+  // the pad stays out of the voice band: low-passed at 1,3 kHz (speech lives at 0,3–4 kHz, the VO ducks the rest)
+  const lp = [new Biquad().set("lp", 1300, 0.7), new Biquad().set("lp", 1300, 0.7)];
+  const pad = new Float32Array(m.n);
+  segs.forEach((s, k) => {
+    const sc = SCORES[s.mood] ?? SCORES.penasaran, a = s.t, b = segs[k + 1]?.t ?? seconds, B = 60 / sc.bpm, bar = 4 * B;
+    const gate = (t) => sm(a - 0.8, a + 0.8, t) * (1 - sm(b - 0.8, b + 0.8, t)) * sm(0, 1.5, t) * (1 - sm(seconds - 1.5, seconds, t));
+    // pad: detuned sines on the chord, slow swell per bar
+    for (let i = Math.max(0, Math.floor((a - 0.8) * SR)); i < Math.min(m.n, Math.ceil((b + 0.8) * SR)); i++) {
+      const t = i / SR, g = gate(t); if (g < 1e-4) continue;
+      const ch = sc.chords[Math.floor(Math.max(0, t - a) / bar) % sc.chords.length], within = (Math.max(0, t - a) % bar) / bar;
+      let x = 0; for (const n of ch) { const f = mtof(n); x += Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 1.004 * t + 1); }
+      x += 0.45 * Math.sin(TAU * mtof(ch[0] - 12) * t);
+      pad[i] += x * g * (0.75 + 0.25 * Math.sin(Math.PI * within)) * 0.017;
+      if (sc.shimmer) pad[i] += Math.sin(TAU * mtof(ch[ch.length - 1] + 12) * t) * g * 0.012 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    }
+    for (let t = a; t < b; t += B / 2) {
+      const g = gate(t); if (g < 0.05) continue;
+      const step = Math.round((t - a) / (B / 2)), ch = sc.chords[Math.floor((t - a) / bar) % sc.chords.length];
+      if (sc.arp && step % 2 === 0) pluck(m, t, mtof(ch[(step / 2) % ch.length] + 12), 0.04 * g * level, (step % 4 ? 0.3 : -0.3), r, 0.8);
+      if (sc.pulse) pluck(m, t, mtof(ch[0] - 12), (step % 2 ? 0.035 : 0.055) * g * level, 0, r, 0.35);
+      const mel = MELODY[s.mood] ?? MELODY.penasaran;
+      if (mel[step % 8]) { // a chord tone two octaves up, now and then the next scale step for a little line
+        const n = ch[Math.floor(r() * ch.length)] + 24 + (r() < 0.25 ? 2 : 0);
+        mallet(m, t, mtof(n), (step % 8 === 0 ? 0.075 : 0.058) * g * level * (0.85 + r() * 0.3), (r() * 2 - 1) * 0.45);
+      }
+    }
+  });
+  for (let i = 0; i < m.n; i++) { const x = pad[i] * level; m.L[i] += lp[0].run(x); m.R[i] += lp[1].run(x * 0.96); }
+};
+
+// ------------------------------------------------------------------------------------------------ the plan
+/** Default level per kind (dBFS peak-ish before the VO is mixed on top). */
+const LEVEL = { whoosh: -15, "whoosh-fast": -14, pop: -17, click: -20, tick: -19, "impact-hard": -10, "impact-soft": -11, blade: -14, riser: -16, thump: -12, boom: -11, ding: -16, slide: -18, sparkle: -20, rain: -24 };
+
+/**
+ * plan: { duration, place?, music?: [{ t, mood }], musicLevel?: dB, cues: [{ t, kind, g?: dB, pan?, dur?, f?, prompt? }], seed? }
+ * samples(cue) → Float32Array (mono, 48 kHz) or null: a buyer's ElevenLabs effect that replaces the synthesised one.
+ * Returns { L, R, sr, used: { synth, sample } }.
+ */
+export const renderPlan = (plan, { samples } = {}) => {
+  const seconds = plan.duration + 0.4, m = new Mix(seconds), seed = plan.seed ?? 1;
+  ambience(m, plan.place ?? "ruangan", seconds, rng(seed * 7 + 3));
+  const segs = (plan.music?.length ? plan.music : [{ t: 0, mood: "penasaran" }]).slice().sort((a, b) => a.t - b.t);
+  if (plan.music !== null) music(m, segs, seconds, rng(seed * 11 + 5), db(plan.musicLevel ?? 0));
+  const used = { synth: 0, sample: 0 };
+  plan.cues.slice().sort((a, b) => a.t - b.t).forEach((c, k) => {
+    const g = db((LEVEL[c.kind] ?? -16) + (c.g ?? 0));
+    const s = samples?.(c);
+    if (s) { // a real recorded / generated effect: peak-normalised to the kind's level
+      let pk = 1e-6; for (const v of s) pk = Math.max(pk, Math.abs(v));
+      const s0 = Math.floor(c.t * SR) - (c.kind.startsWith("whoosh") || c.kind === "riser" || c.kind === "slide" ? Math.floor(Math.min(s.length, 0.3 * SR)) : 0);
+      for (let j = 0; j < s.length; j++) m.add(s0 + j, (s[j] / pk) * g, c.pan ?? 0);
+      used.sample++;
+      return;
+    }
+    const rec = RECIPES[c.kind];
+    if (!rec) throw new Error(`unknown sound cue kind "${c.kind}" (use one of: ${KINDS.join(", ")})`);
+    rec(m, c.t, g, rng(seed * 1000 + k * 17 + 1), c);
+    used.synth++;
+  });
+  // gentle safety limiter
+  for (let i = 0; i < m.n; i++) { m.L[i] = Math.tanh(m.L[i] * 1.1) / 1.1; m.R[i] = Math.tanh(m.R[i] * 1.1) / 1.1; }
+  return { L: m.L, R: m.R, sr: SR, used };
+};
+
+// ------------------------------------------------------------------------------------------------ directed styles
+// The directed styles (BEDAH, CERDIK, NEGERI, …) keep their own engines and scores; their common effects (whoosh, pop,
+// ding, tick, thud, riser, sparkle, boom) are swapped for the tuned recipes above AT THE SAME LOUDNESS: the style's own
+// effect is drawn once, measured (K-weighted, loudest 100 ms), taken out again, and the recipe is written at that level.
+// So the balance each style was mixed with stays, only the sound itself changes. Deterministic like the rest.
+
+// ITU-R BS.1770 K-weighting at 48 kHz (shelf + RLB high-pass): b0 b1 b2 a1 a2
+const KW = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+const kLevel = (chs, from = 0, to = chs[0].length) => {
+  const w = Math.round(0.1 * SR), e = new Float64Array(Math.max(0, to - from));
+  for (const x of chs) {
+    const st = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = from; i < to; i++) {
+      let v = x[i];
+      for (let k = 0; k < 2; k++) { const [b0, b1, b2, a1, a2] = KW[k], s = st[k]; const y = b0 * v + b1 * s[0] + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = y; v = y; }
+      e[i - from] += v * v;
+    }
+  }
+  let run = 0, best = 0;
+  for (let i = 0; i < e.length; i++) { run += e[i]; if (i >= w) run -= e[i - w]; if (run > best) best = run; }
+  return Math.sqrt(best / w);
+};
+
+/** A MIDI note moved by octaves to the one closest to `hz` (keeps a style's key, lands near the reference pitch). */
+export const nearOctave = (midi, hz) => { const ref = 69 + 12 * Math.log2(hz / 440); return mtof(midi + 12 * Math.round((ref - midi) / 12)); };
+
+/**
+ * Swap one of a style's own effects for the tuned recipe(s), at the loudness the style's effect had.
+ *   targets  [{ L, R, g? }]: the buffers the style's effect writes into; the first is measured, the recipe goes into every
+ *            one with its g (a reverb send keeps its share). Arrays of the same length.
+ *   cues     { t, kind, g?, pan?, dur?, f? } or a list (a composite: their own level offsets kept, the whole matched)
+ *   old      () => void: draws the style's effect into the targets (it is measured, then removed). Calling it keeps the
+ *            style's random sequence exactly as before, so everything after it sounds the same.
+ *   o        { wrap? (a looping film: indices wrap around), after? (s the effect may last after t, default 4), seed? }
+ * Returns the gain applied (0 when the style's effect was silent).
+ */
+export const swapCue = (targets, cues, old, o = {}) => {
+  const list = (Array.isArray(cues) ? cues : [cues]).filter((c) => RECIPES[c.kind]);
+  const n = targets[0].L.length;
+  if (!list.length) { old(); return 0; }
+  const t0 = Math.min(...list.map((c) => c.t)), t1 = Math.max(...list.map((c) => c.t));
+  const a = Math.floor((t0 - 3) * SR), len = Math.max(1, Math.ceil((t1 + (o.after ?? 4)) * SR) - a);
+  const idx = o.wrap ? (j) => (((a + j) % n) + n) % n : (j) => a + j;
+  const ok = o.wrap ? () => true : (i) => i >= 0 && i < n;
+  const snap = targets.map((tg) => { const l = new Float32Array(len), r = new Float32Array(len); for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { l[j] = tg.L[i]; r[j] = tg.R[i]; } } return [l, r]; });
+  old();
+  const d = [new Float32Array(len), new Float32Array(len)];
+  let first = -1, last = -1;
+  for (let j = 0; j < len; j++) { const i = idx(j); if (!ok(i)) continue; d[0][j] = targets[0].L[i] - snap[0][0][j]; d[1][j] = targets[0].R[i] - snap[0][1][j]; if (d[0][j] || d[1][j]) { if (first < 0) first = j; last = j; } }
+  targets.forEach((tg, k) => { for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { tg.L[i] = snap[k][0][j]; tg.R[i] = snap[k][1][j]; } } });
+  if (first < 0) return 0;
+  if (last > len - 0.05 * SR && !swapCue.warned) { swapCue.warned = true; console.warn(`swapCue: the effect at ${t0.toFixed(2)} s runs past its window (pass a longer \`after\`)`); }
+  const want = kLevel(d, first, last + 1);
+  const m = { n: len, L: new Float32Array(len), R: new Float32Array(len), add: Mix.prototype.add };
+  list.forEach((c, k) => RECIPES[c.kind](m, c.t - a / SR, db(c.g ?? 0), rng((o.seed ?? Math.round(c.t * 1000)) + k * 17 + 1), c));
+  let m0 = 0, m1 = len - 1; while (m0 < len && !m.L[m0] && !m.R[m0]) m0++; while (m1 > m0 && !m.L[m1] && !m.R[m1]) m1--;
+  const have = m0 < len ? kLevel([m.L, m.R], m0, m1 + 1) : 0;
+  if (!(want > 1e-7 && have > 1e-9)) return 0;
+  const s = want / have;
+  targets.forEach((tg) => { const g = s * (tg.g ?? 1); for (let j = m0; j <= m1; j++) { const i = idx(j); if (ok(i)) { tg.L[i] += m.L[j] * g; tg.R[i] += m.R[j] * g; } } });
+  return s;
+};
+
+/** ffmpeg volume (dB) that brings a voice-over to −16 LUFS before a style mixes it, so a quiet phone recording and a loud
+ *  generated voice sit the same way over the music. 0 when it cannot be measured. */
+export const voGainDb = (file, target = -16) => lufsGainDb(file, target);
+/** dB that brings any audio file to `target` LUFS integrated (−12 … +18; 0 when it cannot be measured). */
+export const lufsGainDb = (file, target) => {
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const I = Number((r.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+) LUFS/) ?? [])[1]);
+    return Number.isFinite(I) && I > -70 ? clamp(target - I, -12, 18) : 0;
+  } catch { return 0; }
+};
+
+/**
+ * Master a mix into a video: the audio brought to `target` LUFS, a true-peak limiter at 192 kHz, AAC; the delivered
+ * file is measured and, when the encoder pushed a peak over `tpMax` (square-wave music can add 2 dB), encoded again with
+ * a lower ceiling. Video stream copied. Returns { lufs, tp }.
+ */
+export const masterInto = (video, audio, out, { dur, target = -14, tpMax = -1, bitrate = "256k" } = {}) => {
+  const gain = lufsGainDb(audio, target);
+  let ceiling = 0.79, meas = { lufs: NaN, tp: NaN };
+  for (let k = 0; k < 4; k++) {
+    const r = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-i", audio, "-filter_complex",
+      `[1:a]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(4)}:level=false:attack=2:release=80,aresample=48000[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", ...(dur ? ["-t", dur.toFixed(3)] : []), out], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`master failed: ${(r.stderr ?? "").slice(-400)}`);
+    const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    meas = { lufs: Number((e.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+)/) ?? [])[1]), tp: Number((e.match(/True peak:\s*\n\s*Peak:\s+(-?[\d.]+)/) ?? [])[1]) };
+    if (!(meas.tp > tpMax)) break;
+    ceiling *= 10 ** ((tpMax - 0.3 - meas.tp) / 20);
+  }
+  return meas;
+};
+
+export const writeWav = (file, L, R, sr = SR) => {
+  const n = L.length, buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { buf.writeInt16LE(Math.round(clamp(L[i], -1, 1) * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(clamp(R[i], -1, 1) * 32767), 46 + i * 4); }
+  fs.writeFileSync(file, buf);
+};
+
+==== 20138 project/scripts/sound-story.ts
+// Automatic sound department for any CINÉSTORY story. Compiles the story exactly like the picture, then
+// lays ambience per place (and per set state: lamps, beams, boats…), footsteps from the walk cycles, SFX
+// per action / set change / story cue, a score per scene mood with hits, risers and strategic silence,
+// and mixes it all under the untouched voice-over (ducked). All synthesised: no samples, no licences.
+//   node scripts/sound-story.ts src/stories/data/<id>.json   → public/audio/<id>-mix.wav
+
+import fs from "node:fs";
+import path from "node:path";
+import { compile } from "../src/director/compile.ts";
+import type { Story } from "../src/director/story.ts";
+import {
+  Bus, S, SR, voGainDb, bell, biquad, boom, breath, click, creak, dbg, decode, doorClose, doorOpen, drone, duckEnvelope, envAR, envExp, ep, foghorn, freeverb,
+  gull, heartbeat, kalimba, knock, noise, pad, pink, pluck, radio, riser, rng, rustle, scribble, shimmer, sine, smooth, subPulse, thud, waveCrash, whoosh, writeWav, type Out,
+} from "./synth.ts";
+
+const file = process.argv[2];
+if (!file) { console.error("usage: node scripts/sound-story.ts src/stories/data/<id>.json"); process.exit(1); }
+const story = JSON.parse(fs.readFileSync(file, "utf8")) as Story;
+const P = compile(story);
+const SP = P.sound;
+const DUR = SP.duration, N = Math.round(DUR * SR);
+const amb = new Bus(N), music = new Bus(N), sfx = new Bus(N), verb = new Bus(N);
+const M: Out = { dry: music, verb }, F: Out = { dry: sfx, verb }, A: Out = { dry: amb, verb };
+const R = rng(2026);
+
+// ── set state, sampled (lamps, beams, boats change the ambience) ───────────
+const STEP = 0.05;
+const states = Array.from({ length: Math.ceil(DUR / STEP) + 1 }, (_, k) => P.setAt(k * STEP));
+const st = (i: number, k: string) => states[Math.min(states.length - 1, Math.floor(i / SR / STEP))]?.[k] ?? 0;
+
+// ── 1. ambience ─────────────────────────────────────────────────────────────
+{
+  const ids = [...new Set(SP.amb.map((a) => a.id))];
+  const G: Record<string, Float32Array> = Object.fromEntries(ids.map((k) => [k, new Float32Array(N)]));
+  const dark = new Float32Array(N);
+  for (const a of SP.amb) {
+    const d = { night: 1, storm: 1, dusk: 0.6, dawn: 0.35, day: 0 }[a.time] ?? 1;
+    for (let i = S(a.t0); i < Math.min(N, S(a.t1)); i++) { G[a.id][i] = 1; dark[i] = d; }
+  }
+  for (const g of [...Object.values(G), dark]) { let s = g[0]; for (let i = 0; i < N; i++) { s += (g[i] - s) * 0.0008; g[i] = s; } }
+  const has = (k: string) => G[k] !== undefined;
+  const g0 = (k: string, i: number) => (G[k] ? G[k][i] : 0);
+  const bed = (seed: number, f: (x: Float32Array) => Float32Array, gain: (i: number) => number, g: number, pan: number) => {
+    const x = f(pink(N, seed));
+    for (let i = 0; i < N; i++) x[i] *= gain(i);
+    amb.add(0, x, g, pan);
+  };
+  // the sea: slow swells (periods 7–11 s) of surf, close (sea), below the cliff (coast), far (gallery), muffled (cottage)
+  const swell = (i: number) => { const t = i / SR; return 0.55 + 0.25 * Math.sin(t * 0.71) + 0.2 * Math.sin(t * 0.43 + 1.3); };
+  if (has("coast") || has("gallery") || has("cottage") || has("sea")) {
+    bed(11, (x) => biquad(x, "lp", 520), (i) => swell(i) * (0.55 * g0("coast", i) + 0.3 * g0("gallery", i) + 0.35 * g0("cottage", i) + 0.45 * g0("sea", i)), 0.6, -0.1);
+    bed(12, (x) => biquad(biquad(x, "hp", 900), "lp", 5200), (i) => swell(i) ** 2 * (0.12 * g0("coast", i) + 0.05 * g0("gallery", i) + 0.18 * g0("sea", i)), 0.5, 0.15);
+    // crashes on the rocks
+    for (let t = 1.5 + R() * 3; t < DUR; t += 6 + R() * 4) {
+      const i = S(t), w = 0.5 * g0("coast", i) + 0.25 * g0("gallery", i) + 0.18 * g0("cottage", i);
+      if (w > 0.05) waveCrash(A, t, 0.3 * w, R() * 1.2 - 0.6, g0("cottage", i) > 0.5 ? 1 : 0.4);
+    }
+    // water lapping on a hull (out at sea)
+    if (has("sea")) for (let t = 0.3; t < DUR; t += 0.35 + R() * 0.6) { const w = g0("sea", S(t)); if (w < 0.05) continue; const x = envExp(biquad(noise(S(0.25), Math.round(t * 100)), "bp", 380 + R() * 500, 1.5), 0.06, 0.005); amb.add(t, x, 0.5 * w, R() * 1.4 - 0.7); }
+  }
+  // wind: gusting band of noise; a whistle on the gallery railing; low and muffled indoors
+  if (has("coast") || has("gallery") || has("cottage") || has("sea")) {
+    const gust = (i: number) => { const t = i / SR; return 0.5 + 0.3 * Math.sin(t * 0.37 + 2) + 0.2 * Math.sin(t * 1.13); };
+    bed(21, (x) => biquad(x, "bp", (i) => 500 + 400 * gust(i), 0.6), (i) => gust(i) * (0.28 * g0("coast", i) + 0.55 * g0("gallery", i) + 0.18 * g0("sea", i)), 0.55, 0.25);
+    bed(22, (x) => biquad(x, "lp", 260), (i) => gust(i) * 0.35 * g0("cottage", i), 0.5, 0.1);
+    bed(23, (x) => biquad(x, "bp", (i) => 1150 + 260 * gust(i), 6), (i) => gust(i) ** 3 * 0.5 * g0("gallery", i), 0.4, -0.3);
+  }
+  // crickets in the grass at night (outside, faint indoors)
+  {
+    const L = new Float32Array(N), Rr = new Float32Array(N);
+    for (let c = 0; c < 5; c++) {
+      const r = rng(100 + c), f = 4100 + r() * 1000, rate = 0.5 + r() * 0.5, pan = r() * 1.6 - 0.8;
+      for (let t = r(); t < DUR; t += rate * (0.85 + r() * 0.3)) for (let p = 0; p < 3; p++) {
+        const o = S(t + p * 0.045), n = S(0.03);
+        for (let i = 0; i < n; i++) { const x = Math.sin((2 * Math.PI * f * i) / SR) * Math.sin((Math.PI * i) / n) * 0.5; if (o + i < N) { L[o + i] += x * Math.cos(((pan + 1) * Math.PI) / 4); Rr[o + i] += x * Math.sin(((pan + 1) * Math.PI) / 4); } }
+      }
+    }
+    for (let i = 0; i < N; i++) { const k = dark[i] > 0.7 ? (g0("coast", i) + 0.15 * g0("cottage", i) + 0.4 * g0("outdoor", i) + 0.15 * g0("room", i) + 1.2 * g0("forest", i)) * (dark[i] - 0.7) / 0.3 : 0; L[i] *= k; Rr[i] *= k; }
+    amb.addSt(0, L, Rr, 0.02);
+  }
+  // gulls by day / dawn on the coast or at sea
+  for (let t = 2 + R() * 3; t < DUR; t += 3 + R() * 5) { const i = S(t); const w = (1 - dark[i]) * (g0("coast", i) + g0("sea", i) + 0.4 * g0("gallery", i)); if (w > 0.25) gull(A, t, 0.05 * w, R() * 1.6 - 0.8); }
+  // the lighthouse lamp: motor hum + clockwork tick when the beam turns
+  if (has("coast") || has("gallery") || has("cottage")) {
+    const x = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const t = i / SR, b = st(i, "beam"); const w = b * (0.06 * g0("coast", i) + 0.5 * g0("gallery", i) + 0.02 * g0("cottage", i)); x[i] = w * (Math.sin(2 * Math.PI * 60 * t) * 0.5 + Math.sin(2 * Math.PI * 120 * t) * 0.25 + Math.sin(2 * Math.PI * 180 * t) * 0.1); }
+    amb.add(0, x, 0.05, 0.1);
+    for (let t = 0.2; t < DUR; t += 0.5) { const i = S(t); const w = st(i, "beam") * g0("gallery", i); if (w > 0.05) click(A, t, 3200, 0.02 * w, 0.2, 0.006); }
+  }
+  // indoors: room tone, the wall clock, the oil lamp's hiss
+  if (has("cottage") || has("room")) {
+    bed(31, (x) => biquad(x, "lp", 170), (i) => 0.4 * (g0("cottage", i) + g0("room", i)), 0.5, 0);
+    bed(32, (x) => biquad(x, "hp", 4000), (i) => 0.05 * st(i, "lamp") * g0("cottage", i), 0.4, 0.2);
+    for (let t = 0.5; t < DUR; t += 1) { const w = g0("cottage", S(t)) + g0("room", S(t)); if (w > 0.1) click(A, t, 2600, 0.012 * w, -0.4, 0.008); }
+  }
+  // a boat's generator for its lamps (at sea)
+  if (has("sea")) {
+    const x = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const t = i / SR; const w = st(i, "boat") * g0("sea", i); x[i] = w * (Math.sin(2 * Math.PI * 47 * t) * 0.5 + Math.sin(2 * Math.PI * 94 * t + Math.sin(t * 3)) * 0.3) * (0.8 + 0.2 * Math.sin(t * 13)); }
+    biquad(x, "lp", 400);
+    amb.add(0, x, 0.04, -0.2);
+  }
+  // hospital: ventilation, fluorescent hum, a distant monitor beeping
+  if (has("hospital")) {
+    bed(51, (x) => biquad(biquad(x, "lp", 420), "hp", 60), (i) => 0.38 * g0("hospital", i), 0.55, 0);
+    const hum = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const t = i / SR; hum[i] = (Math.sin(2 * Math.PI * 100 * t) * 0.6 + Math.sin(2 * Math.PI * 200 * t) * 0.25) * 0.004 * g0("hospital", i); }
+    amb.add(0, hum, 1, 0.1);
+    for (let t = 1.2; t < DUR; t += 1.0) { const w = g0("hospital", S(t)); if (w > 0.1) { const x = envAR(sine(0.09, 1180), 0.005, 0.03); amb.add(t, x, 0.01 * w, -0.6); } }
+  }
+  // market: crowd murmur, distant calls
+  if (has("market")) {
+    bed(52, (x) => biquad(biquad(x, "bp", 650, 0.5), "lp", 2400), (i) => (0.3 + 0.1 * Math.sin(i / SR * 0.4)) * g0("market", i), 0.6, 0.1);
+    for (let t = 1 + R() * 2; t < DUR; t += 1.5 + R() * 2.5) { const w = g0("market", S(t)); if (w < 0.1) continue; const f0 = 180 + R() * 160, d = 0.4 + R() * 0.5, x = sine(d, (u) => f0 * (1 + 0.25 * Math.sin(u * 9))); for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * 2) * Math.sin(Math.PI * i / x.length); biquad(x, "bp", 900, 0.8); amb.add(t, x, 0.02 * w, R() * 1.6 - 0.8); }
+  }
+  // forest at night: crickets (below), wind in leaves, an owl now and then
+  if (has("forest")) {
+    bed(53, (x) => biquad(biquad(x, "hp", 900), "lp", 5000), (i) => (0.08 + 0.06 * Math.max(0, Math.sin(i / SR * 0.31))) * g0("forest", i), 0.5, -0.2);
+    for (let t = 4 + R() * 4; t < DUR; t += 8 + R() * 7) { const w = g0("forest", S(t)); if (w < 0.1) continue; for (const [dt, f] of [[0, 410], [0.45, 380], [0.75, 390]]) { const x = envAR(sine(0.32, (u) => f * (1 - 0.06 * u)), 0.04, 0.15); amb.add(t + dt, x, 0.035 * w, 0.5); } }
+  }
+  // generic fallbacks for other worlds
+  if (has("outdoor")) bed(41, (x) => biquad(x, "lp", 400), (i) => 0.35 * g0("outdoor", i), 0.5, 0.1);
+  if (has("hall")) bed(42, (x) => biquad(biquad(x, "lp", 900), "hp", 120), (i) => 0.16 * g0("hall", i), 0.6, -0.05);
+  if (has("studio")) bed(43, (x) => biquad(biquad(x, "hp", 2600), "lp", 9000), (i) => 0.06 * g0("studio", i), 0.5, 0);
+}
+
+// ── 2. foley: footsteps from the walk/run cycles ────────────────────────────
+for (const s of SP.steps) {
+  const g = (s.run ? 0.5 : 0.32) * (0.7 + 0.3 * s.g), pan = R() * 0.4 - 0.2;
+  if (s.surface === "grass" || s.surface === "sand") { const x = envExp(biquad(noise(S(0.14), Math.round(s.t * 97)), "bp", 1400 + R() * 900, 0.8), 0.04, 0.004); sfx.add(s.t, x, g * 1.1, pan); }
+  else if (s.surface === "wood") { thud(F, s.t, g * 0.8, 95, 0.06, pan); click(F, s.t + 0.005, 900, g * 0.25, pan, 0.02); if (R() > 0.75) creak(F, s.t + 0.05, 0.25, g * 0.25, 200 + R() * 80, pan); }
+  else if (s.surface === "metal") { click(F, s.t, 1200, g * 0.5, pan, 0.05); thud(F, s.t, g * 0.4, 120, 0.05, pan); }
+  else { click(F, s.t, 2100, g * 0.45, pan, 0.012); thud(F, s.t, g * 0.5, 80, 0.05, pan); }
+}
+
+// ── 3. SFX: action cues, set changes, story cues ────────────────────────────
+const play = (t: number, name: string, dur = 1) => {
+  switch (name) {
+    case "knock": return knock(F, t, 0.5);
+    case "door-open": return doorOpen(F, t, 0.5);
+    case "door-close": return doorClose(F, t, 0.5);
+    case "slam": thud(F, t, 1.0, 55, 0.3); return whoosh(F, t - 0.12, 0.15, 0.2, 400, 1600);
+    case "click": return click(F, t, 1600, 0.25, 0.1, 0.01);
+    case "creak": return creak(F, t, 0.6, 0.35, 190, 0);
+    case "machine": thud(F, t, 0.5, 80, 0.2); return creak(F, t + 0.1, 0.8, 0.2, 120, 0);
+    case "shimmer": return shimmer(F, t, 2.2, 0.16, 2600, 3);
+    case "reveal": riser(F, t - 1.2, 1.2, 0.12); return bell(F, t, "D6", 0.08, 3);
+    case "hit": boom(F, t, 0.5); return whoosh(F, t - 0.25, 0.3, 0.2, 2400, 300);
+    case "heartbeat": for (let k = 0; k < Math.max(1, Math.floor(dur / 0.9)); k++) heartbeat(F, t + k * 0.9, 0.5 * (1 - (k / Math.max(1, dur / 0.9)) * 0.4)); return;
+    case "rustle": return rustle(F, t, 0.4, 0.18, 0.1);
+    case "breath": return breath(F, t, 0.8, 1.0, 0.18);
+    case "scribble": return scribble(F, t, t + dur, 0.3);
+    case "whoosh": return whoosh(F, t, 0.6, 0.3, 300, 2600);
+    case "boom": return boom(F, t, 0.6);
+    case "riser": return riser(F, t - 1.5, 1.5, 0.25);
+    case "foghorn": return foghorn(F, t, 0.35);
+    case "bell": return bell(F, t, "A5", 0.15, 3);
+    case "radio": case "static": return radio(F, t, Math.max(0.6, dur), 0.25);
+    case "wave-crash": return waveCrash(F, t, 0.45, -0.2);
+    case "gull": return gull(F, t, 0.12, 0.3);
+    case "notif": case "ping": return bell(F, t, "E6", 0.12, 1.2);
+    case "tick": return click(F, t, 3000, 0.2, 0, 0.006);
+    case "thunder": { boom(M, t, 0.4, 38); const x = envExp(biquad(pink(S(4), 77), "lp", 600), 1.2, 0.05); return sfx.add(t + 0.1, x, 0.5, -0.3); }
+    case "splash": { const x = envExp(biquad(noise(S(0.8), 5), "bp", 1200, 0.5), 0.18, 0.004); return sfx.add(t, x, 0.4, 0); }
+    case "engine": { const x = sine(Math.max(1, dur), (u) => 40 + 3 * Math.sin(u * 2)); for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * 4) * 0.5; biquad(x, "lp", 300); envAR(x, 0.4, 0.6); return sfx.add(t, x, 0.12, 0); }
+    case "stamp": thud(F, t, 0.35, 70, 0.12); return click(F, t, 1400, 0.15, 0, 0.02);
+    case "roll": { for (let k = 0; k < Math.max(1, dur / 0.55); k++) creak(F, t + k * 0.55 + R() * 0.1, 0.22, 0.1, 520 + R() * 160, 0.3); const x = biquad(pink(S(Math.max(0.5, dur)), 61), "bp", 300, 0.8); envAR(x, 0.3, 0.4); return sfx.add(t, x, 0.12, 0.2); }
+    case "beep": return bell(F, t, "B5", 0.06, 0.4);
+    case "twig": { const x = envExp(biquad(noise(S(0.12), 12), "hp", 1800), 0.02, 0.001); sfx.add(t, x, 0.5, 0.3); return click(F, t + 0.03, 2400, 0.2, 0.3, 0.01); }
+    case "coins": for (let k = 0; k < 4; k++) bell(F, t + k * 0.06, ["E7", "G6", "C7", "A6"][k], 0.03, 0.4, 0.2); return;
+    case "bag": return rustle(F, t, 0.6, 0.25, 0.1, 3200);
+    case "wind-gust": { const x = biquad(pink(S(2.5), 9), "bp", 700, 0.7); envAR(x, 0.8, 1.2); return sfx.add(t, x, 0.3, 0.4); }
+    default: console.log(`  (unknown sfx "${name}" skipped — see references/cinestory/directing.md › Sound)`);
+  }
+};
+for (const x of SP.sfx) play(x.t, x.name, x.dur ?? 1);
+for (const c of SP.cuts) {
+  if (c.kind === "fade") whoosh(F, c.t - 0.45, 0.8, 0.07, 1800, 250);
+  if (c.kind === "dip") { shimmer(F, c.t - 0.2, 1.0, 0.07, 3000, 4); }
+  if (c.kind === "flash") { boom(F, c.t, 0.35); }
+}
+for (const t of SP.hits) { boom(M, t, 0.35); whoosh(M, t - 0.3, 0.35, 0.08, 2600, 400); }
+if (SP.title !== undefined) { boom(M, SP.title + 0.05, 0.45, 42); riser(M, SP.title - 1.4, 1.4, 0.06); }
+
+// ── 4. score: one section per scene mood (D minor world, resolving to D major) ──
+const quietG = new Float32Array(N).fill(1);
+for (const [a, b] of SP.quiet) for (let i = Math.max(0, S(a)); i < Math.min(N, S(b)); i++) quietG[i] = 0.12;
+{ let s = 1; for (let i = 0; i < N; i++) { s += (quietG[i] - s) * 0.0006; quietG[i] = s; } }
+const sections = SP.music.map((m, k) => ({ ...m, t1: Math.min(DUR, m.t1 + (k + 1 < SP.music.length ? 0.6 : 0)) }));
+for (const m of sections) {
+  const t0 = m.t0, t1 = m.t1, len = t1 - t0;
+  if (len < 0.8) continue;
+  const r = rng(Math.round(t0 * 13));
+  switch (m.mood) {
+    case "mystery":
+      drone(M, t0, t1, [["D2", 0.5], ["A2", 0.32], ["D3", 0.12]], () => 0.42, (t) => 280 + 120 * Math.sin(t * 0.4));
+      for (let t = t0 + 1.2; t < t1 - 1; t += 3.4 + r() * 1.8) bell(M, t, ["D5", "F5", "A4", "E5"][Math.floor(r() * 4)], 0.045, 3.5, r() - 0.5);
+      for (let t = t0 + 2.5; t < t1 - 2; t += 7 + r() * 3) ep(M, t, [["D3", "A3"], ["Bb2", "F3"]][Math.floor(r() * 2)], 0.18, 3);
+      break;
+    case "tense": {
+      drone(M, t0, t1, [["D2", 0.45], ["Eb2", 0.28], ["A2", 0.22]], (t) => 0.35 + 0.25 * (t / len), (t) => 260 + 900 * (t / len) ** 1.6);
+      for (let t = t0 + 0.5; t < t1 - 0.2; t += 1.0) subPulse(M, t, 0.1 + 0.06 * ((t - t0) / len), 50);
+      for (let t = t0 + 0.25; t < t1 - 0.2; t += 0.5) click(M, t, 1900, 0.012, 0.3, 0.01);
+      if (len > 4) riser(M, t1 - 2.4, 2.2, 0.1);
+      break;
+    }
+    case "calm":
+      pad(M, t0, t1, ["D3", "A3", "F4"], 0.15, 700, 1.5, 1.5);
+      for (let t = t0 + 1.0; t < t1 - 1; t += 4) bell(M, t, ["A4", "F4", "D5"][Math.floor(r() * 3)], 0.04, 3, r() - 0.5);
+      break;
+    case "memory":
+      for (let i = 0, t = t0 + 0.2; t < t1 - 0.5; i++, t += 2.0) ep(M, t, [["D3", "F3", "A3"], ["Bb2", "D3", "F3"], ["G2", "Bb2", "D3"], ["A2", "C#3", "E3"]][i % 4], 0.3, 2.3);
+      pad(M, t0, t1, ["D3", "A3"], 0.08, 600);
+      break;
+    case "told":
+      pad(M, t0, t1, ["D3", "Ab3", "C4"], 0.14, 500, 1.2, 1.2);
+      for (let t = t0 + 1; t < t1 - 1; t += 3) whoosh(M, t, 1.4, 0.03, 300, 1400);
+      break;
+    case "reveal":
+      pad(M, t0, t1, ["D3", "F#3", "A3", "D4"], 0.22, 1000, 1.0, 1.6, 0, 0.5);
+      ["D5", "F#5", "A5", "D6"].forEach((n, k) => bell(M, t0 + 0.6 + k * 0.35, n, 0.06, 3.5, (k - 1.5) * 0.3));
+      break;
+    case "science": {
+      const notes = ["D3", "A3", "C4", "E4", "F4", "E4", "C4", "A3"];
+      for (let i = 0, t = t0 + 0.3; t < t1 - 0.3; i++, t += 0.33) pluck(M, t, notes[i % notes.length], 0.06, ((i % 4) - 1.5) * 0.25, 0.995, 0.45);
+      for (let t = t0 + 0.3; t < t1 - 0.3; t += 1.32) subPulse(M, t, 0.08, 55);
+      pad(M, t0, t1, ["D3", "A3"], 0.08, 650);
+      break;
+    }
+    case "warm":
+      for (let i = 0, t = t0 + 0.2; t < t1 - 0.5; i++, t += 1.8) { ep(M, t, [["D3", "F#3", "A3"], ["G2", "B2", "D3"], ["B2", "D3", "F#3"], ["A2", "C#3", "E3"]][i % 4], 0.32, 2.1); if (i % 2 === 0) kalimba(M, t + 0.9, ["F#5", "A5", "D6", "E5"][i % 4], 0.12, 0.2); }
+      pad(M, t0, t1, ["D3", "A3", "F#4"], 0.1, 900, 1.2, 1.5);
+      break;
+    case "cctv": {
+      const x = new Float32Array(S(len));
+      for (let i = 0; i < x.length; i++) { const t = i / SR; x[i] = (Math.sin(2 * Math.PI * 50 * t) + 0.4 * Math.sin(2 * Math.PI * 150 * t)) * 0.02; }
+      music.add(t0, x, 1, 0);
+      break;
+    }
+  }
+}
+// end card: a held resolve
+pad(M, SP.endCard - 0.3, DUR, ["D3", "A3", "D4", "F#4"], 0.18, 900, 0.8, 1.6);
+bell(M, SP.endCard + 0.1, "A5", 0.06, 4);
+for (let i = 0; i < N; i++) { music.L[i] *= quietG[i]; music.R[i] *= quietG[i]; }
+void sine; void kalimba;
+
+// ── 5. mix under the VO ─────────────────────────────────────────────────────
+const vL = freeverb(verb.L, 0, 0.8, 0.32), vR = freeverb(verb.R, 23, 0.8, 0.32);
+for (const b of [music, amb, sfx]) { biquad(b.L, "hp", 32); biquad(b.R, "hp", 32); }
+const voSrc = decode(path.join("public", SP.voFile));
+{ const g = dbg(voGainDb(path.join("public", SP.voFile))); for (let i = 0; i < voSrc.length; i++) voSrc[i] *= g; } // the voice at −16 LUFS, whatever it was recorded at
+const vo = new Float32Array(N);
+vo.set(voSrc.subarray(0, Math.max(0, N - S(SP.offset))), S(SP.offset));
+const duck = duckEnvelope(vo);
+const MUSIC_DUCK = dbg(-9), AMB_DUCK = dbg(-5), SFX_DUCK = dbg(-3);
+const gMusic = dbg(-1), gAmb = dbg(1), gSfx = dbg(1), gVerb = dbg(-6);
+const L = new Float32Array(N), Rr = new Float32Array(N);
+let eV = 0, eB = 0, nS = 0;
+for (let i = 0; i < N; i++) {
+  const d = duck[i];
+  const km = gMusic * (1 + (MUSIC_DUCK - 1) * d), ka = gAmb * (1 + (AMB_DUCK - 1) * d), ks = gSfx * (1 + (SFX_DUCK - 1) * d), kv = gVerb * (1 + (MUSIC_DUCK - 1) * d * 0.6);
+  const bl = music.L[i] * km + amb.L[i] * ka + sfx.L[i] * ks + vL[i] * kv, br = music.R[i] * km + amb.R[i] * ka + sfx.R[i] * ks + vR[i] * kv;
+  const f = smooth(0, 0.3, i / SR) * (1 - smooth(DUR - 1.0, DUR - 0.02, i / SR));
+  L[i] = (bl + vo[i]) * f;
+  Rr[i] = (br + vo[i]) * f;
+  if (d > 0.9 && i % 64 === 0) { eV += vo[i] ** 2; eB += (bl * bl + br * br) / 2; nS++; }
+}
+let peak = 0;
+for (let i = 0; i < N; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(Rr[i]));
+const norm = peak > dbg(-1) ? dbg(-1) / peak : 1;
+const out = path.join("public", "audio", `${story.id}-mix.wav`);
+fs.mkdirSync(path.dirname(out), { recursive: true });
+writeWav(out, L, Rr, norm);
+console.log(`mix: ${out} (${DUR}s; VO ${(voSrc.length / SR).toFixed(2)} s at ${SP.offset}s)`);
+console.log(`bed under speech: ${nS ? (10 * Math.log10(eB / nS) - 10 * Math.log10(eV / nS)).toFixed(1) : "n/a"} dB vs voice · ${SP.sfx.length} SFX · ${SP.steps.length} steps · score: ${sections.map((m) => `${m.mood}@${m.t0.toFixed(1)}`).join(", ")}`);
+
+==== 26422 project/src/director/actions.ts
+// Acting library: every action is a pure function (segment, film time) → Pose for the procedural rig.
+// Postures (stand / sit / lie / bedsit) give the base body; actions layer head, arms, face and timing on
+// top. Blinks, saccades, weight shift and breathing keep everyone alive between actions.
+
+import { blend, FACE0, lerpN, phoneArm, restPose, runCycle, walkCycle, type Face, type HoldKind, type Pose } from "../cine/character/pose.ts";
+import { fromChest, lookAt, toChest, walkState, type PlanPath } from "../cine/character/rig.ts";
+import type { CharSpec } from "../cine/character/Character.tsx";
+import type { V3 } from "../worlds/types.ts";
+import type { ActionName, FaceName } from "./story.ts";
+
+const face = (o: Partial<Face>): Face => ({ ...FACE0, ...o });
+export const FACE: Record<FaceName, Face> = {
+  neutral: face({}),
+  calm: face({ lid: 0.78, mouth: 0.1 }),
+  alert: face({ browUp: 0.55, browIn: 0.2, lid: 1.0, mouth: -0.05 }),
+  fear: face({ browUp: 0.9, browIn: 0.85, lid: 1.1, mouth: -0.3, open: 0.12 }),
+  panic: face({ browUp: 1, browIn: 1, lid: 1.3, mouth: -0.4, open: 0.5 }),
+  squint: face({ browUp: 0.15, browIn: 0.9, lid: 0.66, mouth: -0.2, open: 0.05 }),
+  read: face({ browUp: 0.35, browIn: 0.4, lid: 0.8, mouth: -0.1, eyeY: -0.25 }),
+  sleep: face({ lid: 0, mouth: 0.05 }),
+  drowsy: face({ lid: 0.45, browUp: 0.1, mouth: 0 }),
+  smile: face({ mouth: 0.55, lid: 0.8, browUp: 0.15 }),
+  laugh: face({ mouth: 0.9, open: 0.55, lid: 0.45, browUp: 0.3 }),
+  sad: face({ browUp: 0.45, browIn: 0.9, lid: 0.7, mouth: -0.45 }),
+  think: face({ browUp: 0.3, browIn: 0.5, lid: 0.8, mouth: -0.1, eyeX: 0.15, eyeY: 0.18 }),
+  uneasy: face({ browUp: 0.4, browIn: 0.7, lid: 0.95, mouth: -0.15 }),
+  serious: face({ browUp: 0.2, browIn: 0.4, lid: 0.85, mouth: -0.05 }),
+  relief: face({ browUp: 0.3, browIn: -0.1, lid: 0.82, mouth: 0.5, open: 0.06 }),
+  surprised: face({ browUp: 1, browIn: 0.2, lid: 1.25, mouth: -0.1, open: 0.35 }),
+  curious: face({ browUp: 0.55, browIn: 0.2, lid: 0.95, mouth: 0.1 }),
+};
+
+export const DEFAULT_FACE: Partial<Record<ActionName, FaceName>> = {
+  stand: "calm", look: "alert", turn: "alert", walk: "calm", run: "panic", startle: "surprised", freeze: "fear", peer: "squint",
+  point: "serious", reach: "serious", wave: "smile", phone: "read", binoculars: "squint", raise: "alert", think: "think", nod: "calm",
+  shake: "serious", sigh: "relief", talk: "serious", shiver: "uneasy", sit: "calm", standUp: "calm", write: "read", lie: "calm",
+  sleep: "sleep", wake: "drowsy", sitUp: "drowsy", push: "calm", pickUp: "calm", putDown: "calm", give: "smile", receive: "smile", open: "calm", close: "calm", kneel: "calm",
+};
+
+export type Posture = "stand" | "sit" | "lie" | "bedsit";
+export type CState = { x: number; z: number; y: number; yaw: number; posture: Posture; seat?: number; bedHead?: [number, number]; bedY?: number; on?: string; onT?: number };
+
+export type Seg = {
+  who: string;
+  act: ActionName;
+  t0: number;
+  t1: number;
+  from: CState;
+  to: CState;
+  path?: PlanPath;
+  moveT0?: number;
+  moveT1?: number;
+  target?: V3;
+  face: FaceName;
+  hold: HoldKind | null;
+  seed: number;
+  /** terrain height under the feet (exteriors with hills) */
+  floor?: (x: number, z: number) => number;
+  /** both hands on world points (push handles), weight 0..1 */
+  hands?: (t: number) => { L: V3; R: V3; w: number } | null;
+  /** carrying an object in the right hand */
+  carry?: (t: number) => boolean;
+  /** seated on / riding an object that moves: world displacement of the seat since the segment began */
+  ride?: (t: number) => { dx: number; dz: number; dyaw: number; px: number; pz: number } | null;
+  /** the same hand gesture again soon after the last one: played with the head only */
+  again?: boolean;
+};
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const ss = (a: number, b: number, x: number) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+const wrap = (a: number) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+export const yawTo = (x: number, z: number, p: V3) => Math.atan2(p[0] - x, p[2] - z);
+
+// ── postures ────────────────────────────────────────────────────────────────
+
+const seated = (st: CState, c: CharSpec): Pose => {
+  const p = restPose();
+  Object.assign(p, { x: st.x, z: st.z, yaw: st.yaw, y: st.y + (st.seat ?? 0.45) - 0.96 * c.scale });
+  p.legL = { sw: 1.45, ab: 0.12, tw: 0, kn: 1.5, an: 0.1 };
+  p.legR = { sw: 1.4, ab: 0.08, tw: 0, kn: 1.55, an: 0.1 };
+  p.chest = [0.06, 0, 0];
+  p.armL = { ...p.armL, sw: 0.55, el: 1.0, ab: 0.15 };
+  p.armR = { ...p.armR, sw: 0.55, el: 1.0, ab: 0.15 };
+  return p;
+};
+
+const lying = (st: CState, c: CharSpec): Pose => {
+  const p = restPose();
+  const head = st.bedHead ?? [st.x, st.z];
+  const dir = [head[0] - st.x, head[1] - st.z], L = Math.hypot(dir[0], dir[1]) || 1;
+  const ux = dir[0] / L, uz = dir[1] / L;
+  // hips sit ~0.74 body-units from the head end; the body's up axis points at the head
+  Object.assign(p, { x: head[0] - ux * 0.74 * c.scale, z: head[1] - uz * 0.74 * c.scale, y: (st.bedY ?? 0.55) + st.y + 0.1 - 0.96 * c.scale, yaw: Math.atan2(-ux, -uz) });
+  p.hips = [-Math.PI / 2, 0, 0];
+  p.neck = [0.3, 0, 0];
+  p.head = [0.12, 0.15, 0.05];
+  p.armL = { ...p.armL, sw: 0.05, ab: 0.1, el: 0.35 };
+  p.armR = { ...p.armR, sw: 0.0, ab: 0.08, el: 0.3 };
+  p.legL = { ...p.legL, sw: 0.02, kn: 0.12 };
+  p.legR = { ...p.legR, sw: 0.0, ab: 0.08, kn: 0.25 };
+  p.breath = 0.8;
+  return p;
+};
+
+const bedSit = (st: CState, c: CharSpec): Pose => {
+  const p = lying(st, c);
+  p.hips = [0, 0, 0];
+  p.y += 0.02;
+  p.spine = [0.12, 0, 0];
+  p.neck = [0.1, 0, 0];
+  p.head = [0.1, 0, 0];
+  p.legL = { ...p.legL, sw: Math.PI / 2 - 0.12, kn: 0.35 };
+  p.legR = { ...p.legR, sw: Math.PI / 2 - 0.1, kn: 0.3 };
+  p.armL = { ...p.armL, sw: 0.25, ab: 0.2, el: 0.25 };
+  p.armR = { ...p.armR, sw: 0.25, ab: 0.2, el: 0.25 };
+  p.breath = 1;
+  return p;
+};
+
+const standing = (st: CState): Pose => {
+  const p = restPose();
+  Object.assign(p, { x: st.x, z: st.z, yaw: st.yaw, y: st.y });
+  return p;
+};
+
+export const base = (st: CState, c: CharSpec): Pose => (st.posture === "sit" ? seated(st, c) : st.posture === "lie" ? lying(st, c) : st.posture === "bedsit" ? bedSit(st, c) : standing(st));
+
+// ── life: blinks, saccades, weight shift ────────────────────────────────────
+
+const hash = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+export const blinkAt = (t: number, seed: number) => {
+  const period = 3.2 + 1.4 * hash(seed);
+  const k = Math.floor((t + seed * 0.37) / period), ph = (t + seed * 0.37) - k * period - period * 0.3 * hash(k + seed);
+  return ph > 0 && ph < 0.17 ? Math.sin((ph / 0.17) * Math.PI) : 0;
+};
+const alive = (p: Pose, t: number, seed: number, sleeping: boolean) => {
+  if (!sleeping) {
+    const b = blinkAt(t, seed);
+    if (b > 0) p.face = { ...p.face, lid: lerpN(p.face.lid, 0, b) };
+    const sk = Math.floor(t * 0.9 + seed);
+    p.face = { ...p.face, eyeX: p.face.eyeX + 0.05 * (hash(sk) - 0.5), eyeY: p.face.eyeY + 0.03 * (hash(sk + 9) - 0.5) };
+  }
+  p.head = [p.head[0] + 0.012 * Math.sin(t * 0.7 + seed), p.head[1] + 0.02 * Math.sin(t * 0.43 + seed * 2), p.head[2]];
+  return p;
+};
+const shift = (p: Pose, t: number, seed: number) => {
+  const w = Math.sin(t * 0.38 + seed);
+  p.hips = [p.hips[0], p.hips[1], p.hips[2] + 0.025 * w];
+  p.chest = [p.chest[0], p.chest[1], p.chest[2] - 0.015 * w];
+  p.legL = { ...p.legL, kn: p.legL.kn + 0.04 * Math.max(0, w) };
+  p.legR = { ...p.legR, kn: p.legR.kn + 0.04 * Math.max(0, -w) };
+  return p;
+};
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+
+const look = (p: Pose, target: V3 | undefined, c: CharSpec, k: number) => {
+  if (!target || k <= 0) return;
+  lookAt(p, target, c, k);
+  // eyes take the rest of the way
+  const dx = target[0] - p.x, dz = target[2] - p.z;
+  const rel = wrap(Math.atan2(dx, dz) - p.yaw - p.head[1] - p.neck[1]);
+  p.face = { ...p.face, eyeX: p.face.eyeX + Math.max(-0.3, Math.min(0.3, rel)) * 0.5 * k };
+};
+const armIK = (p: Pose, side: 1 | -1, t: [number, number, number], w: number, pole: [number, number, number] = [0.5, -0.7, -0.2]) => {
+  const key = side === 1 ? "armL" : "armR";
+  p[key] = { ...p[key], ik: { t: side === 1 ? t : [-t[0], t[1], t[2]], pole, w } };
+};
+/** World point → IK target for the right arm (true chest coordinates, like every armIK target), clamped to reach. */
+const reachR = (p: Pose, w: V3, c: CharSpec, reach = 0.5): [number, number, number] => {
+  const l = toChest(p, w, c);
+  const S = [-0.19, 0.2, -0.01];
+  const d = [l[0] - S[0], l[1] - S[1], l[2] - S[2]], n = Math.hypot(d[0], d[1], d[2]) || 1;
+  const k = Math.min(1, reach / n);
+  // true chest coordinates: armIK's mirror for the right arm and Character's side sign cancel out
+  return [S[0] + d[0] * k, S[1] + d[1] * k, S[2] + d[2] * k];
+};
+
+/** A point on a surface (desk, counter) the right hand can reach: when the real point is too far, the
+ *  nearest reachable point at the SAME height toward it — never a shortened reach down into the furniture. */
+const onSurface = (p: Pose, w: V3, c: CharSpec, reach: number): V3 => {
+  const sh = fromChest(p, [-0.19, 0.2, -0.01], c);
+  const R = reach * c.scale * 0.97, dy = w[1] - sh[1];
+  const dx = w[0] - sh[0], dz = w[2] - sh[2], hd = Math.hypot(dx, dz);
+  if (Math.hypot(hd, dy) <= R || Math.abs(dy) >= R) return w;
+  const hmax = Math.sqrt(R * R - dy * dy), k = hmax / (hd || 1);
+  return [sh[0] + dx * k, w[1], sh[2] + dz * k];
+};
+
+// ── the actions ─────────────────────────────────────────────────────────────
+
+export type ActCtx = { seg: Seg; t: number; c: CharSpec; talk: (t: number) => number };
+
+const idle = ({ seg, t, c }: ActCtx, lookK = 1): Pose => {
+  const p = base(seg.to, c);
+  if (seg.to.posture === "stand") shift(p, t, seg.seed);
+  p.face = FACE[seg.face];
+  look(p, seg.target, c, lookK * ss(seg.t0, seg.t0 + 0.7, t));
+  return p;
+};
+
+const ACT: Record<ActionName, (x: ActCtx) => Pose> = {
+  stand: (x) => idle(x, 0.85),
+  look: (x) => idle(x, 1),
+  turn: (x) => {
+    const { seg, t, c } = x;
+    const k = ss(seg.t0, seg.t0 + 0.9, t);
+    const p = base({ ...seg.to, yaw: seg.from.yaw + wrap(seg.to.yaw - seg.from.yaw) * k }, c);
+    const step = Math.sin(k * Math.PI);
+    p.legL = { ...p.legL, sw: 0.25 * step * Math.sin(k * Math.PI * 2), kn: 0.35 * step };
+    p.legR = { ...p.legR, sw: -0.2 * step * Math.sin(k * Math.PI * 2), kn: 0.2 * step };
+    p.face = FACE[seg.face];
+    look(p, seg.target, c, ss(seg.t0, seg.t0 + 0.5, t));
+    return p;
+  },
+  walk: (x) => move(x, false),
+  run: (x) => move(x, true),
+  startle: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 0);
+    const u = t - seg.t0, jolt = Math.exp(-Math.max(0, u) * 4) * ss(0, 0.06, u);
+    p.chest = [p.chest[0] - 0.12 * jolt, p.chest[1], p.chest[2]];
+    p.spine = [p.spine[0] - 0.05 * jolt, p.spine[1], p.spine[2]];
+    p.armL = { ...p.armL, ab: p.armL.ab + 0.25 * jolt + 0.05, el: p.armL.el + 0.5 * jolt };
+    p.armR = { ...p.armR, ab: p.armR.ab + 0.25 * jolt + 0.05, el: p.armR.el + 0.5 * jolt };
+    p.handL = { curl: 0.1, index: 0.05, thumb: 0.4 };
+    p.handR = { curl: 0.1, index: 0.05, thumb: 0.4 };
+    p.breath = 1.6;
+    if (seg.to.posture === "stand") { const back = 0.12 * ss(0, 0.35, u); p.x -= Math.sin(p.yaw) * back; p.z -= Math.cos(p.yaw) * back; }
+    look(p, seg.target, c, ss(seg.t0, seg.t0 + 0.25, t));
+    return p;
+  },
+  freeze: (x) => {
+    const { seg, t, c } = x;
+    const p = base(seg.to, c);
+    p.face = FACE[seg.face];
+    p.breath = 1.9;
+    p.tremble = 0.6;
+    if (seg.to.posture === "stand") {
+      p.hipY = -0.03;
+      p.legL = { ...p.legL, kn: 0.15 };
+      p.legR = { ...p.legR, kn: 0.12 };
+      p.armL = { ...p.armL, ab: 0.15, el: 0.45 };
+      p.armR = { ...p.armR, ab: 0.15, el: 0.42 };
+    }
+    look(p, seg.target, c, ss(seg.t0, seg.t0 + 0.4, t));
+    return p;
+  },
+  peer: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 0);
+    const k = ss(seg.t0, seg.t0 + 0.8, t);
+    // leans in, head forward, squinting (hands stay down: a raised hand reads as a salute and hides the face)
+    p.spine = [p.spine[0] + 0.06 * k, p.spine[1], p.spine[2]];
+    p.chest = [p.chest[0] + 0.1 * k, p.chest[1], p.chest[2]];
+    p.neck = [p.neck[0] + 0.08 * k, p.neck[1], p.neck[2]];
+    p.armL = { ...p.armL, el: p.armL.el + 0.25 * k };
+    p.armR = { ...p.armR, el: p.armR.el + 0.25 * k };
+    look(p, seg.target, c, ss(seg.t0, seg.t0 + 0.5, t));
+    return p;
+  },
+  point: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 1);
+    const k = ss(seg.t0 + 0.1, seg.t0 + 0.7, t) * (1 - ss(seg.t1 - 0.5, seg.t1, t));
+    if (seg.target) armIK(p, -1, reachR(p, seg.target, c, 0.53), k, [0.3, -0.8, 0.1]);
+    p.handR = { curl: lerpN(0.35, 1, k), index: lerpN(0.3, 0, k), thumb: 0.5 };
+    return p;
+  },
+  reach: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 1);
+    const k = ss(seg.t0 + 0.1, seg.t0 + 0.8, t) * (1 - ss(seg.t1 - 0.6, seg.t1, t));
+    if (seg.target) armIK(p, -1, reachR(p, seg.target, c, 0.55), k, [0.4, -0.8, -0.1]);
+    p.chest = [p.chest[0] + 0.08 * k, p.chest[1], p.chest[2]];
+    p.handR = { curl: 0.25, index: 0.15, thumb: 0.3 };
+    return p;
+  },
+  wave: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 1);
+    const k = ss(seg.t0, seg.t0 + 0.4, t) * (1 - ss(seg.t1 - 0.4, seg.t1, t));
+    p.armR = { ...p.armR, sw: lerpN(p.armR.sw, 0.3, k), ab: lerpN(p.armR.ab, 1.3, k), el: lerpN(p.armR.el, 0.9 + 0.35 * Math.sin(t * 9), k), wr: [0, 0, 0.2 * Math.sin(t * 9)] };
+    p.handR = { curl: 0.05, index: 0.0, thumb: 0.3 };
+    return p;
+  },
+  phone: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 0);
+    const k = ss(seg.t0, seg.t0 + 0.7, t) * (1 - ss(seg.t1 - 0.5, seg.t1, t));
+    p.phone = 2;
+    p.phoneOn = ss(seg.t0, seg.t0 + 0.3, t);
+    const arm = phoneArm();
+    p.armL = { ...arm, ik: { ...arm.ik!, w: k } };
+    p.head = [lerpN(p.head[0], 0.45, k), p.head[1], p.head[2]];
+    p.neck = [lerpN(p.neck[0], 0.12, k), p.neck[1], p.neck[2]];
+    if (k < 0.5) look(p, seg.target, c, 1 - k * 2);
+    return p;
+  },
+  binoculars: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 1);
+    const k = ss(seg.t0 + 0.1, seg.t0 + 0.9, t) * (1 - ss(seg.t1 - 0.6, seg.t1, t));
+    // both hands up to the eyes (binoculars sit on the face once raised)
+    const head = p.head, aimDown = Math.max(-0.4, Math.min(0.3, head[0] + p.neck[0]));
+    armIK(p, 1, [0.06, 0.42 - 0.2 * aimDown, 0.26], k, [0.7, -0.6, -0.1]);
+    armIK(p, -1, [0.06, 0.42 - 0.2 * aimDown, 0.26], k, [0.7, -0.6, -0.1]);
+    p.armL = { ...p.armL, wr: [0.2, 0, 0.6] };
+    p.armR = { ...p.armR, wr: [0.2, 0, 0.6] };
+    p.handL = { curl: 0.6, index: 0.5, thumb: 0.4 };
+    p.handR = { curl: 0.6, index: 0.5, thumb: 0.4 };
+    p.hold = { kind: "binoculars", side: -1, on: k };
+    return p;
+  },
+  raise: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 1);
+    const k = ss(seg.t0 + 0.1, seg.t0 + 0.8, t) * (1 - ss(seg.t1 - 0.6, seg.t1, t));
+    // aim at the target when there is one (the arm points the light at it), else straight ahead
+    const tgt: [number, number, number] = seg.target ? reachR(p, seg.target, c, 0.56) : seg.hold === "lantern" ? [0.1, 0.32, 0.42] : [0.0, 0.15, 0.5];
+    armIK(p, -1, tgt, k, [0.5, -0.8, 0.0]);
+    if (seg.hold === "flashlight") p.armR = { ...p.armR, wr: [-0.9 * k, 0, 0] };
+    if (seg.target && k > 0.3) p.aim = seg.target;
+    return p;
+  },
+  think: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 0.5);
+    const k = ss(seg.t0 + 0.1, seg.t0 + 0.8, t) * (1 - ss(seg.t1 - 0.5, seg.t1, t));
+    // the hand raised under the jaw for a moment, clear of the mouth (higher lands on the mouth / nose and reads as
+    // biting nails or rubbing it; held, or every time, a hand in front of the face is all a close-up shows) — the head
+    // and the eyes keep thinking
+    const off = Math.min(seg.t1 - 0.5, seg.t0 + 2.2);
+    const kh = seg.again ? 0 : ss(seg.t0 + 0.1, seg.t0 + 0.8, t) * (1 - ss(off, off + 0.6, t));
+    if (kh > 0) armIK(p, -1, [0.0, 0.25, 0.235], kh, [0.6, -0.8, 0.2]);
+    if (kh > 0) p.handR = { curl: 0.7, index: 0.4, thumb: 0.5 };
+    p.head = [p.head[0] + 0.08 * k, p.head[1] + 0.12 * k, p.head[2] + 0.08 * k];
+    return p;
+  },
+  nod: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 1);
+    const u = t - seg.t0;
+    p.head = [p.head[0] + 0.16 * Math.sin(u * 9) * Math.exp(-u * 1.1) * ss(0, 0.1, u), p.head[1], p.head[2]];
+    return p;
+  },
+  shake: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 1);
+    const u = t - seg.t0;
+    p.head = [p.head[0], p.head[1] + 0.22 * Math.sin(u * 8) * Math.exp(-u * 0.9) * ss(0, 0.1, u), p.head[2]];
+    return p;
+  },
+  sigh: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 0.6);
+    const u = t - seg.t0, k = Math.sin(Math.min(1, u / 2.2) * Math.PI);
+    p.chest = [p.chest[0] + 0.1 * k, p.chest[1], p.chest[2]];
+    p.head = [p.head[0] + 0.18 * k, p.head[1], p.head[2]];
+    p.breath = 1.4;
+    return p;
+  },
+  talk: (x) => {
+    const { seg, t, talk } = x;
+    const p = idle(x, 1);
+    const a = talk(t);
+    p.talk = Math.min(0.6, a * 1.3);
+    const g = Math.sin(t * 2.1 + seg.seed) * 0.5 + 0.5;
+    p.armR = { ...p.armR, sw: p.armR.sw + 0.35 * a + 0.1 * g, el: p.armR.el + 0.7 * a + 0.3 * g, ab: p.armR.ab + 0.1 };
+    p.handR = { curl: 0.2, index: 0.1, thumb: 0.3 };
+    p.head = [p.head[0] + 0.05 * Math.sin(t * 5.3) * a, p.head[1] + 0.04 * Math.sin(t * 1.7), p.head[2]];
+    return p;
+  },
+  shiver: (x) => {
+    const { seg, t } = x;
+    const p = idle(x, 0.6);
+    const k = ss(seg.t0, seg.t0 + 0.6, t);
+    armIK(p, 1, [-0.12, 0.1, 0.16], k, [0.6, -0.6, -0.2]);
+    armIK(p, -1, [-0.12, 0.06, 0.18], k, [0.6, -0.6, -0.2]);
+    p.chest = [p.chest[0] + 0.12 * k, p.chest[1], p.chest[2]];
+    p.tremble = 0.8 * k;
+    p.chest = [p.chest[0], p.chest[1] + 0.02 * Math.sin(t * 31) * k, p.chest[2]];
+    return p;
+  },
+  sit: (x) => {
+    const { seg, t, c } = x;
+    // walk to the seat (if needed) is a separate segment; here: stand → sit over 1 s
+    const k = ss(seg.t0, seg.t0 + 1.1, t);
+    const st = base({ ...seg.to, posture: "stand" }, c), si = base(seg.to, c);
+    const p = blend(st, si, k);
+    p.chest = [p.chest[0] + 0.25 * Math.sin(k * Math.PI), p.chest[1], p.chest[2]];
+    p.face = FACE[seg.face];
+    look(p, seg.target, c, ss(seg.t0 + 0.8, seg.t0 + 1.5, t));
+    return p;
+  },
+  standUp: (x) => {
+    const { seg, t, c } = x;
+    const k = ss(seg.t0, seg.t0 + 1.1, t);
+    const si = base(seg.from, c), st = base(seg.to, c);
+    const p = blend(si, st, k);
+    p.chest = [p.chest[0] + 0.3 * Math.sin(k * Math.PI), p.chest[1], p.chest[2]];
+    p.face = FACE[seg.face];
+    look(p, seg.target, c, ss(seg.t0 + 0.9, seg.t0 + 1.6, t));
+    return p;
+  },
+  write: (x) => {
+    const { seg, t, c } = x;
+    const p = base(seg.to, c);
+    const k = ss(seg.t0, seg.t0 + 0.8, t) * (1 - ss(seg.t1 - 0.5, seg.t1, t));
+    p.face = FACE[seg.face];
+    // lean over the desk — further when the paper is further away — so the forearm comes over the edge
+    const far = seg.target ? Math.max(0, Math.min(0.28, (Math.hypot(seg.target[0] - seg.to.x, seg.target[2] - seg.to.z) - 0.3) * 0.9)) : 0;
+    p.spine = [p.spine[0] + far * 0.5 * k, p.spine[1], p.spine[2]];
+    p.chest = [p.chest[0] + (0.22 + far * 0.5) * k, p.chest[1], p.chest[2]];
+    p.neck = [p.neck[0] + 0.15 * k, p.neck[1], p.neck[2]];
+    p.head = [p.head[0] + 0.32 * k, p.head[1], p.head[2]];
+    // write on the target (papers on the desk) when given, else just in front of the chest;
+    // the hand rests ON the paper (its centre ~5 cm above the surface), never inside the desk
+    const base3: [number, number, number] = seg.target ? reachR(p, onSurface(p, [seg.target[0], seg.target[1] + 0.05, seg.target[2]], c, 0.6), c, 0.6) : [-0.08, -0.12, 0.36];
+    const wob: [number, number, number] = [base3[0] + 0.04 * Math.sin(t * 7.3), base3[1] + 0.012 * Math.sin(t * 19), base3[2] + 0.02 * Math.sin(t * 2.3)];
+    // elbow out to the side and up, as when writing at a desk
+    armIK(p, -1, [wob[0], wob[1], wob[2]], k, [0.8, -0.35, -0.2]);
+    armIK(p, 1, [0.14, -0.16, 0.32], 0.8 * k, [0.6, -0.8, -0.2]);
+    p.hold = { kind: "pen", side: -1, on: 1 };
+    p.handR = { curl: 0.7, index: 0.5, thumb: 0.6 };
+    return p;
+  },
+  push: (x) => move(x, false),
+  pickUp: (x) => reachTo(x, 0.55),
+  putDown: (x) => reachTo(x, 0.55),
+  give: (x) => reachTo(x, 0.42),
+  receive: (x) => reachTo(x, 0.42),
+  open: (x) => reachTo(x, 0.55),
+  close: (x) => reachTo(x, 0.55),
+  kneel: (x) => {
+    const { seg, t, c } = x;
+    const p = idle(x, 1);
+    const k = ss(seg.t0, seg.t0 + 0.8, t) * (1 - ss(seg.t1 - 0.6, seg.t1, t));
+    p.hipY = -0.42 * k;
+    p.legL = { ...p.legL, sw: 1.25 * k, kn: 2.0 * k, an: -0.2 * k };
+    p.legR = { ...p.legR, sw: -0.15 * k, kn: 1.75 * k, an: 0.9 * k };
+    p.chest = [p.chest[0] + 0.12 * k, p.chest[1], p.chest[2]];
+    if (seg.target) armIK(p, -1, reachR(p, seg.target, c, 0.55), ss(seg.t0 + 0.5, seg.t0 + 1.1, t) * (1 - ss(seg.t1 - 0.6, seg.t1, t)), [0.4, -0.8, -0.1]);
+    return p;
+  },
+  lie: (x) => { const p = idle(x, 0.6); return p; },
+  sleep: (x) => {
+    const p = base(x.seg.to, x.c);
+    p.face = FACE.sleep;
+    p.breath = 0.7;
+    return p;
+  },
+  wake: (x) => {
+    const { seg, t, c } = x;
+    const p = base(seg.to, c);
+    const k = ss(seg.t0 + 0.2, seg.t0 + 1.4, t);
+    p.face = { ...blend({ ...p, face: FACE.sleep }, { ...p, face: FACE[seg.face] }, k).face };
+    look(p, seg.target, c, 0.6 * ss(seg.t0 + 1.0, seg.t0 + 2.0, t));
+    return p;
+  },
+  sitUp: (x) => {
+    const { seg, t, c } = x;
+    const k = ss(seg.t0, seg.t0 + 1.4, t);
+    const p = blend(lying(seg.from, c), bedSit(seg.to, c), k);
+    p.face = FACE[seg.face];
+    look(p, seg.target, c, ss(seg.t0 + 1.2, seg.t0 + 1.9, t));
+    return p;
+  },
+};
+
+/** reach toward the target (hold on it in the middle of the beat), used by pickUp / putDown / give / open */
+function reachTo(x: ActCtx, reach: number): Pose {
+  const { seg, t, c } = x;
+  const p = idle(x, 1);
+  const dur = Math.min(1.6, seg.t1 - seg.t0);
+  const k = ss(seg.t0 + 0.05, seg.t0 + 0.55, t) * (1 - ss(seg.t0 + dur - 0.4, seg.t0 + dur, t));
+  if (seg.target) {
+    const low = seg.target[1] < p.y + 0.75;
+    if (low) { p.spine = [p.spine[0] + 0.25 * k, p.spine[1], p.spine[2]]; p.chest = [p.chest[0] + 0.3 * k, p.chest[1], p.chest[2]]; p.hipY -= 0.08 * k; p.legL = { ...p.legL, kn: p.legL.kn + 0.4 * k }; p.legR = { ...p.legR, kn: p.legR.kn + 0.4 * k }; }
+    armIK(p, -1, reachR(p, seg.target, c, reach), k, [0.4, -0.8, -0.1]);
+  }
+  p.handR = { curl: lerpN(0.35, 0.15, k), index: 0.1, thumb: 0.3 };
+  return p;
+}
+
+function move(x: ActCtx, running: boolean): Pose {
+  const { seg, t, c } = x;
+  if (!seg.path || seg.moveT0 === undefined || seg.moveT1 === undefined) return idle(x);
+  const t0 = seg.moveT0, t1 = seg.moveT1;
+  if (t <= t1) {
+    const w = running ? walkState(seg.path, t, t0, t1, 0.35, 0.45, 1.9, 1.0) : walkState(seg.path, t, t0, t1, 0.4, 0.6, 1.15, 0.85);
+    // turn into the path first: the body comes round from where it faced (0.2–0.6 s by the angle) while the first
+    // steps ease in — never a jump to the path direction on the first frame of the walk
+    const dYaw = wrap(w.yaw - seg.from.yaw);
+    const turnT = Math.min(0.6, Math.max(0.2, (Math.abs(dYaw) / Math.PI) * 0.6));
+    const yaw = Math.abs(dYaw) > 0.05 ? seg.from.yaw + dYaw * ss(t0, t0 + turnT, t) : w.yaw;
+    let p = base({ ...seg.from, x: w.p[0], z: w.p[1], yaw, posture: "stand" }, c);
+    p = running ? runCycle(p, w.phase, Math.min(1, w.speed / 2.4)) : walkCycle(p, w.phase, w.moving);
+    p.face = FACE[seg.face];
+    look(p, seg.target, c, 0.7);
+    return p;
+  }
+  // arrived: settle into the mark's facing
+  const k = ss(t1, t1 + 0.6, t);
+  const endYaw = Math.atan2(seg.path.at(seg.path.length).dir[0], seg.path.at(seg.path.length).dir[1]);
+  const p = base({ ...seg.to, yaw: endYaw + wrap(seg.to.yaw - endYaw) * k }, c);
+  shift(p, t, seg.seed);
+  p.face = FACE[seg.face];
+  look(p, seg.target, c, 0.8 * k);
+  if (running) p.breath = 1.8;
+  return p;
+}
+
+/** The pose for one segment at film time t, alive (blinks etc.). */
+export const actPose = (x: ActCtx): Pose => {
+  const { seg, t, c } = x;
+  const p = ACT[seg.act](x);
+  const r = seg.ride?.(t);
+  if (r) {
+    // rotate around the object's pivot, then move with it
+    const ox = p.x - r.px, oz = p.z - r.pz, cs = Math.cos(r.dyaw), sn = Math.sin(r.dyaw);
+    p.x = r.px + ox * cs + oz * sn + r.dx; p.z = r.pz - ox * sn + oz * cs + r.dz; p.yaw += r.dyaw;
+  }
+  if (seg.floor && seg.to.posture === "stand") p.y = seg.floor(p.x, p.z);
+  if (seg.carry?.(t) && !(p.armR.ik && p.armR.ik.w > 0.4)) {
+    p.armR = { ...p.armR, sw: 0.28, ab: 0.14, el: 0.95, wr: [0.15, 0, 0.1], ik: undefined };
+    p.handR = { curl: 0.85, index: 0.8, thumb: 0.6 };
+  }
+  const h = seg.hands?.(t);
+  if (h && h.w > 0) {
+    armIK(p, 1, toChest(p, h.L, c), h.w, [0.3, -0.8, -0.4]);
+    const R = toChest(p, h.R, c);
+    armIK(p, -1, [R[0], R[1], R[2]], h.w, [0.3, -0.8, -0.4]);
+    p.handL = { curl: 0.8, index: 0.7, thumb: 0.5 }; p.handR = { curl: 0.8, index: 0.7, thumb: 0.5 };
+    p.chest = [p.chest[0] + 0.1 * h.w, p.chest[1], p.chest[2]];
+  }
+  return alive(p, t, seg.seed, seg.act === "sleep" || seg.face === "sleep");
+};
+/** Where an object held in the right hand sits, in chest space (matches the carry arm pose). */
+export const CARRY_CHEST: [number, number, number] = [-0.21, -0.36, 0.2];
+
+/** Which actions need which posture before they start. */
+export const NEEDS: Partial<Record<ActionName, Posture[]>> = {
+  walk: ["stand"], run: ["stand"], turn: ["stand"], push: ["stand"], kneel: ["stand"], wave: ["stand", "sit", "bedsit"], sit: ["stand"], standUp: ["sit"], write: ["sit"],
+  lie: ["lie", "stand"], sleep: ["lie"], wake: ["lie"], sitUp: ["lie"],
+};
+
+==== 19801 project/src/director/preflight.ts
+// Geometry preflight: checks a compiled plan BEFORE anything is rendered. Pure data (no TSX), run by
+// scripts/make.mjs after "direct". Errors stop the render (--force overrides); warnings are listed in
+// out/<id>/qa/preflight.json for the visual review. What it checks:
+//   objects   floating (not on the floor, not resting on / hanging from anything), sunk into each other or a wall
+//   marks     standing marks inside an object / wall (nobody can stand there)
+//   people    body inside an object or wall, two people inside each other, feet off the ground
+//   cameras   lens inside a solid / under the ground, subject hidden behind something for most of a shot,
+//             subject outside the (9:16 or 16:9) frame, a near surface (a wall at the lens) covering the picture
+//   continuity small position jumps across a cut in the same place, held prop appearing / vanishing
+// Boxes are axis-aligned part boxes, so this catches the big mistakes, not millimetre contact.
+
+import type { Plan } from "./compile.ts";
+import type { Box, V3 } from "../worlds/types.ts";
+import { partBoxes, type Built } from "../gen/build.ts";
+import { frameOf, nearCover } from "./shots.ts";
+
+export type Issue = { check: string; level: "error" | "warn"; t?: number; msg: string };
+export type Preflight = { errors: Issue[]; warnings: Issue[]; stats: Record<string, number> };
+
+const depth = (a: Box, b: Box, m = 0) => {
+  let d = Infinity;
+  for (let k = 0; k < 3; k++) d = Math.min(d, Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]) + m);
+  return d;
+};
+const grow = (b: Box, m: number): Box => ({ min: [b.min[0] - m, b.min[1] - m, b.min[2] - m], max: [b.max[0] + m, b.max[1] + m, b.max[2] + m] });
+const inside = (p: V3, b: Box, m = 0) => p[0] > b.min[0] + m && p[0] < b.max[0] - m && p[1] > b.min[1] + m && p[1] < b.max[1] - m && p[2] > b.min[2] + m && p[2] < b.max[2] - m;
+/** segment a→b crosses box (slab test), ignoring the first/last `trim` of the segment */
+const crosses = (a: V3, b: V3, box: Box, trim = 0.25) => {
+  const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]);
+  if (L < 2 * trim) return false;
+  let t0 = trim / L, t1 = 1 - trim / L;
+  for (let k = 0; k < 3; k++) {
+    if (Math.abs(d[k]) < 1e-9) { if (a[k] < box.min[k] || a[k] > box.max[k]) return false; continue; }
+    let u = (box.min[k] - a[k]) / d[k], v = (box.max[k] - a[k]) / d[k];
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    if (t0 > t1) return false;
+  }
+  return true;
+};
+const trunks = (b: Built): Box[] => b.scatter.filter((s) => s.use.startsWith("tree")).flatMap((s) => s.items.map((it) => {
+  const r = 0.3 * it.scale;
+  return { min: [it.pos[0] - r, it.pos[1], it.pos[2] - r] as V3, max: [it.pos[0] + r, it.pos[1] + 4.5 * it.scale, it.pos[2] + r] as V3 };
+}));
+
+export function preflight(P: Plan): Preflight {
+  const out: Issue[] = [];
+  const add = (check: string, level: Issue["level"], msg: string, t?: number) => out.push({ check, level, msg, t: t === undefined ? undefined : Math.round(t * 100) / 100 });
+  const stats: Record<string, number> = {};
+  const b = P.built;
+  const walls: Box[] = b ? (Object.values(P.world.places)[0]?.occluders ?? []) : [];
+  const tr = b ? trunks(b) : [];
+  const fps = 10;
+
+  // ── objects (where the world puts them) ──────────────────────────────────
+  if (b) {
+    const insts = b.insts.filter((i) => !i.info.walkable);
+    stats.objects = insts.length;
+    // objects already in someone's hand (or moving) at the start are placed by the timeline, not the world
+    const dyn0 = P.objectsAt(0);
+    for (const i of insts) {
+      if (dyn0[i.id]) continue;
+      const floor = b.nav.floor(i.pos[0], i.pos[2]);
+      const gap = i.box.min[1] - floor;
+      if (i.box.max[1] < floor - 0.01) add("buried", "error", `"${i.id}" (${i.use}) is entirely under the floor`);
+      else if (gap > 0.05) {
+        const others = [...insts.filter((o) => o !== i).flatMap((o) => (o.parts.length ? o.parts : [o.box])), ...walls, ...tr];
+        if (!others.some((o) => depth(i.box, o, 0.04) > 0)) add("floating", "error", `"${i.id}" (${i.use}) floats ${gap.toFixed(2)} m above the floor and touches nothing — set "on": "<object>:top" or lower it`);
+      }
+    }
+    // part against part between different objects; resting contact (a few cm) is fine
+    for (let a = 0; a < insts.length; a++) for (let c = a + 1; c < insts.length; c++) {
+      const A = insts[a], C = insts[c];
+      if (depth(A.box, C.box) <= 0.04) continue;
+      let worst = 0;
+      for (const pa of A.parts.length ? A.parts : [A.box]) for (const pc of C.parts.length ? C.parts : [C.box]) worst = Math.max(worst, depth(pa, pc));
+      if (worst > 0.06) add("objects-overlap", worst > 0.15 ? "error" : "warn", `"${A.id}" and "${C.id}" sink ${worst.toFixed(2)} m into each other`);
+    }
+    for (const i of insts) for (const w of walls) {
+      let worst = 0;
+      for (const pa of i.parts.length ? i.parts : [i.box]) worst = Math.max(worst, depth(pa, w));
+      if (worst > 0.06) add("object-in-wall", worst > 0.15 ? "error" : "warn", `"${i.id}" sticks ${worst.toFixed(2)} m into a wall`);
+    }
+  }
+
+  // ── surroundings: an open side / exterior must look onto something, not bare ground to the horizon
+  if (b) {
+    const sp = b.spec;
+    // an open side counts only when no other room continues on that side (a nurse station open to its corridor is inside)
+    const rooms = sp.rooms ?? [];
+    const outward = (r: (typeof rooms)[number], side: string) => !rooms.some((o) => o !== r && (
+      side === "north" ? Math.abs(o.rect[3] - r.rect[1]) < 0.3 && o.rect[0] < r.rect[2] && o.rect[2] > r.rect[0]
+      : side === "south" ? Math.abs(o.rect[1] - r.rect[3]) < 0.3 && o.rect[0] < r.rect[2] && o.rect[2] > r.rect[0]
+      : side === "west" ? Math.abs(o.rect[2] - r.rect[0]) < 0.3 && o.rect[1] < r.rect[3] && o.rect[3] > r.rect[1]
+      : Math.abs(o.rect[0] - r.rect[2]) < 0.3 && o.rect[1] < r.rect[3] && o.rect[3] > r.rect[1]));
+    const opens = rooms.some((r) => (r.open ?? []).some((sd) => outward(r, sd))) || Object.values(sp.places).some((p) => p.kind === "exterior");
+    // per direction: is there a building, or a scatter reaching beyond the action, on that side?
+    const ax = Object.values(b.spec.places).map((p) => p.area).find(Boolean) ?? [b.bounds.min[0] + 3, b.bounds.min[2] + 3, b.bounds.max[0] - 3, b.bounds.max[2] - 3];
+    const rs = rooms.map((r) => r.rect);
+    const box = rs.length ? [Math.min(...rs.map((r) => r[0])), Math.min(...rs.map((r) => r[1])), Math.max(...rs.map((r) => r[2])), Math.max(...rs.map((r) => r[3]))] : ax;
+    const cx = (box[0] + box[2]) / 2, cz = (box[1] + box[3]) / 2;
+    const dirOf = (x: number, z: number) => (Math.abs(x - cx) > Math.abs(z - cz) ? (x > cx ? "east" : "west") : z > cz ? "south" : "north");
+    const covered = new Set<string>();
+    for (const bd of sp.buildings ?? []) covered.add(dirOf((bd.rect[0] + bd.rect[2]) / 2, (bd.rect[1] + bd.rect[3]) / 2));
+    for (const sc of (sp.scatter ?? []).filter((x) => !["grass-tuft", "fern"].includes(x.use) && x.count >= 8)) {
+      if (sc.area[0] < box[0] - 4) covered.add("west"); if (sc.area[2] > box[2] + 4) covered.add("east");
+      if (sc.area[1] < box[1] - 4) covered.add("north"); if (sc.area[3] > box[3] + 4) covered.add("south");
+    }
+    const empty = ["north", "south", "east", "west"].filter((d) => !covered.has(d));
+    if (opens && empty.length) add("empty-surroundings", "warn", `nothing stands to the ${empty.join(" / ")} of the action: shots looking that way show bare ground to the horizon — add "buildings" (a street, shops) or tree/bush "scatter" on ${empty.length > 1 ? "those sides" : "that side"}`);
+  }
+
+  // ── marks the story uses ─────────────────────────────────────────────────
+  if (b) {
+    const used = new Set<string>();
+    for (const sc of P.story.scenes) {
+      for (const c of Object.values(sc.cast ?? {})) used.add(`${sc.place}|${c.at}`);
+      for (const bt of sc.beats) if (bt.to && !bt.to.includes(":")) used.add(`${sc.place}|${bt.to}`);
+    }
+    const free = (x: number, z: number) => {
+      const i = Math.floor((x - b.nav.x0) / b.nav.cell), j = Math.floor((z - b.nav.z0) / b.nav.cell);
+      return i >= 0 && j >= 0 && i < b.nav.nx && j < b.nav.nz && b.nav.free[j * b.nav.nx + i] === 1;
+    };
+    for (const k of used) {
+      const [pid, name] = k.split("|");
+      const m = P.world.places[pid]?.marks[name];
+      if (!m || m.seat !== undefined || m.bed) continue;
+      // a standing spot needs some free floor around it (nav cells shrink solids by the body radius)
+      const ok = [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].some(([dx, dz]) => free(m.p[0] + dx, m.p[1] + dz));
+      if (!ok) add("mark-blocked", "error", `mark "${name}" in "${pid}" is inside an object or wall — move it to open floor`);
+    }
+    stats.marks = used.size;
+  }
+
+  // ── people over time ─────────────────────────────────────────────────────
+  const end = P.voEnd + 0.5;
+  const hits = new Map<string, { t0: number; n: number; d: number }>();
+  const note = (key: string, t: number, d: number) => { const h = hits.get(key); if (h) { h.n++; h.d = Math.max(h.d, d); } else hits.set(key, { t0: t, n: 1, d }); };
+  let samples = 0;
+  for (let t = 0; t < end; t += 1 / fps) {
+    const S = P.sceneAt(t);
+    const dyn = P.objectsAt(t);
+    const set = P.setAt(t) as Record<string, number>;
+    const people = S.cast.map((who) => ({ who, p: P.poseOf(who, t) })).filter((x): x is { who: string; p: NonNullable<typeof x.p> } => !!x.p);
+    samples++;
+    const solids: { id: string; box: Box }[] = [];
+    if (b) {
+      for (const i of b.insts) {
+        if (i.info.walkable) continue;
+        const d = dyn[i.id];
+        if (d?.hidden || (set[`${i.id}.visible`] ?? 1) < 0.5) continue;
+        const boxes = d ? partBoxes(i.use, b.objects, d.pos, d.yaw, i.scale) : i.parts;
+        for (const box of boxes.length ? boxes : [i.box]) solids.push({ id: i.id, box });
+      }
+      for (const w of walls) solids.push({ id: "wall", box: w });
+      for (const x of tr) solids.push({ id: "tree", box: x });
+    }
+    for (const { who, p } of people) {
+      // lying = hips pitched flat (in a bed); standing = upright with the feet at floor height
+      const lying = Math.abs(p.hips[0]) > 0.8;
+      const standing = !lying && p.hipY > -0.15 && Math.abs(p.y - (b ? b.nav.floor(p.x, p.z) : S.place.floor)) < 0.12;
+      // torso cylinder (standing) or chest only (sitting / kneeling)
+      const lo = standing ? 0.4 : 0.85 + p.hipY, hi = standing ? 1.45 : 1.25 + p.hipY;
+      const body: Box = { min: [p.x - 0.14, p.y + lo, p.z - 0.14], max: [p.x + 0.14, p.y + hi, p.z + 0.14] };
+      for (const s of solids) {
+        if (dyn[s.id]) {
+          // objects being handled (pushed, carried, given) sit right at the body
+          const d = dyn[s.id];
+          if (Math.hypot(d.pos[0] - p.x, d.pos[2] - p.z) < 1.0) continue;
+        }
+        if (!standing && s.box.min[0] < p.x && s.box.max[0] > p.x && s.box.min[2] < p.z && s.box.max[2] > p.z) continue;
+        if (lying) continue; // the bed holds the body; a lying body is checked by its bed mark, not by boxes
+        const dd = depth(body, s.box);
+        if (dd > 0.06) note(`body|${who}|${s.id}`, t, dd);
+      }
+      // feet on the ground while walking (terrain following); standing still is set by the mark height
+      const q = P.poseOf(who, t + 0.1);
+      if (b && q && Math.hypot(q.x - p.x, q.z - p.z) > 0.04 && p.hipY > -0.1) {
+        const gap = p.y - b.nav.floor(p.x, p.z);
+        if (Math.abs(gap) > 0.08) note(`feet|${who}`, t, Math.abs(gap));
+      }
+    }
+    for (let a = 0; a < people.length; a++) for (let c = a + 1; c < people.length; c++) {
+      const A = people[a].p, C = people[c].p, d = Math.hypot(A.x - C.x, A.z - C.z);
+      if (d < 0.4) note(`pair|${people[a].who}|${people[c].who}`, t, 0.4 - d);
+    }
+  }
+  stats.peopleSamples = samples;
+  for (const [k, h] of hits) {
+    const [kind, a, c] = k.split("|");
+    const dur = h.n / fps;
+    if (kind === "body") add("person-in-object", dur > 0.3 && h.d > 0.1 ? "error" : "warn", `${a}'s body is inside ${c === "wall" ? "a wall" : c === "tree" ? "a tree trunk" : `"${c}"`} (${h.d.toFixed(2)} m deep, ${dur.toFixed(1)} s from ${h.t0.toFixed(1)} s)`, h.t0);
+    if (kind === "feet") add("feet-off-ground", dur > 0.5 && h.d > 0.15 ? "error" : "warn", `${a}'s feet are ${h.d.toFixed(2)} m off the ground (${dur.toFixed(1)} s from ${h.t0.toFixed(1)} s)`, h.t0);
+    if (kind === "pair") add("people-overlap", dur > 0.3 ? "error" : "warn", `${a} and ${c} stand inside each other (${dur.toFixed(1)} s from ${h.t0.toFixed(1)} s)`, h.t0);
+  }
+
+  // ── cameras ──────────────────────────────────────────────────────────────
+  let camFrames = 0;
+  P.shots.forEach((sh, si) => {
+    const S = P.scenes[sh.scene];
+    const pl = S.place;
+    const blockers = [...pl.solids, ...(pl.occluders ?? [])];
+    // named copies for the messages (what is in the way)
+    const named: { id: string; box: Box }[] = b ? [...b.insts.filter((i) => !i.info.walkable).flatMap((i) => (i.parts.length ? i.parts : [i.box]).map((box) => ({ id: i.id, box }))), ...walls.map((box) => ({ id: "a wall", box })), ...tr.map((box) => ({ id: "a tree trunk", box }))] : blockers.map((box) => ({ id: "an object", box }));
+    const why = new Map<string, number>();
+    let inSolid = 0, under = 0, blocked = 0, n = 0, firstBad = -1;
+    let crowd = 0, crowdBad = 0, outF = 0, fn = 0, crowdMax = 0, firstCrowd = -1, lastFrameT = -1, away = 0, faceN = 0;
+    const faceShot = sh.who && sh.ctx.subj && ["cu", "ecu", "medium", "push"].includes(sh.kind), faceLim = sh.kind === "cu" || sh.kind === "ecu" ? 0.45 : 0.42;
+    for (let t = sh.t0 + 0.05; t < Math.min(sh.t1, P.duration) - 0.02; t += 1 / fps) {
+      n++; camFrames++;
+      const c = P.cam(t);
+      const g = pl.ground ? pl.ground(c.pos[0], c.pos[2]) : b ? b.nav.floor(c.pos[0], c.pos[2]) : pl.floor;
+      if (c.pos[1] < g + 0.08) { under++; if (firstBad < 0) firstBad = t; }
+      if ([...blockers, ...(pl.soft ?? []), ...(pl.swings ?? [])].some((x) => inside(c.pos, grow(x, 0.02)))) { inSolid++; if (firstBad < 0) firstBad = t; }
+      // framing on screen, sampled every 0.25 s: near surfaces over the picture, the subject outside the frame
+      if (t - lastFrameT >= 0.25) {
+        lastFrameT = t; fn++;
+        if (sh.kind !== "pov" && sh.kind !== "ecu") {
+          const focus = c.focus ?? Math.hypot(c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]);
+          const cov = nearCover(pl, c.pos, c.target, c.fov, P.aspect, focus);
+          crowdMax = Math.max(crowdMax, cov);
+          if (cov > 0.3) { crowd++; if (firstCrowd < 0) firstCrowd = t; }
+          if (cov > 0.45) crowdBad++;
+        }
+        // a face shot shows the face: the lens within ~63° (close-up) / 65° (medium) of where the person looks
+        if (faceShot) {
+          const e = sh.ctx.subj!.eye(t).dir, h = sh.ctx.subj!.head(t), vx = c.pos[0] - h[0], vz = c.pos[2] - h[2];
+          faceN++;
+          if ((e[0] * vx + e[2] * vz) / ((Math.hypot(e[0], e[2]) * Math.hypot(vx, vz)) || 1) < faceLim) away++;
+        }
+        // only framings that are about the person (inserts frame the hands, reveals swing to the thing, OTS / long look past them)
+        if (sh.who && ["wide", "mediumWide", "medium", "cu", "push", "pull", "profile", "low", "high", "lead", "track", "orbit", "twoShot"].includes(sh.kind)) {
+          const p = P.poseOf(sh.who, t);
+          if (p) {
+            const pj = frameOf(c.pos, c.target, c.fov, P.aspect).project([p.x, p.y + 1.45 + p.hipY, p.z]);
+            if (pj.z <= 0 || Math.abs(pj.x) > 0.98 || Math.abs(pj.y) > 0.98) outF++;
+          }
+        }
+      }
+      if (sh.who && sh.kind !== "pov") {
+        const p = P.poseOf(sh.who, t);
+        if (p) {
+          const head: V3 = [p.x, p.y + 1.45 + p.hipY, p.z];
+          // the box the subject stands in / sits on never counts as a blocker
+          const hit = named.find((x) => !inside(head, grow(x.box, 0.3)) && !inside([p.x, p.y + 0.5 + p.hipY, p.z], grow(x.box, 0.2)) && crosses(c.pos, head, x.box));
+          if (hit) { blocked++; why.set(hit.id, (why.get(hit.id) ?? 0) + 1); }
+        }
+      }
+    }
+    const label = `shot ${si + 1} (${sh.kind}${sh.who ? " " + sh.who : ""}, ${sh.t0.toFixed(1)}–${sh.t1.toFixed(1)} s)`;
+    if (inSolid > 0) add("camera-in-solid", inSolid / Math.max(1, n) > 0.1 ? "error" : "warn", `${label}: lens inside an object / wall / foliage on ${inSolid}/${n} samples`, firstBad);
+    if (under > 0) add("camera-underground", "error", `${label}: lens below the ground on ${under}/${n} samples`, firstBad);
+    if (fn && crowd / fn > 0.3) add("camera-crowded", crowdBad / fn > 0.4 ? "error" : "warn", `${label}: a surface right at the lens covers up to ${Math.round(100 * crowdMax)}% of the picture on ${Math.round((100 * crowd) / fn)}% of the shot (a wall / furniture too close) — move the people / force another shot or side`, firstCrowd);
+    if (fn && outF / fn > 0.25) add("subject-out-of-frame", outF / fn > 0.6 ? "error" : "warn", `${label}: ${sh.who}'s head is outside the ${P.format} frame on ${Math.round((100 * outF) / fn)}% of the shot`, sh.t0);
+    if (faceN && away / faceN > 0.5) add("face-turned-away", away / faceN > 0.7 && (sh.kind === "cu" || sh.kind === "ecu") ? "error" : "warn", `${label}: ${sh.who}'s face is turned away from the camera on ${Math.round((100 * away) / faceN)}% of the shot (only the side / back of the head shows) — they face a wall, window or thing too close for a camera in front: give the mark ≥ 1.5 m in front of the face, turn them to the room, or show what they look at over the shoulder (ots)`, sh.t0);
+    if (n && blocked / n > 0.4) add("subject-hidden", blocked / n > 0.75 ? "error" : "warn", `${label}: ${sh.who} hidden behind ${[...why.entries()].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([k]) => (k.startsWith("a ") ? k : `"${k}"`)).join(" / ")} on ${Math.round((100 * blocked) / n)}% of the shot`, sh.t0);
+  });
+  stats.cameraSamples = camFrames;
+  stats.shots = P.shots.length;
+
+  // ── continuity across scene cuts ─────────────────────────────────────────
+  for (let k = 1; k < P.scenes.length; k++) {
+    const A = P.scenes[k - 1], B = P.scenes[k];
+    if (A.place.id !== B.place.id || B.cut !== "cut") continue;
+    for (const who of B.cast) {
+      if (!A.cast.includes(who)) continue;
+      const pa = P.poseOf(who, B.t0 - 0.05), pb = P.poseOf(who, B.t0 + 0.05);
+      if (!pa || !pb) continue;
+      const jump = Math.hypot(pa.x - pb.x, pa.z - pb.z);
+      if (jump > 0.12 && jump < 1.2) add("jump-cut", "warn", `scene ${k + 1} at ${B.t0.toFixed(1)} s: ${who} jumps ${jump.toFixed(2)} m across a hard cut in the same place (reads as a glitch — start the scene where the last one ended, or move further)`, B.t0);
+      const ha = pa.hold?.kind, hb = pb.hold?.kind;
+      if (ha !== hb && (ha === "lantern" || ha === "flashlight" || hb === "lantern" || hb === "flashlight")) add("prop-continuity", "warn", `scene ${k + 1}: ${who}'s ${ha ?? hb} ${ha ? "vanishes" : "appears"} across the cut`, B.t0);
+    }
+  }
+
+  return { errors: out.filter((x) => x.level === "error"), warnings: out.filter((x) => x.level === "warn"), stats };
+}
+
+==== 57 project/src/gen/objects/sheet-list.json
+["bookshelf","park-bench","reading-table","wooden-chair"]
+==== 2774 project/src/lookdev/ObjectSheet.tsx
+// Object look sheet: frame 2k / 2k+1 = object k from the front-left and back-right, on a grey studio floor
+// next to a 1.8 m person (scale check). Objects: the library registry + built-ins (sheet-list.json).
+import React from "react";
+import { useCurrentFrame } from "remotion";
+import { Stage } from "../cine/Stage.tsx";
+import { Lights, P_OFF, S_OFF, type LightState } from "../cine/Lights.tsx";
+import { CameraRig, FilmPost, GRADE0, type Cam } from "../cine/Post.tsx";
+import { Character } from "../cine/character/Character.tsx";
+import { restPose } from "../cine/character/pose.ts";
+import { lookSpec } from "../cine/character/looks.ts";
+import { phys } from "../cine/mats.ts";
+import { box } from "../kits/worldforge/geo.ts";
+import { OBJECTS } from "../gen/objects/registry.ts";
+import { objectInfo } from "../gen/build.ts";
+import { Compound } from "../gen/objects/Compound.tsx";
+import { Builtin } from "../gen/objects/builtin.tsx";
+import LIST from "../gen/objects/sheet-list.json";
+
+const L: LightState = {
+  bg: "#9aa3ad", fog: { color: "#9aa3ad", density: 0.0 }, env: 0.5,
+  hemi: { sky: "#dfe6ee", ground: "#5a5048", i: 0.9 },
+  moon: { dir: [0.5, 0.8, 0.6], color: "#fff4e6", i: 2.6, box: { min: [-4, 0, -4], max: [4, 6, 4] } },
+  spots: [S_OFF, S_OFF],
+  pts: [{ pos: [-2.6, 2.6, 2.4], color: "#cfe0ff", i: 3.0, dist: 9 }, P_OFF, P_OFF, P_OFF, P_OFF, P_OFF],
+};
+export const OBJECT_SHEET_FRAMES = Math.max(2, (LIST as string[]).length * 2);
+
+export const ObjectSheet: React.FC = () => {
+  const f = useCurrentFrame();
+  const names = LIST as string[];
+  const id = names[Math.floor(f / 2)] ?? names[0];
+  const objs = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
+  let info;
+  try { info = objectInfo(id, objs); } catch { return null; }
+  const [w, h, d] = info.bounds;
+  const R = Math.max(w, h * 1.1, d, 1.2) * 1.55 + 0.8;
+  const a = f % 2 ? 2.4 : -0.7;
+  const cy = Math.max(0.5, h * 0.45);
+  const cam: Cam = { pos: [Math.sin(a) * R, cy + R * 0.38, Math.cos(a) * R], target: [0, cy * 0.85, 0], fov: 34 };
+  const p = restPose();
+  p.x = -(w / 2 + 0.45); p.yaw = 0.4;
+  return (
+    <Stage overlay={() => <div style={{ position: "absolute", left: 40, top: 30, font: "600 40px Manrope", color: "#1d232b" }}>{id} · {w.toFixed(2)}×{h.toFixed(2)}×{d.toFixed(2)} m</div>}>
+      <Lights s={L} />
+      <mesh geometry={box(30, 0.1, 30, 0.01)} material={phys("osFloor", { color: "#8a9099", roughness: 0.9 })} position={[0, -0.05, 0]} receiveShadow />
+      {info.builtin ? <Builtin id={id} /> : <Compound spec={objs[id]} />}
+      {h < 4 ? <Character spec={lookSpec("ref", "pemuda")} pose={p} t={1} /> : null}
+      <CameraRig cam={cam} />
+      <FilmPost cam={cam} grade={{ ...GRADE0, vignette: 0.1, grain: 0.004 }} frame={f} />
+    </Stage>
+  );
+};
+
+==== 19633 project/worlds/kantor.world.json
+{
+ "id": "kantor",
+ "doc": "an open-plan office on the 11th floor of a city tower: four rows of workstations, one main desk with a monitor and a laptop near the east end, a printer/copier corner with a wall clock and a CCTV monitor, a CCTV camera high on the north wall, big north windows onto the city, a meeting room with a whiteboard behind a glass door on the east wall, the lift door in the south wall",
+ "times": [
+  "night",
+  "day",
+  "dusk"
+ ],
+ "ground": {
+  "size": 260,
+  "material": "asphalt",
+  "y": -33
+ },
+ "buildings": [
+  {
+   "rect": [
+    -30,
+    -42,
+    -18,
+    -30
+   ],
+   "height": 72,
+   "y": -33,
+   "color": "#3a404b",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    -14,
+    -36,
+    -4,
+    -26
+   ],
+   "height": 54,
+   "y": -33,
+   "color": "#454b55",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    0,
+    -48,
+    12,
+    -36
+   ],
+   "height": 88,
+   "y": -33,
+   "color": "#30353e",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    14,
+    -32,
+    24,
+    -22
+   ],
+   "height": 46,
+   "y": -33,
+   "color": "#4a4f57",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    28,
+    -46,
+    40,
+    -34
+   ],
+   "height": 66,
+   "y": -33,
+   "color": "#3a404b",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    -48,
+    -26,
+    -38,
+    -16
+   ],
+   "height": 42,
+   "y": -33,
+   "color": "#454b55",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    46,
+    -28,
+    56,
+    -18
+   ],
+   "height": 52,
+   "y": -33,
+   "color": "#30353e",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    -8,
+    -19,
+    4,
+    -12
+   ],
+   "height": 27,
+   "y": -33,
+   "color": "#4a4f57",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    8,
+    -18,
+    18,
+    -12
+   ],
+   "height": 24,
+   "y": -33,
+   "color": "#3a404b",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    -24,
+    -20,
+    -14,
+    -13
+   ],
+   "height": 30,
+   "y": -33,
+   "color": "#454b55",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    -60,
+    -60,
+    -44,
+    -46
+   ],
+   "height": 95,
+   "y": -33,
+   "color": "#30353e",
+   "roof": "#262a30"
+  },
+  {
+   "rect": [
+    60,
+    -64,
+    76,
+    -50
+   ],
+   "height": 80,
+   "y": -33,
+   "color": "#4a4f57",
+   "roof": "#262a30"
+  }
+ ],
+ "rooms": [
+  {
+   "id": "kantor",
+   "rect": [
+    -6,
+    -5,
+    6,
+    5
+   ],
+   "height": 3,
+   "floor": "tiles:#5a5f64",
+   "walls": "paint:#c4c8c7",
+   "ceiling": "paint:#cfd2d0",
+   "openings": [
+    {
+     "wall": "north",
+     "at": -4.3,
+     "type": "window",
+     "w": 2,
+     "h": 1.7,
+     "sill": 0.7
+    },
+    {
+     "wall": "north",
+     "at": -1.7,
+     "type": "window",
+     "w": 2,
+     "h": 1.7,
+     "sill": 0.7
+    },
+    {
+     "wall": "north",
+     "at": 0.2,
+     "type": "window",
+     "w": 1.8,
+     "h": 1.7,
+     "sill": 0.7
+    },
+    {
+     "wall": "south",
+     "at": 4.9,
+     "type": "double-door",
+     "id": "pintu-lift",
+     "sign": "LIFT · LANTAI 11"
+    },
+    {
+     "wall": "east",
+     "at": -3,
+     "type": "door",
+     "id": "pintu-rapat",
+     "glass": true,
+     "swing": -1,
+     "sign": "RUANG RAPAT"
+    },
+    {
+     "wall": "east",
+     "at": 1,
+     "type": "window",
+     "w": 1.4,
+     "h": 1.2,
+     "sill": 0.9
+    }
+   ]
+  },
+  {
+   "id": "ruang-rapat",
+   "rect": [
+    6,
+    -4.5,
+    10.5,
+    2.5
+   ],
+   "height": 3,
+   "floor": "vinyl:#4b5055",
+   "walls": "paint:#aeb3b3",
+   "ceiling": "paint:#c3c6c4",
+   "openings": [
+    {
+     "wall": "north",
+     "at": 8.2,
+     "type": "window",
+     "w": 2.4,
+     "h": 1.7,
+     "sill": 0.7
+    }
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "use": "office-printer",
+   "at": [
+    4.6,
+    -4.63
+   ],
+   "id": "printer",
+   "yaw": 0
+  },
+  {
+   "use": "filing-cabinet",
+   "at": [
+    5.5,
+    -4.66
+   ],
+   "id": "lemari-printer",
+   "yaw": 0
+  },
+  {
+   "use": "cctv-monitor",
+   "at": [
+    3.2,
+    1.72,
+    -4.995
+   ],
+   "id": "monitor-cctv",
+   "yaw": 0
+  },
+  {
+   "use": "wall-clock",
+   "at": [
+    3.2,
+    2.45,
+    -4.988
+   ],
+   "id": "jam-dinding",
+   "yaw": 0
+  },
+  {
+   "use": "cctv-camera",
+   "at": [
+    1.7,
+    2.72,
+    -4.995
+   ],
+   "id": "kamera-cctv",
+   "yaw": 0
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    3,
+    -1.05
+   ],
+   "id": "meja-utama",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor-kerja",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-utama",
+   "on": "meja-utama:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "laptop",
+   "at": [
+    0,
+    0
+   ],
+   "id": "laptop-utama",
+   "on": "meja-utama:laptop",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    3,
+    -1.95
+   ],
+   "id": "kursi-utama",
+   "yaw": 0
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    1.55,
+    -1.05
+   ],
+   "id": "meja-1",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-1",
+   "on": "meja-1:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    1.639,
+    -2.051
+   ],
+   "id": "kursi-1",
+   "yaw": 0.347
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    0.1,
+    -1.05
+   ],
+   "id": "meja-2",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-2",
+   "on": "meja-2:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -0.019,
+    -2.059
+   ],
+   "id": "kursi-2",
+   "yaw": -0.089
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -1.35,
+    -1.05
+   ],
+   "id": "meja-3",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-3",
+   "on": "meja-3:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -1.281,
+    -1.967
+   ],
+   "id": "kursi-3",
+   "yaw": -0.324
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -2.8,
+    -1.05
+   ],
+   "id": "meja-4",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-4",
+   "on": "meja-4:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -2.773,
+    -2.041
+   ],
+   "id": "kursi-4",
+   "yaw": 0.173
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -4.25,
+    -1.05
+   ],
+   "id": "meja-5",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-5",
+   "on": "meja-5:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -4.355,
+    -2.065
+   ],
+   "id": "kursi-5",
+   "yaw": 0.279
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    3,
+    -0.29
+   ],
+   "id": "meja-6",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-6",
+   "on": "meja-6:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    3.113,
+    0.644
+   ],
+   "id": "kursi-6",
+   "yaw": 2.897
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    1.55,
+    -0.29
+   ],
+   "id": "meja-7",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-7",
+   "on": "meja-7:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    1.504,
+    0.689
+   ],
+   "id": "kursi-7",
+   "yaw": 2.925
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    0.1,
+    -0.29
+   ],
+   "id": "meja-8",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-8",
+   "on": "meja-8:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    0.048,
+    0.729
+   ],
+   "id": "kursi-8",
+   "yaw": 3.442
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -1.35,
+    -0.29
+   ],
+   "id": "meja-9",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-9",
+   "on": "meja-9:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -1.235,
+    0.659
+   ],
+   "id": "kursi-9",
+   "yaw": 3.28
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -2.8,
+    -0.29
+   ],
+   "id": "meja-10",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-10",
+   "on": "meja-10:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -2.902,
+    0.675
+   ],
+   "id": "kursi-10",
+   "yaw": 2.805
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -4.25,
+    -0.29
+   ],
+   "id": "meja-11",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-11",
+   "on": "meja-11:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -4.23,
+    0.73
+   ],
+   "id": "kursi-11",
+   "yaw": 3.089
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    3,
+    2.6
+   ],
+   "id": "meja-12",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-12",
+   "on": "meja-12:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    3.075,
+    1.636
+   ],
+   "id": "kursi-12",
+   "yaw": 0.35
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    1.55,
+    2.6
+   ],
+   "id": "meja-13",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-13",
+   "on": "meja-13:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    1.43,
+    1.65
+   ],
+   "id": "kursi-13",
+   "yaw": -0.038
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    0.1,
+    2.6
+   ],
+   "id": "meja-14",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-14",
+   "on": "meja-14:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    0.185,
+    1.581
+   ],
+   "id": "kursi-14",
+   "yaw": -0.34
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -1.35,
+    2.6
+   ],
+   "id": "meja-15",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-15",
+   "on": "meja-15:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -1.343,
+    1.622
+   ],
+   "id": "kursi-15",
+   "yaw": 0.126
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -2.8,
+    2.6
+   ],
+   "id": "meja-16",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-16",
+   "on": "meja-16:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -2.894,
+    1.665
+   ],
+   "id": "kursi-16",
+   "yaw": 0.308
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -4.25,
+    2.6
+   ],
+   "id": "meja-17",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-17",
+   "on": "meja-17:monitor",
+   "yaw": 3.141592653589793
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -4.132,
+    1.585
+   ],
+   "id": "kursi-17",
+   "yaw": -0.205
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    3,
+    3.36
+   ],
+   "id": "meja-18",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-18",
+   "on": "meja-18:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    2.936,
+    4.35
+   ],
+   "id": "kursi-18",
+   "yaw": 2.887
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    1.55,
+    3.36
+   ],
+   "id": "meja-19",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-19",
+   "on": "meja-19:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    1.517,
+    4.278
+   ],
+   "id": "kursi-19",
+   "yaw": 3.412
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    0.1,
+    3.36
+   ],
+   "id": "meja-20",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-20",
+   "on": "meja-20:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    0.208,
+    4.37
+   ],
+   "id": "kursi-20",
+   "yaw": 3.327
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -1.35,
+    3.36
+   ],
+   "id": "meja-21",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-21",
+   "on": "meja-21:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -1.461,
+    4.36
+   ],
+   "id": "kursi-21",
+   "yaw": 2.823
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -2.8,
+    3.36
+   ],
+   "id": "meja-22",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-22",
+   "on": "meja-22:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -2.761,
+    4.261
+   ],
+   "id": "kursi-22",
+   "yaw": 3.038
+  },
+  {
+   "use": "office-desk",
+   "at": [
+    -4.25,
+    3.36
+   ],
+   "id": "meja-23",
+   "yaw": 0
+  },
+  {
+   "use": "desk-monitor",
+   "at": [
+    0,
+    0
+   ],
+   "id": "monitor-23",
+   "on": "meja-23:monitor",
+   "yaw": 0
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    -4.192,
+    4.362
+   ],
+   "id": "kursi-23",
+   "yaw": 3.487
+  },
+  {
+   "use": "filing-cabinet",
+   "at": [
+    -5.66,
+    -3.2
+   ],
+   "id": "lemari-1",
+   "yaw": 1.5707963267948966
+  },
+  {
+   "use": "filing-cabinet",
+   "at": [
+    -5.66,
+    -2.7
+   ],
+   "id": "lemari-2",
+   "yaw": 1.5707963267948966
+  },
+  {
+   "use": "filing-cabinet",
+   "at": [
+    -5.66,
+    1.2
+   ],
+   "id": "lemari-3",
+   "yaw": 1.5707963267948966
+  },
+  {
+   "use": "potted-plant",
+   "at": [
+    -5.45,
+    -4.5
+   ],
+   "id": "tanaman-1"
+  },
+  {
+   "use": "potted-plant",
+   "at": [
+    -5.45,
+    4.5
+   ],
+   "id": "tanaman-2"
+  },
+  {
+   "use": "potted-plant",
+   "at": [
+    5.5,
+    1.9
+   ],
+   "id": "tanaman-3"
+  },
+  {
+   "use": "potted-plant",
+   "at": [
+    6.6,
+    2
+   ],
+   "id": "tanaman-4"
+  },
+  {
+   "use": "meeting-table",
+   "at": [
+    8.4,
+    -1
+   ],
+   "id": "meja-rapat",
+   "yaw": 1.5707963267948966
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    7.5,
+    -1.55
+   ],
+   "id": "kursi-rapat-1",
+   "yaw": 1.5707963267948966
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    7.5,
+    -0.2
+   ],
+   "id": "kursi-rapat-2",
+   "yaw": 1.8707963267948966
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    9.3,
+    -1.8
+   ],
+   "id": "kursi-rapat-3",
+   "yaw": -1.5707963267948966
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    9.3,
+    -1
+   ],
+   "id": "kursi-rapat-4",
+   "yaw": -1.5707963267948966
+  },
+  {
+   "use": "office-chair",
+   "at": [
+    9.3,
+    -0.2
+   ],
+   "id": "kursi-rapat-5",
+   "yaw": -1.7707963267948965
+  },
+  {
+   "use": "whiteboard",
+   "at": [
+    10.495,
+    1.45,
+    -1
+   ],
+   "id": "papan-tulis",
+   "yaw": -1.5707963267948966
+  }
+ ],
+ "lights": [
+  {
+   "type": "panel",
+   "at": [
+    3,
+    2.95,
+    -1.6
+   ],
+   "prop": "lampu-meja",
+   "i": 0.55,
+   "id": "lampu-meja-utama"
+  },
+  {
+   "type": "screen",
+   "id": "cahaya-monitor-meja",
+   "at": [
+    3,
+    1.08,
+    -0.815
+   ],
+   "prop": "layar-meja",
+   "color": "#a8c4ff",
+   "i": 1.6
+  },
+  {
+   "type": "tube",
+   "id": "lampu-tl-printer",
+   "at": [
+    4.4,
+    2.95,
+    -3.2
+   ],
+   "prop": "lampu-tl",
+   "flicker": true,
+   "i": 0.5
+  },
+  {
+   "type": "screen",
+   "id": "cahaya-printer",
+   "at": [
+    4.6,
+    0.9,
+    -4.63
+   ],
+   "prop": "printer-nyala",
+   "color": "#bff5e0",
+   "i": 0.9
+  },
+  {
+   "type": "screen",
+   "id": "cahaya-cctv",
+   "at": [
+    3.2,
+    1.72,
+    -4.905
+   ],
+   "prop": "layar-cctv",
+   "color": "#c4ecd4",
+   "i": 2
+  },
+  {
+   "type": "exit-sign",
+   "id": "tanda-keluar",
+   "at": [
+    3.9,
+    2.4,
+    4.93
+   ]
+  },
+  {
+   "type": "panel",
+   "at": [
+    -4.5,
+    2.95,
+    -2.4
+   ],
+   "prop": "lampu-kantor"
+  },
+  {
+   "type": "panel",
+   "at": [
+    -4.5,
+    2.95,
+    2.6
+   ],
+   "prop": "lampu-kantor"
+  },
+  {
+   "type": "panel",
+   "at": [
+    -1.5,
+    2.95,
+    -3.5
+   ],
+   "prop": "lampu-kantor"
+  },
+  {
+   "type": "panel",
+   "at": [
+    -1.5,
+    2.95,
+    3.5
+   ],
+   "prop": "lampu-kantor"
+  },
+  {
+   "type": "panel",
+   "at": [
+    1.5,
+    2.95,
+    -3.5
+   ],
+   "prop": "lampu-kantor"
+  },
+  {
+   "type": "panel",
+   "at": [
+    1.5,
+    2.95,
+    3.5
+   ],
+   "prop": "lampu-kantor"
+  },
+  {
+   "type": "panel",
+   "at": [
+    4.5,
+    2.95,
+    3
+   ],
+   "prop": "lampu-kantor"
+  }
+ ],
+ "props": {
+  "lampu-meja": {
+   "default": 1,
+   "doc": "the ceiling panel above the main desk (on by default: someone works late)",
+   "sfx": {
+    "up": "click",
+    "down": "click"
+   }
+  },
+  "lampu-kantor": {
+   "default": 0,
+   "doc": "all other ceiling panels (0 = switched off for the night, 1 = office hours)",
+   "sfx": {
+    "up": "click",
+    "down": "click"
+   }
+  },
+  "layar-meja": {
+   "default": 1,
+   "doc": "light of the main desk's monitor (0 = standby)"
+  },
+  "lampu-tl": {
+   "default": 1,
+   "doc": "the old tube above the printer corner (it flickers)"
+  },
+  "printer-nyala": {
+   "default": 0,
+   "doc": "printer wakes up: light from its panel",
+   "sfx": {
+    "up": "machine"
+   }
+  },
+  "layar-cctv": {
+   "default": 0,
+   "doc": "CCTV monitor light",
+   "sfx": {
+    "up": "static"
+   }
+  }
+ },
+ "places": {
+  "kantor": {
+   "doc": "the whole open-plan floor seen from the west end: rows of desks, the main desk island, the printer at the far east end",
+   "kind": "interior",
+   "rooms": [
+    "kantor"
+   ],
+   "view": "printer",
+   "ambience": "room",
+   "surface": "tile",
+   "pois": {
+    "kantor-gelap": [
+     -3.2,
+     1,
+     0.8
+    ]
+   },
+   "establish": [
+    0,
+    0.6,
+    -1.5,
+    5.87,
+    1.67,
+    -1.973
+   ],
+   "marks": {
+    "lorong": {
+     "at": [
+      4.7,
+      1.15
+     ],
+     "yaw": 3.1416,
+     "doc": "at the east end of the floor between the desk rows, facing the printer corner"
+    },
+    "jendela": {
+     "at": [
+      -2.9,
+      -4.1
+     ],
+     "yaw": 3.1416,
+     "doc": "at the north windows, looking out at the city"
+    }
+   }
+  },
+  "cctv": {
+   "doc": "the printer corner as the wall CCTV camera sees it (fixed high wide angle from the north-west) — for 'caught on camera' moments",
+   "kind": "interior",
+   "rooms": [
+    "kantor"
+   ],
+   "area": [
+    1,
+    -5,
+    6,
+    1.2
+   ],
+   "view": "printer",
+   "ambience": "room",
+   "surface": "tile",
+   "marks": {
+    "belakang-printer": {
+     "at": [
+      4.9,
+      -2.55
+     ],
+     "yaw": -2.876,
+     "doc": "a step behind someone at the printer, facing their back"
+    },
+    "dekat-printer": {
+     "at": [
+      4.8,
+      -3.05
+     ],
+     "yaw": -2.82,
+     "doc": "right behind someone at the printer, facing their back"
+    }
+   },
+   "pois": {
+    "cctv-fokus": [
+     4.2,
+     1,
+     -3.3
+    ]
+   },
+   "establish": [
+    4,
+    1,
+    -3.2,
+    2.693,
+    3.24,
+    -2.268
+   ]
+  },
+  "pojok-printer": {
+   "doc": "the east end of the floor: the main desk, the printer corner (printer, CCTV monitor, wall clock), the glass door of the meeting room",
+   "kind": "interior",
+   "rooms": [
+    "kantor",
+    "ruang-rapat"
+   ],
+   "area": [
+    1,
+    -5,
+    10.5,
+    1.2
+   ],
+   "view": "printer",
+   "ambience": "room",
+   "surface": "tile",
+   "marks": {
+    "ambang-rapat": {
+     "at": [
+      7,
+      -2.85
+     ],
+     "yaw": -1.89,
+     "doc": "just inside the dark meeting room, behind the open door, facing the printer corner"
+    },
+    "printer-baca": {
+     "at": [
+      4.6,
+      -3.65
+     ],
+     "yaw": -1.9,
+     "doc": "in front of the printer, turned toward the room to read"
+    },
+    "printer-hadap-rapat": {
+     "at": [
+      4.6,
+      -3.65
+     ],
+     "yaw": 1.136,
+     "doc": "in front of the printer, turned toward the meeting-room door"
+    }
+   },
+   "establish": [
+    4.6,
+    1,
+    -4.3,
+    3.16,
+    1.1,
+    -1.399
+   ],
+   "pois": {
+    "kantor-gelap": [
+     -2.5,
+     1,
+     0
+    ],
+    "belakang-meja": [
+     4.95,
+     1.45,
+     -1.9
+    ],
+    "dalam-rapat": [
+     7.4,
+     1.4,
+     -2.9
+    ]
+   }
+  }
+ },
+ "fog": 0.12,
+ "ambient": "#7c8aa6"
+}

@@ -1,0 +1,4 @@
+Taruh lagu latar milikmu sendiri di folder ini dengan nama latar.mp3 (atau latar.wav / latar.m4a).
+Kalau berkas itu ada, film memakainya sebagai musik latar (dikecilkan saat narator bicara, penuh di jeda).
+Kalau tidak ada, dipakai musik bawaan buatan kode.
+Folder ini sengaja kosong: tidak ada lagu orang lain yang ikut dibundel. Pakai hanya lagu yang kamu punya izinnya.

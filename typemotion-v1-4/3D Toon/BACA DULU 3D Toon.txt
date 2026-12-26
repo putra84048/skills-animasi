@@ -1,0 +1,77 @@
+3D TOON (bagian dari paket TypeMotion)
+Skill Claude Code untuk mengubah naskah menjadi video cerita vertikal: set 3D bertekstur,
+tokoh 2D yang berakting, cahaya, kamera, caption, dan suara.
+
+Skill ini hanya mengurus animasi dan visual.
+Ide cerita, naskah, dan format konten kamu buat sendiri.
+
+
+SUDAH TERPASANG
+Skill 3D Toon (namanya toon-3d-reels) ikut terpasang waktu kamu menjalankan
+PASANG-Windows.bat atau PASANG-Mac.command dari paket TypeMotion.
+Tidak perlu pemasang lain.
+
+Kelas video menyebut file "Pasang.bat". Di paket TypeMotion, file itu sudah
+digantikan oleh PASANG-Windows.bat (Windows) dan PASANG-Mac.command (Mac).
+Jadi pelajaran 02 dan 03 boleh dilewati.
+
+
+ISI FOLDER INI
+- Modul PDF: e-book yang dipecah menjadi file pendek per bab.
+    Panduan Windows  (mulai dari sini kalau pakai Windows)
+    Panduan Mac      (mulai dari sini kalau pakai Mac)
+    Rujukan Lengkap  (penjelasan mendalam, bab 17 khusus Mac)
+- Daftar Pelajaran Kelas Video.txt: urutan 18 video beserta nomor modulnya.
+
+KELAS VIDEO
+Ada 18 video pelajaran pendek, sekitar satu setengah menit per video. Unduh dari
+halaman unduhan pesananmu (link-nya ada di email), dalam dua file:
+Kelas Video 1 (pelajaran 00-08) dan Kelas Video 2 (pelajaran 09-17).
+
+
+YANG PERLU DISIAPKAN
+- Akun Claude yang bisa memakai Claude Code. Video 3D Toon memakai kuota cukup banyak.
+- Komputer yang cukup kuat untuk render. Disarankan RAM 16 GB atau lebih.
+- Node.js (versi LTS) dan ffmpeg. Dua-duanya gratis, dan pemasang TypeMotion sudah menawarkannya.
+- Akun ElevenLabs sendiri untuk suara. Baru dibutuhkan saat merekam suara, tidak perlu untuk mencoba.
+  Pastikan paketnya mengizinkan pemakaian komersial.
+- Remotion gratis untuk individu dan perusahaan sampai 3 karyawan.
+  Di atas itu, kamu perlu Company License dari Remotion.
+
+
+MULAI
+1. Buat folder kosong untuk kerja, misalnya C:\reels (Windows) atau folder reels di Mac.
+2. Buka aplikasi Claude, klik tab Code, pilih folder itu, lalu mulai sesi baru.
+3. Tempel kalimat ini:
+
+   Pakai 3D Toon (skill toon-3d-reels). Cek Node.js dan ffmpeg di komputer saya, lalu buat project uji dan tunjukkan satu gambar hasilnya. Jangan render video dulu.
+
+
+MENGISI API KEY ELEVENLABS
+Jalankan perintah ini di terminal kamu sendiri, dari dalam folder project:
+
+   node scripts/set-key.mjs
+
+Jangan pernah menempelkan API key ke chat Claude.
+
+
+VIDEO PERTAMA
+Bilang ke Claude:
+
+   Saya punya naskah ini dan mau jadikan video 3D Toon.
+
+Sebelum membuat setiap video, Claude akan bertanya dulu soal gaya videonya:
+tampilan, font, warna caption, tempat, cahaya, tokoh, suara, dan panjang video. Setelah itu tempel naskahmu.
+Selalu tonton hasil uji singkatnya sebelum render penuh.
+
+Mau coba dulu tanpa bayar suara? Bilang ke Claude:
+
+   Pakai 3D Toon. Buat dulu gambar dan pilot tanpa suara: pakai voice silent dan perkiraan panjang tiap baris. Rekam suara nanti setelah saya puas.
+
+
+HAL YANG PERLU DIKETAHUI
+- Hasil tiap video berbeda dan tetap perlu kamu periksa.
+- Daftar kekurangan yang masih ada tertulis di references/known-gaps.md di dalam skill.
+- Tidak ada jaminan jumlah views atau pengikut.
+- Lisensi sama dengan TypeMotion: boleh dipakai untuk konten sendiri dan klien,
+  tidak boleh dibagikan atau dijual ulang.

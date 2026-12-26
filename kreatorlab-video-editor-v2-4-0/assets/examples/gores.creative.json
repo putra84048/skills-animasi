@@ -1,0 +1,113 @@
+{
+  "_note": "GORES sample, timothy.mp4 section on the small fire inside ('di dalam hati kecil lo, api ... belum mati ... api itu kecil, tapi dia ketakutan ... tambah kecil ... disiremin ... itu bukan motivasi ... bukti terhadap diri lo sendiri ... apinya makin gede pelan-pelan ... belajar, coba lagi').",
+  "style": "gores",
+  "concept": {
+    "idea": "the small fire from childhood is still alive; motivation cannot grow it, only proof to yourself can, slowly",
+    "signature": "the black board: one chalk line under the speaker becomes a small flame, trembles, flares up, shrinks and turns into a drop of water"
+  },
+  "remove_words": [
+    [
+      22,
+      22
+    ]
+  ],
+  "emphasize": [
+    21,
+    57,
+    83,
+    106
+  ],
+  "end_hold": 1.2,
+  "overlays": [
+    {
+      "type": "Gores",
+      "start": "w:3-0.1",
+      "end": "w:21e+0.3",
+      "shape": "hati",
+      "at": "w:4",
+      "text": "hati kecil",
+      "textAt": "w:4",
+      "text2": "belum mati",
+      "text2At": "w:20",
+      "shape2": "api",
+      "shape2At": "w:7"
+    },
+    {
+      "type": "GarisPage",
+      "start": "w:23-0.1",
+      "end": "w:54e+0.3",
+      "signature": true,
+      "items": [
+        {
+          "shape": "apiKecil",
+          "text": "api itu kecil",
+          "at": "w:24"
+        },
+        {
+          "shape": "apiKecil",
+          "text": "ketakutan",
+          "at": "w:29",
+          "tremble": true
+        },
+        {
+          "shape": "apiBesar",
+          "text": "gede",
+          "at": "w:42"
+        },
+        {
+          "shape": "apiKecil",
+          "text": "tambah kecil",
+          "at": "w:45"
+        },
+        {
+          "shape": "tetes",
+          "text": "disiremin",
+          "at": "w:52"
+        }
+      ]
+    },
+    {
+      "type": "Coret",
+      "start": "w:65-0.1",
+      "end": "w:72e+0.3",
+      "kicker": "bukan",
+      "kickerAt": "w:66",
+      "text": "motivasi",
+      "at": "w:67",
+      "strikeAt": "w:69"
+    },
+    {
+      "type": "Bukti",
+      "start": "w:94-0.2",
+      "end": "w:100e+0.4",
+      "text": "bukti",
+      "at": "w:96",
+      "text2": "diri lo sendiri",
+      "text2At": "w:98"
+    },
+    {
+      "type": "Gores",
+      "start": "w:107-0.2",
+      "end": "w:112e+0.3",
+      "shape": "apiKecil",
+      "at": "w:108",
+      "text": "makin gede",
+      "textAt": "w:109",
+      "shape2": "apiBesar",
+      "shape2At": "w:110",
+      "layout": "left"
+    },
+    {
+      "type": "Gores",
+      "start": "w:115-0.1",
+      "end": "w:128e+1.0",
+      "shape": "naik",
+      "at": "w:115",
+      "text": "belajar",
+      "textAt": "w:123",
+      "text2": "coba lagi",
+      "text2At": "w:127",
+      "layout": "right"
+    }
+  ]
+}

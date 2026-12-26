@@ -1,0 +1,7 @@
+{
+  "engine": "toon-blender",
+  "title": "Sample: the last cookie",
+  "scenes": ["s01"],
+  "end": 3.6,
+  "settings": { "format": "portrait" }
+}

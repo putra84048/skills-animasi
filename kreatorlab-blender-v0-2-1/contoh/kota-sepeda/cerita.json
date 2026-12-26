@@ -1,0 +1,32 @@
+{
+  "judul": "kota-sepeda",
+  "kata_per_detik": 3.8,
+  "teriak": "HUSS!",
+  "denyut": 0.3197,
+  "geser": 0.155,
+  "kilat_di_jeda": [
+    3
+  ],
+  "bagian": [
+    {
+      "teks": "In this town, everyone's stuck in their car, except me.",
+      "jeda": 3
+    },
+    {
+      "teks": "You see, the baker drives to the bakery. The mailman drives to the mailbox. Grandma drives to her own garden. Nobody walks anymore. Even the sidewalks got lonely. Only me, alone on my bike. Five hundred laps before school.",
+      "jeda": 3
+    },
+    {
+      "teks": "My friend said, bro, in a car you don't even sweat. I said,",
+      "jeda": 3
+    },
+    {
+      "teks": "Then one morning, the gas ran out. Every car stopped. The whole town was late. So I rang my bell, and rode.",
+      "jeda": 3
+    },
+    {
+      "teks": "The baker hopped on. The mailman hopped on. Grandma grabbed the back seat. Now in this town, everyone's pedaling, except me. I'm steering.",
+      "jeda": 6
+    }
+  ]
+}

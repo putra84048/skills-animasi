@@ -1,0 +1,100 @@
+========================================================
+  DUKUN.VIRAL HP - TUTORIAL PASANG
+========================================================
+
+APA INI
+-------
+Aplikasi Android "Dukun.Viral HP": bikin video faceless langsung dari HP
+(Animasi bergerak: Boneka / Stickman / Pixel). Versi aslinya Rp 177.000,
+lisensi terpisah dari versi PC. Ini versi yang kunci lisensinya sudah
+dibuka, jadi nggak perlu kode DVA- lagi.
+
+
+YANG BUTUH
+----------
+- Android 8 ke atas, RAM 4 GB ke atas (uji di realme C17 6 GB lancar)
+- Ruang kosong 1 GB
+- Internet (naskah & suara)
+- Akun Google buat API key Gemini gratis
+
+
+LANGKAH 1 - IZINKAN PEMASANGAN DARI LUAR PLAY STORE
+---------------------------------------------------
+Buka: Setelan -> Aplikasi -> Akses khusus -> Instal aplikasi tidak dikenal
+Aktifkan untuk aplikasi yang kamu pakai buat buka file (Chrome / Files /
+File Manager).
+
+Cara cepat: klik APK-nya, nanti HP sendiri yang menawarkan, pilih Izinkan.
+
+
+LANGKAH 2 - PASANG APK
+----------------------
+Kalau di HP kamu SUDAH pernah ada Dukun.Viral versi asli/beli:
+   HAPUS DULU aplikasi lamanya. Tanda tangannya beda, jadi nggak bisa
+   ditumpuk. Data proyek lama ikut hilang.
+
+Lalu klik:  DukunViral-HP-0.3.5-mod.apk
+Kalau muncul "Play Protect tidak mengenali aplikasi ini":
+   pilih "Instal tetap" / "Tetap pasang".
+Kalau muncul "Aplikasi diblokir":
+   pilih "Setelan" -> "Izinkan dari sumber ini" -> kembali -> Instal.
+
+
+LANGKAH 3 - BUKA APLIKASI
+-------------------------
+Layar "masukkan kode lisensi" TIDAK muncul. Kalau masih muncul, berarti
+yang kepasang masih APK asli - hapus, pasang ulang file -mod.apk ini.
+
+
+LANGKAH 4 - ISI GEMINI API KEY (gratis)
+---------------------------------------
+1. Buka:  https://aistudio.google.com/apikey
+2. Login akun Google -> "Create API key" -> copy (mulai AIza...)
+3. Tempel di aplikasi -> Simpan
+Satu key per orang, jangan patungan.
+
+
+LANGKAH 5 - COBA VIDEO PERTAMA
+------------------------------
+1. Pilih "Animasi bergerak" (jangan "Konten adegan" dulu, lihat catatan)
+2. Pilih gaya: Boneka / Stickman / Pixel
+3. Ketik judul, durasi 1 menit
+4. Pilih suara narator -> Buat
+5. Hasilnya tersimpan di Galeri, folder DukunViral
+
+
+CATATAN PENTING - APA YANG JALAN & APA YANG NGGAK
+-------------------------------------------------
+JALAN:
+- Animasi bergerak semua gaya (Boneka, Stickman, Pixel)
+- Naskah otomatis + naskah sendiri
+- Semua suara narator AI (Indonesia / Inggris / Jawa / Sunda)
+- Subtitle, musik, efek suara, watermark
+- Karakter Saya, thumbnail, 9:16 & 16:9
+
+NGGAK JALAN (karena kuncinya di server penjual):
+- "Konten adegan" (gaya Vektor) -> butuh perpustakaan gambar 430 MB yang
+  dienkripsi AES-256. Tombol unduhnya ada di Pengaturan, tapi kuncinya
+  cuma dikirim server ke kode DVA- yang aktif. Jadi mode ini mati.
+- Suara Kreator (K-01) -> model suaranya juga dienkripsi.
+- AI cadangan lewat server lisensi.
+
+Kalau butuh Konten adegan (gaya Vektor), pakai versi PC - di PC mode itu
+jalan penuh.
+
+
+KALAU MACET
+-----------
+| Masalah | Solusi |
+|---|---|
+| "Aplikasi tidak terpasang" | Sudah ada versi lain di HP. Hapus dulu Dukun.Viral lama |
+| "Paket rusak / corrupt" | File kepotong waktu download. Cek SHA-256, unduh ulang |
+| Play Protect blokir | Instal tetap / matikan Play Protect sementara |
+| Masih minta kode lisensi | Yang kepasang APK asli. Pasang -mod.apk |
+| Video gagal di tengah | Kuota Gemini habis (pulih ~14-15 WIB) atau internet putus |
+| Aplikasi keluar sendiri | RAM kekurangan. Tutup aplikasi lain, coba durasi 1 menit |
+| Suara Kreator minta kunci | Memang terkunci, pakai suara narator biasa |
+
+SHA-256 file APK ini:
+9dbbda4dc82c67f4b6f09218cbf42224d0b513900a603196113dba238df71627
+(versi asli dari GitHub: 7ad63ef3eaa02ab2a16d6963a568136cb1c1d551aa9c5b6376fb8445cafb80fb)

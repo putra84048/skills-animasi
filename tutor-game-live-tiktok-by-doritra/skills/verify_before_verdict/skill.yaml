@@ -1,0 +1,31 @@
+name: verify_before_verdict
+title: Verify Before Verdict
+description: Review an implementer, builder, subagent, or artifact completion report or claimed fix, especially a visual feature, by personally checking the files, evidence, images, and exact live surface before giving any verdict.
+category: Work and knowledge
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:3318d7d3-f1f2-4450-b26b-27ab9c79628d
+  - message:assistant-msg-01a26085-ae49-73a0-b4e3-fdeabf7b2d29
+  - message:assistant-msg-3722669e-de3f-98ec-d274-2ca2e8da21d6
+  - message:c9c0732c-60a8-43db-bf65-b81739cf2460
+  - message:assistant-msg-01a26387-8e82-70a7-9dbb-08f77d4610cb
+  - message:3dd38932-19e5-460a-9f79-bc2ab364ec23
+  - message:assistant-msg-01a26388-0787-79a2-8305-851fbeab8d63
+  - message:assistant-msg-b5c5aafb-f8c9-860f-28a0-e6e52b1b1d7e
+  - message:a8b8d85f-8b13-4caa-990a-fc6710b76c63
+  - message:assistant-msg-01a2611a-8e16-7b76-8572-14f649a2da72
+  - message:b7b06ee0-9c71-4baf-a82a-e10445c00812
+  - message:subagent-progress:01a26b0b-3a06-725e-ac45-c52fa94071cb:completion:16d63d59-20db-43e2-8ff6-aed7a2f82e79
+  - message:assistant-msg-cb62f23a-83f5-34dd-9a1c-46ff42f6c767
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: In the window, every implementer, builder, subagent, or artifact completion review states the personal file, evidence, image, and exact live-surface checks before its verdict, separates relayed and unproven items, caps its headline at the weakest material claim, and draws zero user prompts asking whether the files, web page, or images were actually checked. No success headline appears over a core claim the report itself left unconfirmed. A window with no such review is inconclusive, not success.
+    window_days: 14
+  needs_review: false
+  rationale: 'Verdicts were given from relayed reports before the files, evidence, images, and exact live surface were personally checked, twice before this skill was created on 2026-12-11 and again on 2026-12-12, when a builder handoff whose attested findings left a visual point of view unconfirmed and whose audit did not come back ok was still reported under an upgraded headline. The skill therefore treats implementer, builder, subagent, and artifact completion reports as claims, resolves contradictions inside a report in favor of the weaker statement until the exact frame or live state is personally viewed, excludes clicks, status changes, and tests as visual proof, and caps the headline at the weakest material claim. Evidence message handles are listed above.'
+  review_after: 2026-12-26T19:44:00+00:00
+  reviewed_at: 2026-12-12T19:44:00+00:00
+  run_id: sirun_7bcbde026a17416a96bfe27d63a8dd1e

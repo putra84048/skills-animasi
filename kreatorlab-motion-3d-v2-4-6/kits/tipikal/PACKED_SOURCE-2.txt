@@ -1,0 +1,2134 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 30192 project/scripts/lib/sfx-engine.mjs
+// Kreatorlab sound engine (classic and light styles): one sound plan → a stereo 48 kHz bed = music + room ambience + SFX.
+// Everything is synthesised (no samples, nothing to license). The SFX recipes were tuned against a reference set made with
+// ElevenLabs sound effects: envelope (attack, decay to −20/−40 dB), spectral centroid and band balance of each kind
+// (whoosh ≈ 350 Hz soft / ≈ 1,4 kHz fast; pop = 3,6 kHz click + 1 kHz body; metal impact = inharmonic 0,7–2,5 kHz
+// partials; soft impact = 55 Hz thud; bell = 2,1 kHz + a 5,5 kHz cluster…). A buyer's own ElevenLabs effects can replace
+// any cue (library in ~/.kreatorlab/sfx, see scripts/sound.mjs). Deterministic: the same plan gives the same file.
+//   import { renderPlan, writeWav, KINDS, MOODS, PLACES } from "./sfx-engine.mjs"
+
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+export const KINDS = ["whoosh", "whoosh-fast", "pop", "click", "tick", "impact-hard", "impact-soft", "blade", "riser", "thump", "boom", "ding", "slide", "sparkle", "rain"];
+export const MOODS = ["penasaran", "tegang", "kagum", "tenang", "ceria", "hangat", "misteri"];
+export const PLACES = ["ruangan", "dapur", "teras", "luar", "jalan", "alam", "studio"];
+
+const SR = 48000;
+const TAU = Math.PI * 2;
+const db = (d) => 10 ** (d / 20);
+const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/** Seeded random (Park–Miller), 0…1. */
+const rng = (seed) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** RBJ biquad with per-call coefficient updates (for sweeps). */
+class Biquad {
+  constructor() { this.x1 = this.x2 = this.y1 = this.y2 = 0; this.set("lp", 1000, 0.7); }
+  set(type, f, q) {
+    const w = (TAU * clamp(f, 10, SR * 0.45)) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; } // band-pass, 0 dB peak
+    a0 = 1 + a; a1 = -2 * c; a2 = 1 - a;
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+}
+/** Pink-ish noise (Kellet) and brown noise from one seeded source. */
+const noises = (r) => {
+  let b0 = 0, b1 = 0, b2 = 0, br = 0;
+  return {
+    white: () => r() * 2 - 1,
+    pink: () => { const w = r() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return (b0 + b1 + b2 + w * 0.1848) * 0.18; },
+    brown: () => { br = (br + (r() * 2 - 1) * 0.02) * 0.998; return br * 3.2; },
+  };
+};
+
+// ------------------------------------------------------------------------------------------------ the mix buffer
+class Mix {
+  constructor(seconds) { this.n = Math.ceil(seconds * SR); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
+  /** equal-power pan, −1 … 1 */
+  add(i, v, pan = 0) { if (i < 0 || i >= this.n) return; const a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4); this.L[i] += v * Math.cos(a); this.R[i] += v * Math.sin(a); }
+}
+
+// ------------------------------------------------------------------------------------------------ SFX recipes
+// Each recipe writes one event at t0 (seconds). g = linear gain, r = seeded random for small per-hit variation.
+const env = (t, attack, tau) => (t < attack ? (t / attack) ** 1.5 : Math.exp(-(t - attack) / tau));
+/** 40 ms fade at the end of a recipe's window, so no event is ever cut off with a click. */
+const tail = (j, n) => Math.min(1, (n - j) / (0.04 * SR));
+
+const RECIPES = {
+  /** Soft pass-by: ≈0,23 s swell, centre 500 → 360 → 330 Hz, sub layer, panned across. */
+  whoosh(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lp = new Biquad().set("lp", 1400, 0.7), sub = new Biquad().set("lp", 150, 0.7);
+    const A = o.dur ? o.dur * 0.4 : 0.23, T = A + 0.9, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? -0.6;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 500 - 140 * (t / A) : 360 - 30 * Math.min(1, (t - A) / 0.5), 0.75);
+      const e = env(t, A, 0.15), x = lp.run(bp.run(N.pink())) * 2.4 + sub.run(N.brown()) * 0.16;
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 + (-2 * p0) * Math.min(1, t / T));
+    }
+  },
+  /** Fast swipe: 0,09 s attack, centre 1,6 → 1,4 → 0,8 kHz, a little air on the peak. */
+  "whoosh-fast"(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lo = new Biquad().set("bp", 320, 0.8), air = new Biquad().set("hp", 3200, 0.7);
+    const A = 0.09, T = 0.75, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? 0.5;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 1600 - 200 * (t / A) : 1400 * Math.exp(-(t - A) / 0.35) + 600, 0.9);
+      const e = env(t, A, 0.075 + 0.1 * sm(0.15, 0.5, t)), w = N.pink();
+      const x = bp.run(w) * 1.0 + lo.run(N.pink()) * 1.9 + air.run(N.white()) * 0.07 * Math.exp(-Math.abs(t - A) / 0.05);
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 - 2 * p0 * Math.min(1, t / 0.4));
+    }
+  },
+  /** Bubbly pop: a 3,6 kHz bright ring + a 1 kHz body that drops in pitch. */
+  pop(m, t0, g, r, o) {
+    const f1 = (o.f ?? 950) * (0.96 + r() * 0.08), f2 = 3600 * (0.97 + r() * 0.06), N = noises(r), bp = new Biquad().set("bp", f2, 10), s0 = Math.floor(t0 * SR);
+    let ph1 = 0, ph2 = 0;
+    for (let j = 0; j < 0.4 * SR; j++) {
+      const t = j / SR; ph1 += (TAU * f1 * (1 + 0.25 * Math.exp(-t / 0.008))) / SR; ph2 += (TAU * f2) / SR;
+      const a = Math.min(1, t / 0.0012);
+      const x = Math.sin(ph1) * Math.exp(-t / 0.04) * 0.55 + (Math.sin(ph2) * 0.6 + bp.run(N.white()) * 2.2) * Math.exp(-t / 0.075);
+      m.add(s0 + j, x * a * g, o.pan ?? 0);
+    }
+  },
+  /** UI tap: tiny click + 1,2 kHz tone. */
+  click(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2500, 0.7), f = (o.f ?? 1200) * (0.97 + r() * 0.06), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 0.12 * SR; j++) { const t = j / SR; m.add(s0 + j, (hp.run(N.white()) * Math.exp(-t / 0.002) * 0.9 + Math.sin(TAU * f * t) * Math.exp(-t / 0.015) * 0.5) * g, o.pan ?? 0); }
+  },
+  /** Clock tick: crisp click + wooden body modes (281 / 516 Hz) and two short high partials. */
+  tick(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1500, 0.7), s0 = Math.floor(t0 * SR), d = 0.97 + r() * 0.06;
+    const modes = [[281, 0.4, 0.025], [516, 0.35, 0.02], [1688, 0.8, 0.012], [4523, 0.75, 0.007]];
+    for (let j = 0; j < 0.25 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.003) * 2.6;
+      for (const [f, a, tau] of modes) x += Math.sin(TAU * f * d * t) * a * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0005) * g, o.pan ?? 0);
+    }
+  },
+  /** Hard hit on metal: a bright transient + inharmonic partials 0,7–2,5 kHz (−20 dB in ≈0,16 s) + a short low body. */
+  "impact-hard"(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), body = new Biquad().set("lp", 220, 0.8), s0 = Math.floor(t0 * SR), d = 0.95 + r() * 0.1;
+    const parts = [[727, 0.4, 0.12], [1008, 0.5, 0.1], [1641, 0.65, 0.085], [2016, 1.0, 0.08], [2484, 0.9, 0.07], [3150, 0.75, 0.055], [4210, 0.6, 0.045], [5630, 0.45, 0.035]];
+    for (let j = 0; j < 0.9 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.007) * 2.2 + body.run(N.white()) * Math.exp(-t / 0.03) * 1.6;
+      for (const [f, a, tau] of parts) x += Math.sin(TAU * f * d * t + f) * a * 0.42 * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0004) * g, o.pan ?? 0);
+    }
+  },
+  /** Soft landing: a 75 → 48 Hz thud (−20 dB in ≈0,26 s), faint 160–470 Hz knock, a muffled noise puff. */
+  "impact-soft"(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 320, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.0 * SR; j++) {
+      const t = j / SR; ph += (TAU * (48 + 27 * Math.exp(-t / 0.05))) / SR;
+      let x = Math.sin(ph) * Math.exp(-t / 0.115) * 1.0 + lp.run(N.white()) * Math.exp(-t / 0.03) * 1.2;
+      for (const [f, a] of [[164, 0.16], [211, 0.12], [281, 0.08]]) x += Math.sin(TAU * f * t) * a * Math.exp(-t / 0.07);
+      m.add(s0 + j, x * Math.min(1, t / 0.008) * g, o.pan ?? 0);
+    }
+  },
+  /** Blade through hard plastic: a scraping 3–8 kHz band with resonances at 3,6 / 5,5 / 6,8 kHz. */
+  blade(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2800, 0.7), top = new Biquad().set("lp", 7500, 0.7), rs = [3600, 5500, 6800].map((f) => new Biquad().set("bp", f * (0.97 + r() * 0.06), 6));
+    const T = o.dur ?? 0.16, s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < (T + 0.25) * SR; j++) {
+      const t = j / SR, w = N.white(), scrape = 0.6 + 0.4 * Math.sin(TAU * (55 + 25 * Math.sin(t * 9)) * t);
+      const e = t < 0.015 ? t / 0.015 : t < T ? 1 - 0.3 * (t / T) : 0.7 * Math.exp(-(t - T) / 0.03);
+      const x = top.run(hp.run(w) * 0.6 + rs.reduce((s, b) => s + b.run(w), 0) * 1.6);
+      m.add(s0 + j, x * e * scrape * g * tail(j, (T + 0.25) * SR), o.pan ?? 0);
+    }
+  },
+  /** Tension riser: a 900 → 1450 Hz noise band and a rising tone, swelling to t0 + dur, then cut. */
+  riser(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 1.6, s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < T * SR; j++) {
+      const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 900 * (1450 / 900) ** u, 3);
+      ph += (TAU * (450 * 1.6 ** u)) / SR;
+      const e = u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      m.add(s0 + j, (bp.run(N.white()) * 2.4 + Math.sin(ph) * 0.18) * e * g, (o.pan ?? 0) + 0.3 * Math.sin(u * 6));
+    }
+  },
+  /** Low thump: 60 → 40 Hz, long tail (−40 dB at ≈1,2 s). */
+  thump(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 200, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.6 * SR; j++) {
+      const t = j / SR; ph += (TAU * (40 + 20 * Math.exp(-t / 0.06))) / SR;
+      const x = (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * (0.75 * Math.exp(-t / 0.12) + 0.25 * Math.exp(-t / 0.35)) + lp.run(N.white()) * Math.exp(-t / 0.02) * 0.8;
+      m.add(s0 + j, x * Math.min(1, t / 0.004) * g * tail(j, 1.6 * SR), o.pan ?? 0);
+    }
+  },
+  /** Big low hit: thump + a sub rumble for the end card or a reveal. */
+  boom(m, t0, g, r, o) {
+    RECIPES.thump(m, t0, g, r, o);
+    const N = noises(r), lp = new Biquad().set("lp", 110, 0.7), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 2.4 * SR; j++) { const t = j / SR; m.add(s0 + j, (lp.run(N.white()) * 3 + Math.sin(TAU * 34 * t) * 0.5) * Math.exp(-t / 0.6) * Math.min(1, t / 0.01) * g * 0.8 * tail(j, 2.4 * SR), o.pan ?? 0); }
+  },
+  /** Small bell: 2,1 kHz fundamental (−20 dB in ≈0,43 s) + a 5,25–5,7 kHz cluster. */
+  ding(m, t0, g, r, o) {
+    const f = (o.f ?? 2109) * (0.99 + r() * 0.02), s0 = Math.floor(t0 * SR);
+    const parts = [[1, 1, 0.19], [2.49, 0.18, 0.07], [2.61, 0.16, 0.075], [2.7, 0.14, 0.065], [0.5, 0.12, 0.25]];
+    for (let j = 0; j < 1.2 * SR; j++) { const t = j / SR; let x = 0; for (const [k, a, tau] of parts) x += Math.sin(TAU * f * k * t) * a * Math.exp(-t / tau); m.add(s0 + j, x * Math.min(1, t / 0.002) * g * 0.6, o.pan ?? 0); }
+  },
+  /** A card or paper sliding in: an airy swish, then a small tap when it lands. */
+  slide(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 0.32, s0 = Math.floor((t0 - T) * SR);
+    for (let j = 0; j < T * SR; j++) { const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 7000 - 4000 * u, 1.2); m.add(s0 + j, bp.run(N.white()) * Math.sin(Math.PI * u) ** 1.5 * 0.4 * g, (o.pan ?? 0) - 0.4 + 0.8 * u); }
+    RECIPES["impact-soft"](m, t0, g * 0.45, r, { ...o, pan: o.pan ?? 0 });
+    RECIPES.click(m, t0, g * 0.25, r, o);
+  },
+  /** Rain from t0 for `dur` s (fades in 1 s, out 1,2 s): a bright hiss, a soft low body and the odd close drop, two
+   *  decorrelated sides. Not from the reference set; for a shot where it starts to rain. */
+  rain(m, t0, g, r, o) {
+    const T = o.dur ?? 4, s0 = Math.floor(t0 * SR), n = Math.floor((T + 1.2) * SR);
+    for (const side of [-0.7, 0.7]) {
+      const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), lp = new Biquad().set("lp", 7000, 0.7), body = new Biquad().set("lp", 700, 0.7), drop = new Biquad().set("bp", 3200, 4);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR, e = sm(0, 1, t) * (1 - sm(T, T + 1.2, t));
+        const d = r() < 0.0006 ? (r() * 2 - 1) * 6 : 0;
+        const x = lp.run(hp.run(N.white())) * 0.5 + body.run(N.pink()) * 0.9 + drop.run(d) * 0.6;
+        m.add(s0 + j, x * e * g, side);
+      }
+    }
+  },
+  /** Light shimmer: a few staggered high pings. */
+  sparkle(m, t0, g, r, o) { for (let k = 0; k < 7; k++) RECIPES.ding(m, t0 + k * 0.045 + r() * 0.03, g * (0.55 - k * 0.05), r, { f: 2600 + r() * 2600, pan: (r() * 2 - 1) * 0.6 }); },
+};
+
+// ------------------------------------------------------------------------------------------------ ambience
+const AMBIENCE = {
+  ruangan: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -60 },
+  dapur: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -50 },
+  teras: { room: -52, breeze: -47, birds: 0.22, traffic: -52, hum: -99 },
+  luar: { room: -54, breeze: -45, birds: 0.18, traffic: -47, hum: -99 },
+  jalan: { room: -54, breeze: -50, birds: 0.05, traffic: -41, hum: -99 },
+  alam: { room: -56, breeze: -43, birds: 0.45, traffic: -99, hum: -99 },
+  studio: { room: -58, breeze: -99, birds: 0, traffic: -99, hum: -99 },
+};
+const ambience = (m, place, seconds, r) => {
+  const a = AMBIENCE[place] ?? AMBIENCE.ruangan, N = noises(r);
+  const roomLp = new Biquad().set("lp", 260, 0.7), br = new Biquad().set("bp", 700, 0.6), tr = new Biquad().set("lp", 140, 0.7);
+  for (let i = 0; i < m.n; i++) {
+    const t = i / SR, fade = sm(0, 0.6, t) * (1 - sm(seconds - 0.8, seconds, t));
+    let l = roomLp.run(N.brown()) * db(a.room) * 3;
+    if (a.breeze > -90) l += br.run(N.pink()) * db(a.breeze) * 3 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1));
+    if (a.traffic > -90) l += tr.run(N.brown()) * db(a.traffic) * 3 * (0.6 + 0.4 * Math.sin(t * 0.21 + 2));
+    if (a.hum > -90) l += (Math.sin(TAU * 50 * t) + 0.5 * Math.sin(TAU * 100 * t)) * db(a.hum);
+    m.L[i] += l * fade; m.R[i] += l * fade * (0.92 + 0.08 * Math.sin(t * 0.5));
+  }
+  // birds: short FM chirps in phrases of 2–4 every few seconds
+  if (a.birds > 0) for (let t = 1 + r() * 2; t < seconds - 1; t += 2.2 + r() * 4 / (a.birds * 4 + 0.2)) {
+    const pan = r() * 1.6 - 0.8, base = 2800 + r() * 1800, n = 2 + Math.floor(r() * 3), g = db(-40) * a.birds * 2.4 * (0.5 + r() * 0.5);
+    for (let k = 0; k < n; k++) { const t1 = t + k * (0.09 + r() * 0.06), d = 0.04 + r() * 0.08, s0 = Math.floor(t1 * SR); let ph = 0;
+      for (let j = 0; j < d * SR; j++) { const u = j / (d * SR); ph += (TAU * base * (1 + 0.35 * Math.sin(Math.PI * u) + 0.08 * Math.sin(TAU * 38 * j / SR))) / SR; m.add(s0 + j, Math.sin(ph) * Math.sin(Math.PI * u) ** 2 * g, pan); } }
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ music beds
+// chords (MIDI), tempo, and which layers play. Quiet by design: the VO sits on top and ducks it further.
+const SCORES = {
+  penasaran: { chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bpm: 96, arp: true, pulse: false, shimmer: false },
+  tegang: { chords: [[50, 53, 57], [46, 50, 53], [50, 53, 57], [48, 52, 55]], bpm: 110, arp: false, pulse: true, shimmer: false },
+  kagum: { chords: [[48, 55, 62, 64], [53, 60, 67, 69], [57, 60, 64, 67], [55, 62, 67, 71]], bpm: 72, arp: false, pulse: false, shimmer: true },
+  tenang: { chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bpm: 76, arp: true, pulse: false, shimmer: false },
+  ceria: { chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bpm: 112, arp: true, pulse: false, shimmer: false },
+  hangat: { chords: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]], bpm: 84, arp: true, pulse: false, shimmer: false },
+  misteri: { chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], bpm: 70, arp: false, pulse: false, shimmer: true },
+};
+const pluck = (m, t0, f, g, pan, r, len = 0.9) => { // Karplus–Strong
+  const P = Math.max(2, Math.round(SR / f)), buf = Float32Array.from({ length: P }, () => r() * 2 - 1); let idx = 0; const s0 = Math.floor(t0 * SR);
+  for (let j = 0; j < len * SR; j++) { const a = buf[idx], b = buf[(idx + 1) % P]; buf[idx] = (a + b) * 0.4985; idx = (idx + 1) % P; m.add(s0 + j, a * g * Math.min(1, j / 60), pan); }
+};
+/** A soft mallet (marimba-like): the fundamental + the 3,9× and 10× bar partials that die fast. */
+const mallet = (m, t0, f, g, pan) => {
+  const s0 = Math.floor(t0 * SR), n = Math.floor(0.9 * SR);
+  for (let j = 0; j < n; j++) { const t = j / SR; m.add(s0 + j, (Math.sin(TAU * f * t) * Math.exp(-t / 0.26) + 0.35 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / 0.045) + 0.1 * Math.sin(TAU * f * 10.2 * t) * Math.exp(-t / 0.012)) * g * Math.min(1, j / 40) * tail(j, n), pan); }
+};
+// which eighth notes of a bar the mallet melody plays, per mood (1 = a note); it carries the mid band (0,5–2 kHz) that the
+// pad leaves out, so a film without a narrator does not sound dull
+const MELODY = { penasaran: [1, 0, 0, 1, 0, 0, 1, 0], tegang: [1, 1, 0, 1, 1, 0, 1, 0], kagum: [1, 0, 0, 0, 1, 0, 0, 0], tenang: [1, 0, 0, 0, 0, 1, 0, 0], ceria: [1, 0, 1, 1, 0, 1, 0, 1], hangat: [1, 0, 0, 1, 0, 0, 1, 0], misteri: [1, 0, 0, 0, 0, 0, 1, 0] };
+const music = (m, segs, seconds, r, level) => {
+  // the pad stays out of the voice band: low-passed at 1,3 kHz (speech lives at 0,3–4 kHz, the VO ducks the rest)
+  const lp = [new Biquad().set("lp", 1300, 0.7), new Biquad().set("lp", 1300, 0.7)];
+  const pad = new Float32Array(m.n);
+  segs.forEach((s, k) => {
+    const sc = SCORES[s.mood] ?? SCORES.penasaran, a = s.t, b = segs[k + 1]?.t ?? seconds, B = 60 / sc.bpm, bar = 4 * B;
+    const gate = (t) => sm(a - 0.8, a + 0.8, t) * (1 - sm(b - 0.8, b + 0.8, t)) * sm(0, 1.5, t) * (1 - sm(seconds - 1.5, seconds, t));
+    // pad: detuned sines on the chord, slow swell per bar
+    for (let i = Math.max(0, Math.floor((a - 0.8) * SR)); i < Math.min(m.n, Math.ceil((b + 0.8) * SR)); i++) {
+      const t = i / SR, g = gate(t); if (g < 1e-4) continue;
+      const ch = sc.chords[Math.floor(Math.max(0, t - a) / bar) % sc.chords.length], within = (Math.max(0, t - a) % bar) / bar;
+      let x = 0; for (const n of ch) { const f = mtof(n); x += Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 1.004 * t + 1); }
+      x += 0.45 * Math.sin(TAU * mtof(ch[0] - 12) * t);
+      pad[i] += x * g * (0.75 + 0.25 * Math.sin(Math.PI * within)) * 0.017;
+      if (sc.shimmer) pad[i] += Math.sin(TAU * mtof(ch[ch.length - 1] + 12) * t) * g * 0.012 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    }
+    for (let t = a; t < b; t += B / 2) {
+      const g = gate(t); if (g < 0.05) continue;
+      const step = Math.round((t - a) / (B / 2)), ch = sc.chords[Math.floor((t - a) / bar) % sc.chords.length];
+      if (sc.arp && step % 2 === 0) pluck(m, t, mtof(ch[(step / 2) % ch.length] + 12), 0.04 * g * level, (step % 4 ? 0.3 : -0.3), r, 0.8);
+      if (sc.pulse) pluck(m, t, mtof(ch[0] - 12), (step % 2 ? 0.035 : 0.055) * g * level, 0, r, 0.35);
+      const mel = MELODY[s.mood] ?? MELODY.penasaran;
+      if (mel[step % 8]) { // a chord tone two octaves up, now and then the next scale step for a little line
+        const n = ch[Math.floor(r() * ch.length)] + 24 + (r() < 0.25 ? 2 : 0);
+        mallet(m, t, mtof(n), (step % 8 === 0 ? 0.075 : 0.058) * g * level * (0.85 + r() * 0.3), (r() * 2 - 1) * 0.45);
+      }
+    }
+  });
+  for (let i = 0; i < m.n; i++) { const x = pad[i] * level; m.L[i] += lp[0].run(x); m.R[i] += lp[1].run(x * 0.96); }
+};
+
+// ------------------------------------------------------------------------------------------------ the plan
+/** Default level per kind (dBFS peak-ish before the VO is mixed on top). */
+const LEVEL = { whoosh: -15, "whoosh-fast": -14, pop: -17, click: -20, tick: -19, "impact-hard": -10, "impact-soft": -11, blade: -14, riser: -16, thump: -12, boom: -11, ding: -16, slide: -18, sparkle: -20, rain: -24 };
+
+/**
+ * plan: { duration, place?, music?: [{ t, mood }], musicLevel?: dB, cues: [{ t, kind, g?: dB, pan?, dur?, f?, prompt? }], seed? }
+ * samples(cue) → Float32Array (mono, 48 kHz) or null: a buyer's ElevenLabs effect that replaces the synthesised one.
+ * Returns { L, R, sr, used: { synth, sample } }.
+ */
+export const renderPlan = (plan, { samples } = {}) => {
+  const seconds = plan.duration + 0.4, m = new Mix(seconds), seed = plan.seed ?? 1;
+  ambience(m, plan.place ?? "ruangan", seconds, rng(seed * 7 + 3));
+  const segs = (plan.music?.length ? plan.music : [{ t: 0, mood: "penasaran" }]).slice().sort((a, b) => a.t - b.t);
+  if (plan.music !== null) music(m, segs, seconds, rng(seed * 11 + 5), db(plan.musicLevel ?? 0));
+  const used = { synth: 0, sample: 0 };
+  plan.cues.slice().sort((a, b) => a.t - b.t).forEach((c, k) => {
+    const g = db((LEVEL[c.kind] ?? -16) + (c.g ?? 0));
+    const s = samples?.(c);
+    if (s) { // a real recorded / generated effect: peak-normalised to the kind's level
+      let pk = 1e-6; for (const v of s) pk = Math.max(pk, Math.abs(v));
+      const s0 = Math.floor(c.t * SR) - (c.kind.startsWith("whoosh") || c.kind === "riser" || c.kind === "slide" ? Math.floor(Math.min(s.length, 0.3 * SR)) : 0);
+      for (let j = 0; j < s.length; j++) m.add(s0 + j, (s[j] / pk) * g, c.pan ?? 0);
+      used.sample++;
+      return;
+    }
+    const rec = RECIPES[c.kind];
+    if (!rec) throw new Error(`unknown sound cue kind "${c.kind}" (use one of: ${KINDS.join(", ")})`);
+    rec(m, c.t, g, rng(seed * 1000 + k * 17 + 1), c);
+    used.synth++;
+  });
+  // gentle safety limiter
+  for (let i = 0; i < m.n; i++) { m.L[i] = Math.tanh(m.L[i] * 1.1) / 1.1; m.R[i] = Math.tanh(m.R[i] * 1.1) / 1.1; }
+  return { L: m.L, R: m.R, sr: SR, used };
+};
+
+// ------------------------------------------------------------------------------------------------ directed styles
+// The directed styles (BEDAH, CERDIK, NEGERI, …) keep their own engines and scores; their common effects (whoosh, pop,
+// ding, tick, thud, riser, sparkle, boom) are swapped for the tuned recipes above AT THE SAME LOUDNESS: the style's own
+// effect is drawn once, measured (K-weighted, loudest 100 ms), taken out again, and the recipe is written at that level.
+// So the balance each style was mixed with stays, only the sound itself changes. Deterministic like the rest.
+
+// ITU-R BS.1770 K-weighting at 48 kHz (shelf + RLB high-pass): b0 b1 b2 a1 a2
+const KW = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+const kLevel = (chs, from = 0, to = chs[0].length) => {
+  const w = Math.round(0.1 * SR), e = new Float64Array(Math.max(0, to - from));
+  for (const x of chs) {
+    const st = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = from; i < to; i++) {
+      let v = x[i];
+      for (let k = 0; k < 2; k++) { const [b0, b1, b2, a1, a2] = KW[k], s = st[k]; const y = b0 * v + b1 * s[0] + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = y; v = y; }
+      e[i - from] += v * v;
+    }
+  }
+  let run = 0, best = 0;
+  for (let i = 0; i < e.length; i++) { run += e[i]; if (i >= w) run -= e[i - w]; if (run > best) best = run; }
+  return Math.sqrt(best / w);
+};
+
+/** A MIDI note moved by octaves to the one closest to `hz` (keeps a style's key, lands near the reference pitch). */
+export const nearOctave = (midi, hz) => { const ref = 69 + 12 * Math.log2(hz / 440); return mtof(midi + 12 * Math.round((ref - midi) / 12)); };
+
+/**
+ * Swap one of a style's own effects for the tuned recipe(s), at the loudness the style's effect had.
+ *   targets  [{ L, R, g? }]: the buffers the style's effect writes into; the first is measured, the recipe goes into every
+ *            one with its g (a reverb send keeps its share). Arrays of the same length.
+ *   cues     { t, kind, g?, pan?, dur?, f? } or a list (a composite: their own level offsets kept, the whole matched)
+ *   old      () => void: draws the style's effect into the targets (it is measured, then removed). Calling it keeps the
+ *            style's random sequence exactly as before, so everything after it sounds the same.
+ *   o        { wrap? (a looping film: indices wrap around), after? (s the effect may last after t, default 4), seed? }
+ * Returns the gain applied (0 when the style's effect was silent).
+ */
+export const swapCue = (targets, cues, old, o = {}) => {
+  const list = (Array.isArray(cues) ? cues : [cues]).filter((c) => RECIPES[c.kind]);
+  const n = targets[0].L.length;
+  if (!list.length) { old(); return 0; }
+  const t0 = Math.min(...list.map((c) => c.t)), t1 = Math.max(...list.map((c) => c.t));
+  const a = Math.floor((t0 - 3) * SR), len = Math.max(1, Math.ceil((t1 + (o.after ?? 4)) * SR) - a);
+  const idx = o.wrap ? (j) => (((a + j) % n) + n) % n : (j) => a + j;
+  const ok = o.wrap ? () => true : (i) => i >= 0 && i < n;
+  const snap = targets.map((tg) => { const l = new Float32Array(len), r = new Float32Array(len); for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { l[j] = tg.L[i]; r[j] = tg.R[i]; } } return [l, r]; });
+  old();
+  const d = [new Float32Array(len), new Float32Array(len)];
+  let first = -1, last = -1;
+  for (let j = 0; j < len; j++) { const i = idx(j); if (!ok(i)) continue; d[0][j] = targets[0].L[i] - snap[0][0][j]; d[1][j] = targets[0].R[i] - snap[0][1][j]; if (d[0][j] || d[1][j]) { if (first < 0) first = j; last = j; } }
+  targets.forEach((tg, k) => { for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { tg.L[i] = snap[k][0][j]; tg.R[i] = snap[k][1][j]; } } });
+  if (first < 0) return 0;
+  if (last > len - 0.05 * SR && !swapCue.warned) { swapCue.warned = true; console.warn(`swapCue: the effect at ${t0.toFixed(2)} s runs past its window (pass a longer \`after\`)`); }
+  const want = kLevel(d, first, last + 1);
+  const m = { n: len, L: new Float32Array(len), R: new Float32Array(len), add: Mix.prototype.add };
+  list.forEach((c, k) => RECIPES[c.kind](m, c.t - a / SR, db(c.g ?? 0), rng((o.seed ?? Math.round(c.t * 1000)) + k * 17 + 1), c));
+  let m0 = 0, m1 = len - 1; while (m0 < len && !m.L[m0] && !m.R[m0]) m0++; while (m1 > m0 && !m.L[m1] && !m.R[m1]) m1--;
+  const have = m0 < len ? kLevel([m.L, m.R], m0, m1 + 1) : 0;
+  if (!(want > 1e-7 && have > 1e-9)) return 0;
+  const s = want / have;
+  targets.forEach((tg) => { const g = s * (tg.g ?? 1); for (let j = m0; j <= m1; j++) { const i = idx(j); if (ok(i)) { tg.L[i] += m.L[j] * g; tg.R[i] += m.R[j] * g; } } });
+  return s;
+};
+
+/** ffmpeg volume (dB) that brings a voice-over to −16 LUFS before a style mixes it, so a quiet phone recording and a loud
+ *  generated voice sit the same way over the music. 0 when it cannot be measured. */
+export const voGainDb = (file, target = -16) => lufsGainDb(file, target);
+/** dB that brings any audio file to `target` LUFS integrated (−12 … +18; 0 when it cannot be measured). */
+export const lufsGainDb = (file, target) => {
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const I = Number((r.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+) LUFS/) ?? [])[1]);
+    return Number.isFinite(I) && I > -70 ? clamp(target - I, -12, 18) : 0;
+  } catch { return 0; }
+};
+
+/**
+ * Master a mix into a video: the audio brought to `target` LUFS, a true-peak limiter at 192 kHz, AAC; the delivered
+ * file is measured and, when the encoder pushed a peak over `tpMax` (square-wave music can add 2 dB), encoded again with
+ * a lower ceiling. Video stream copied. Returns { lufs, tp }.
+ */
+export const masterInto = (video, audio, out, { dur, target = -14, tpMax = -1, bitrate = "256k" } = {}) => {
+  const gain = lufsGainDb(audio, target);
+  let ceiling = 0.79, meas = { lufs: NaN, tp: NaN };
+  for (let k = 0; k < 4; k++) {
+    const r = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-i", audio, "-filter_complex",
+      `[1:a]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(4)}:level=false:attack=2:release=80,aresample=48000[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", ...(dur ? ["-t", dur.toFixed(3)] : []), out], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`master failed: ${(r.stderr ?? "").slice(-400)}`);
+    const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    meas = { lufs: Number((e.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+)/) ?? [])[1]), tp: Number((e.match(/True peak:\s*\n\s*Peak:\s+(-?[\d.]+)/) ?? [])[1]) };
+    if (!(meas.tp > tpMax)) break;
+    ceiling *= 10 ** ((tpMax - 0.3 - meas.tp) / 20);
+  }
+  return meas;
+};
+
+export const writeWav = (file, L, R, sr = SR) => {
+  const n = L.length, buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { buf.writeInt16LE(Math.round(clamp(L[i], -1, 1) * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(clamp(R[i], -1, 1) * 32767), 46 + i * 4); }
+  fs.writeFileSync(file, buf);
+};
+
+==== 31940 project/scripts/make.mjs
+// TIPIKAL — story → film ("Tipe-tipe …" relatable 3D comedy sketches).
+//   node scripts/make.mjs --library [set]         what exists: sets + places, cast, props, vehicles, actions, faces, shots, pops, sounds
+//   node scripts/make.mjs <id> --places           a story with a built set ("set": { "layout", … }): its places
+//   node scripts/make.mjs <id> --plan             compile stories/<id>/story.json: shot list + warnings
+//   node scripts/make.mjs <id> --stills auto      one still per shot from ONE page → out/<id>/stills/_sheet.jpg (or --stills 2s,9.5s)
+//   node scripts/make.mjs <id> --preview          plan + sound + 540×960 preview (rendered at 2×, downscaled) + QA gate report
+//   node scripts/make.mjs <id> --studio           plan + sound, packed for Kreatorlab Studio (MODE STUDIO, in a chat)
+//   node scripts/make.mjs <id> --final            plan + sound + QA gate (stops on FAIL) + 1080×1920 @ 60 + delivery scan
+//                                                 render profile (scripts/perangkat.mjs, one "PROFIL RENDER: …" line):
+//                                                 standar (default) = TipikalFinal drawn 1× + SMAA, crf 13;
+//                                                 hemat = standar without GTAO (auto on ≤ 8 GB RAM or an estimate > 20 min);
+//                                                 maks = --hd or KREATORLAB_QUALITY=maks: drawn at 1.5× (1620×2880) →
+//                                                 lanczos 1080×1920, x264 slow crf 14, high, yuv420p, aac 256k.
+//                                                 --fast = the default 1× (kept for old notes).
+//   --range 8-19   (with --preview / --final) only that stretch of the film: QA gate on those frames, the final written
+//                  as <id>_clip_<a>-<b>s_….mp4 (cuts shifted for the delivery scan) — look tests and short clips
+//   story.json "look": "klasik" = the v1.11 flat-sky light and locked cameras (default "hd")
+// Characters (tokoh):
+//   node scripts/make.mjs --menu                  the buyer's character cards → out/_menu/kartu-tokoh-1|2|3.jpg
+//   node scripts/make.mjs <id> --cast             this story's people, full body + face → out/<id>/tokoh.jpg
+//   node scripts/make.mjs <id> --save-tokoh andi[,bu] [--nama "Mas Andi"]   keep people → tokoh/tokoh-<nama>.json
+//   story.json "cast": { "andi": { "tokoh": "mas-andi" } } uses a saved file (+ optional "look" changes on top)
+// Voice (optional; the genre works without a narrator): stories/<id>/vo.(mp3|wav|m4a) → word timings (whisper.cpp);
+// the voice has one line per type (its "say", or the card text), plus intro.say / outro.say when given.
+// Own objects: stories/<id>/props.json ({ "name": { "about", "size", "parts": [...], "hold"? } }, same format as the library).
+// Flags: --silent (no sound), --no-music, --wide (16:9: only when asked), --no-qa, --force-qa.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFileSync, spawnSync } from "node:child_process";
+import { compile, timeline, voTexts, introDur, SOUNDS } from "../src/tipikal/compile.ts";
+import { SETS } from "../src/tipikal/sets/index.ts";
+import { registerBuilt } from "../src/tipikal/sets/built.ts";
+import { CAST, MENU, lookProblems, menuText, mergeLook, resolveLook, tokohCode } from "../src/tipikal/cast.ts";
+import { PROPS } from "../src/tipikal/props/lib.ts";
+import { VEHICLES } from "../src/tipikal/vehicles/lib.ts";
+import { ACTIONS } from "../src/tipikal/actions.ts";
+import { EXPRS } from "../src/kits/tipikal/face.ts";
+import { syncVo } from "./lib/vo.mjs";
+import { buildSound } from "./lib/tipikal-sound.mjs";
+import { deliveryScan, sceneGate } from "./qa-gate.mjs";
+import { profil, rencanaFinal } from "./perangkat.mjs";
+
+const args = process.argv.slice(2);
+const flag = (f) => args.includes(f);
+const val = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
+// The Remotion CLI prints a "Version mismatch … zod" block before every command: this project pins zod for its own
+// tooling and no composition uses zod (props are plain JSON), so the block is noise. Remotion's own output passes
+// through a line filter that drops only that block (exit status kept via pipefail); renders are untouched.
+const DROP_VERSION_BLOCK = `/^-------------$/ { if (skip) { skip = 0; next } hold = $0; if ((getline line) > 0) { if (line ~ /Version mismatch/) { skip = 1; next } print hold; print line; fflush(); next } print hold; fflush(); next } skip { next } { print; fflush() }`;
+const sh = (cmd, a, env) => {
+  const r = cmd === "npx" && a[0] === "remotion"
+    ? spawnSync("bash", ["-o", "pipefail", "-c", `"$@" 2>&1 | awk '${DROP_VERSION_BLOCK}'`, "_", cmd, ...a], { stdio: "inherit", env })
+    : spawnSync(cmd, a, { stdio: "inherit", env });
+  if (r.status) process.exit(r.status);
+};
+// the render estimate (scripts/perangkat.mjs rencanaFinal): the project is bundled once BEFORE the timing, so the
+// timed sample — the first second (frames 0-59) of the 1× final with the profile's environment and tabs — measures
+// the drawing, not the bundling. A failed bundle or sample only skips the estimate.
+const sampelFinal = (comp, props, concurrency) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kreatorlab-sampel-")), mp4 = `${dir}.mp4`;
+  const done = () => { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(mp4, { force: true }); };
+  if (spawnSync("npx", ["remotion", "bundle", "src/index.ts", `--out-dir=${dir}`, "--log=error"], { stdio: "ignore" }).status !== 0) { done(); return null; }
+  const sampel = (env, n = 60) => {
+    const s = spawnSync("npx", ["remotion", "render", dir, comp, mp4, `--props=${props}`, `--frames=0-${n - 1}`, `--concurrency=${concurrency}`, "--log=error"], { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", env });
+    if (s.status !== 0) throw new Error(`sample render failed: ${(s.stderr || "").trim().split("\n").pop()}`);
+  };
+  return { sampel, done };
+};
+const t0All = Date.now();
+const secs = () => `${((Date.now() - t0All) / 1000).toFixed(0)} s`;
+
+// ---------------------------------------------------------------- character cards (TipikalCard strips → stacked JPGs)
+const renderCards = (groups, h, outDir, names) => {
+  fs.mkdirSync(outDir, { recursive: true });
+  const tmp = path.join(outDir, "_strips"), pf = path.join(outDir, "_card-props.json");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.writeFileSync(pf, JSON.stringify({ strips: groups.flat(), h }));
+  sh("npx", ["remotion", "render", "src/index.ts", "TipikalCard", tmp, "--sequence", "--image-format=jpeg", "--jpeg-quality=92", `--props=${pf}`, "--concurrency=2", "--log=error"]);
+  const files = fs.readdirSync(tmp).filter((f) => /^element-\d+\.jpe?g$/.test(f)).sort((a, b) => parseInt(a.slice(8)) - parseInt(b.slice(8))).map((f) => path.join(tmp, f));
+  let k = 0;
+  const made = groups.map((g, gi) => {
+    const part = files.slice(k, (k += g.length)), to = path.join(outDir, names[gi]);
+    if (part.length === 1) fs.copyFileSync(part[0], to);
+    else execFileSync("ffmpeg", ["-v", "error", "-y", ...part.flatMap((f) => ["-i", f]), "-filter_complex", part.map((_, i) => `[${i}:v]`).join("") + `vstack=inputs=${part.length}`, "-q:v", "3", to]);
+    return to;
+  });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(pf, { force: true });
+  return made;
+};
+const rows = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+const BASE = { skin: "#d39a66", hair: { color: "#1d1712", style: "short" }, top: { kind: "tee", color: "#2e9a8e" }, bottom: { kind: "long", color: "#2b2d36" }, feet: { kind: "sandal", color: "#7a4b2a" }, face: { brows: "thick" } };
+
+if (flag("--menu")) {
+  const presets = Object.keys(CAST).map((k) => ({ look: resolveLook(k), code: tokohCode(k), name: k }));
+  const card1 = [
+    { kind: "header", title: "KARTU TOKOH", lines: ["Pilih tokoh siap pakai T1–T" + presets.length + ", lalu ganti apa saja:", "rambut (R), penutup kepala (K), atasan (A), bawahan (C), alas kaki (D),", "wajah (F), badan (B), kulit (S), warna (W).", "Contoh: “Tipe 1 pakai T3, jaket W1, helm K2 W7.”", "“Ibunya T2, kerudung W4, badan B5.”"] },
+    ...rows(presets, 6).map((items, i) => ({ kind: "people", frame: "body", title: i ? undefined : "TOKOH SIAP PAKAI", items })),
+  ];
+  const hair = MENU.hair.map((o) => ({ look: { ...BASE, hair: { color: o.style === "bald-ring" ? "#9e9a92" : "#1d1712", style: o.style } }, code: o.code, name: o.name, rotY: { bun: 1.6, ponytail: 1.5, long: 0.9, "bald-ring": 0.9 }[o.style] ?? 0.42 }));
+  const hats = MENU.hat.map((o) => ({ look: { ...BASE, hat: { kind: o.kind, color: { helmet: "#e0412f", "half-helmet": "#2b2d33", kerudung: "#4f6fb8", cap: "#2d6fd0", headband: "#d63b30", peci: "#1c1a1e" }[o.kind] } }, code: o.code, name: o.name, rotY: 0.35 }));
+  const card2 = [
+    { kind: "people", frame: "head", title: "RAMBUT · sebut juga warnanya", items: hair.slice(0, 4) },
+    { kind: "people", frame: "head", items: hair.slice(4, 8) },
+    { kind: "people", frame: "head", items: hair.slice(8) },
+    { kind: "people", frame: "head", title: "PENUTUP KEPALA · bisa diwarnai", items: hats.slice(0, 4) },
+    { kind: "people", frame: "head", items: hats.slice(4) },
+  ];
+  const tops = MENU.top.map((o) => ({ look: { ...BASE, top: { kind: o.kind, color: "#2f6fd0", ...(o.kind === "jacket" ? { accent: "#f2f2ee" } : {}), ...(o.kind === "koko" ? { color: "#f1ede4", accent: "#c9b98a" } : {}) } }, code: o.code, name: o.name, rotY: 0.15, expr: "neutral" }));
+  const bottoms = MENU.bottom.map((o) => ({ look: { ...BASE, bottom: { kind: o.kind, color: "#8a5a3a" } }, code: o.code, name: o.name, rotY: 0.15, expr: "neutral" }));
+  const feet = MENU.feet.map((o) => ({ look: { ...BASE, feet: { kind: o.kind, color: "#d63b30" } }, code: o.code, name: o.name, rotY: 0.3, expr: "neutral" }));
+  const face = MENU.face.map((o) => ({ look: { ...BASE, face: { brows: "thick", ...o.face } }, code: o.code, name: o.name, rotY: 0.2, expr: "neutral" }));
+  const build = MENU.build.map((o) => ({ look: { ...BASE, top: { kind: "tee", color: "#f07c2a" }, build: o.build }, code: o.code, name: o.name, rotY: 0.15 }));
+  const card3 = [
+    { kind: "people", frame: "body", title: "ATASAN · bisa ditambah dasi, rompi, celemek, ransel, dll.", items: tops },
+    { kind: "people", frame: "body", title: "BAWAHAN · ALAS KAKI", items: [...bottoms, ...feet] },
+    { kind: "people", frame: "head", title: "WAJAH · boleh digabung", items: face.slice(0, 4) },
+    { kind: "people", frame: "head", items: face.slice(4) },
+    { kind: "people", frame: "body", title: "BADAN", items: build },
+    { kind: "swatches", title: "KULIT (S) · WARNA (W) untuk baju, rambut, helm, motor", colors: [...MENU.skin, ...MENU.colors], lines: [
+      "Tambahan atasan: " + MENU.extras.map((e) => e.name).join(", ") + ".",
+      "Sebut bagian + warna, mis. “jaket W8, helm K2 W1, kulit S4”. Warna lain boleh, sebut namanya. Kendaraan juga bisa diwarnai.",
+    ] },
+  ];
+  const made = renderCards([card1, card2, card3], 480, path.join("out", "_menu"), ["kartu-tokoh-1.jpg", "kartu-tokoh-2.jpg", "kartu-tokoh-3.jpg"]);
+  console.log("cards:\n  " + made.join("\n  ") + "\n\n" + menuText());
+  process.exit(0);
+}
+
+if (flag("--library")) {
+  const only = val("--library") && !val("--library").startsWith("--") ? val("--library") : null;
+  for (const S of Object.values(SETS)) {
+    if (only && S.id !== only) continue;
+    console.log(`SET "${S.id}" (labels: ${S.theme}${S.indoor ? ", indoors" : ""}) — ${S.about}\n  places: ${Object.entries(S.spots).map(([k, s]) => `${k}${s.seat !== undefined ? "[seat]" : ""}${s.surface ? "[table]" : ""}${s.lane ? "[lane]" : ""}`).join(", ")}\n`);
+  }
+  if (only) { for (const [k, s] of Object.entries(SETS[only]?.spots ?? {})) console.log(`  ${k.padEnd(20)} ${s.about ?? ""}`); process.exit(0); }
+  console.log("CAST presets:\n" + Object.entries(CAST).map(([k, c]) => `  ${tokohCode(k).padEnd(4)}${k.padEnd(17)} ${c.about}`).join("\n"));
+  console.log("\n" + menuText());
+  const saved = fs.existsSync("tokoh") ? fs.readdirSync("tokoh").filter((f) => f.endsWith(".json")) : [];
+  console.log(saved.length ? `SAVED tokoh/: ${saved.join(", ")}` : "SAVED tokoh/: none");
+  console.log("\nVEHICLES (a prop with this kind; people get on with \"ride\"; \"color\", \"color2\", \"plate\"):\n" + Object.entries(VEHICLES).map(([k, v]) => `  ${k.padEnd(10)} ${v.about}`).join("\n"));
+  console.log("\nPROPS:\n" + Object.entries(PROPS).map(([k, p]) => `  ${k.padEnd(14)} ${p.about}${p.hold ? `  [held: ${p.hold.hand === "both" ? "both hands" : p.hold.hand === "L" ? "left hand" : "right hand"}]` : ""}`).join("\n"));
+  console.log("\nACTIONS (\"do\"):\n" + Object.entries(ACTIONS).map(([k, a]) => `  ${k.padEnd(12)} ${a.about}`).join("\n"));
+  console.log(`\nEXPRESSIONS ("expr"): ${EXPRS.join(", ")}`);
+  console.log("SHOTS: establish (wide from high), wide, medium, close, reaction, low (hero), top, insert (a prop), follow (behind a mover), ots (\"over\": a person)");
+  console.log("MOVES: push, pull, still, orbit, rise, track (none = automatic, varied per shot)    TIME: day, sore, malam    LIGHT (jalan): red, yellow, green");
+  console.log("POPS (\"pop\"): ?  !  ?!  ...  ♥  zzz  sticker (round sticker, short \"text\" like \"100\" or \"OK\", default ?)  bubble (text)  sfx (comic word: CIIIT! TIIIN! GUBRAK!)  tag (pill: SANDAL −1)  stamp (big stamp word)");
+  console.log(`SOUNDS ("sound"): ${SOUNDS.join(", ")}`);
+  console.log("LABEL THEMES (\"theme\", default from the set): jalan, kelas, kantor, kondangan, rumah, warung");
+  process.exit(0);
+}
+
+const id = args.find((a) => !a.startsWith("--") && a !== val("--stills") && a !== val("--save-tokoh") && a !== val("--nama") && a !== val("--range"));
+if (!id) { console.error("usage: node scripts/make.mjs <id> --plan | --stills auto | --preview | --final   (or --library, --menu)"); process.exit(1); }
+const dir = path.join("stories", id), out = path.join("out", id);
+const storyFile = path.join(dir, "story.json");
+if (!fs.existsSync(storyFile)) { console.error(`missing ${storyFile}`); process.exit(1); }
+fs.mkdirSync(out, { recursive: true });
+let story;
+try { story = JSON.parse(fs.readFileSync(storyFile, "utf8")); } catch (e) { console.error(`${storyFile} is not valid JSON: ${e.message}`); process.exit(1); }
+const extraFile = path.join(dir, "props.json");
+let extraProps;
+if (fs.existsSync(extraFile)) { try { extraProps = JSON.parse(fs.readFileSync(extraFile, "utf8")); } catch (e) { console.error(`${extraFile} is not valid JSON: ${e.message}`); process.exit(1); } }
+
+// ---------------------------------------------------------------- saved characters (tokoh/tokoh-<slug>.json)
+const slug = (x) => String(x).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/^tokoh-/, "").replace(/\.json$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const savedTokoh = () => (fs.existsSync("tokoh") ? fs.readdirSync("tokoh").filter((f) => f.endsWith(".json")) : []);
+for (const [cid, c] of Object.entries(story.cast ?? {})) {
+  if (!c.tokoh) continue;
+  const f = [path.join("tokoh", `tokoh-${slug(c.tokoh)}.json`), path.join("tokoh", `${slug(c.tokoh)}.json`), c.tokoh].find((x) => x.endsWith(".json") && fs.existsSync(x));
+  if (!f) { console.error(`✗ cast "${cid}": saved tokoh "${c.tokoh}" not found in tokoh/ (have: ${savedTokoh().join(", ") || "none"}) — copy the buyer's tokoh-*.json there`); process.exit(2); }
+  let t;
+  try { t = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { console.error(`✗ ${f} is not valid JSON: ${e.message}`); process.exit(2); }
+  if (!t.preset || !CAST[t.preset] || !t.look) { console.error(`✗ ${f}: needs "preset" (one of ${Object.keys(CAST).join(", ")}) and "look"`); process.exit(2); }
+  story.cast[cid] = { ...c, preset: t.preset, look: mergeLook(t.look, c.look), name: c.name ?? t.nama };
+}
+if (flag("--save-tokoh")) {
+  const ids = String(val("--save-tokoh") ?? "").split(",").filter(Boolean);
+  if (!ids.length) { console.error("usage: --save-tokoh <castId>[,<castId>] [--nama \"Nama\"]"); process.exit(1); }
+  fs.mkdirSync("tokoh", { recursive: true });
+  for (const cid of ids) {
+    const c = story.cast?.[cid];
+    if (!c) { console.error(`✗ "${cid}" is not in cast (have: ${Object.keys(story.cast ?? {}).join(", ")})`); process.exit(2); }
+    if (!CAST[c.preset]) { console.error(`✗ cast "${cid}": preset "${c.preset}" does not exist`); process.exit(2); }
+    const look = resolveLook(c.preset, c.look), bad = lookProblems(look);
+    if (bad.length) { console.error(`✗ cast "${cid}":\n  ` + bad.join("\n  ")); process.exit(2); }
+    const nama = (ids.length === 1 && val("--nama")) || c.name || cid;
+    const file = path.join("tokoh", `tokoh-${slug(nama)}.json`);
+    fs.writeFileSync(file, JSON.stringify({ kreatorlab: "tipikal-tokoh/1", nama, preset: c.preset, look, dari: id, catatan: "Tokoh TIPIKAL tersimpan. Di video berikutnya cukup sebut namanya. Untuk proyek atau komputer lain: salin file ini ke folder tokoh/ di proyek itu." }, null, 2) + "\n");
+    console.log(`saved: ${file}   (story.json: "cast": { "${cid}": { "tokoh": "${slug(nama)}" } })`);
+  }
+  if (!["--cast", "--plan", "--stills", "--preview", "--final", "--studio"].some(flag)) process.exit(0);
+}
+if (flag("--cast")) {
+  const people = Object.entries(story.cast ?? {}).filter(([, c]) => CAST[c.preset]).map(([cid, c]) => ({ look: resolveLook(c.preset, c.look), code: c.name ?? cid, name: c.tokoh ? "tokoh tersimpan" : `dari ${tokohCode(c.preset)} ${c.preset}` }));
+  if (!people.length) { console.error("✗ story has no cast"); process.exit(2); }
+  const bad = Object.entries(story.cast).flatMap(([cid, c]) => (CAST[c.preset] ? lookProblems(resolveLook(c.preset, c.look)).map((p) => `cast "${cid}": ${p}`) : [`cast "${cid}": preset "${c.preset}" does not exist (have: ${Object.keys(CAST).join(", ")})`]));
+  if (bad.length) { console.error("✗ " + bad.join("\n  ")); process.exit(2); }
+  const strips = [
+    ...rows(people, 4).map((items, i) => ({ kind: "people", frame: "body", title: i ? undefined : `TOKOH · ${story.title ?? id}`, items })),
+    ...rows(people, 4).map((items) => ({ kind: "people", frame: "head", items: items.map((x) => ({ ...x, rotY: 0.25 })) })),
+  ];
+  const [file] = renderCards([strips], 600, out, ["tokoh.jpg"]);
+  console.log(`cast card: ${file}`);
+  if (!["--plan", "--stills", "--preview", "--final", "--studio"].some(flag)) process.exit(0);
+}
+
+// ---------------------------------------------------------------- a set built for this script: its places (`--places` stops here)
+{
+  const builtSets = [["dibangun", story.set], ...(story.types ?? []).map((t, i) => [`dibangun-${i + 1}`, t.set])].filter(([, s]) => s && typeof s === "object");
+  for (const [sid, spec] of builtSets) {
+    if (!spec.layout) { console.error(`✗ "set" needs "layout" (jalan, gang, lapangan, halaman, tepi-air, ruangan)`); process.exit(2); }
+    const B = registerBuilt(sid, spec), S = SETS[sid];
+    console.log(`set ${sid === "dibangun" ? "" : `(type ${sid.slice(9)}) `}built: ${spec.layout}${spec.around ? " / " + spec.around : ""}, seed ${B.plan.seed}${spec.seed === undefined ? " (yours, from src/ciri.json)" : ""} — labels ${S.theme}, ${Object.keys(S.spots).length} places:`);
+    for (const [k, v] of Object.entries(S.spots)) console.log(`  ${(k + (v.seat !== undefined ? "[seat]" : "") + (v.surface ? "[table]" : "") + (v.lane ? "[lane]" : "")).padEnd(30)} ${v.about ?? ""}`);
+    for (const n of B.notes) console.log(`  ⚠ ${n}`);
+  }
+  if (flag("--places")) { if (!builtSets.length) console.log(`set "${story.set}" is a ready set: node scripts/make.mjs --library ${story.set}`); process.exit(0); }
+}
+
+// ---------------------------------------------------------------- timing
+const vo = ["vo.wav", "vo.mp3", "vo.m4a"].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
+const texts = voTexts(story);
+let lines, voice;
+if (vo) {
+  // an intro without a spoken line: the voice starts after the intro view
+  const lead = story.intro !== false && !(story.intro && story.intro.say) ? Math.max(0.35, introDur(story)) : 0.35;
+  const cache = path.join(out, "timing.json");
+  const stamp = `${fs.statSync(vo).mtimeMs}|${lead}|${texts.join("|")}`;
+  const c = fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, "utf8")) : null;
+  if (c?.stamp === stamp && fs.existsSync(c.voice)) { lines = c.lines; voice = c.voice; console.log(`voice: ${vo} (timings cached)`); }
+  else {
+    const r = syncVo(vo, texts, path.join(out, "vo"), lead);
+    lines = r.lines; voice = r.voice;
+    // this genre leaves long pauses between the type lines (the vignette plays): a line whose first words whisper
+    // placed inside a pause starts where the voice comes back
+    const sd = spawnSync("ffmpeg", ["-hide_banner", "-i", vo, "-af", "silencedetect=noise=-38dB:d=0.35", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const ss = [...sd.matchAll(/silence_start: ([\d.]+)/g)].map((m) => +m[1] + lead), se = [...sd.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1] + lead);
+    for (const L of lines) {
+      const last = L.words[L.words.length - 1].t;
+      const k = ss.findIndex((a, n) => se[n] !== undefined && se[n] - a >= 0.6 && a >= L.t0 - 0.15 && se[n] <= last + 0.05);
+      if (k < 0) continue;
+      let j = 0;
+      L.words = L.words.map((w) => (w.t < se[k] ? { ...w, t: se[k] + 0.12 * j++ } : w));
+      for (let n = 1; n < L.words.length; n++) if (L.words[n].t < L.words[n - 1].t + 0.05) L.words[n] = { ...L.words[n], t: L.words[n - 1].t + 0.05 };
+      L.t0 = se[k];
+      L.t1 = Math.max(L.t1, L.words[L.words.length - 1].t + 0.2);
+    }
+    fs.writeFileSync(cache, JSON.stringify({ stamp, lines, voice }));
+    console.log(r.method === "whisper" ? `voice: ${vo} — whisper matched all but ${r.missed} word(s)` : `voice: ${vo} — whisper.cpp not found: lines laid onto the speech runs`);
+    if (r.missed > texts.join(" ").split(/\s+/).length * 0.15) console.log(`! many words not matched: is the recording these lines?\n  heard: ${r.heard}`);
+  }
+} else {
+  lines = timeline(story);
+  console.log("voice: none (the genre works without a narrator: cards, pops, sound words, music + SFX carry it)");
+}
+
+// ---------------------------------------------------------------- plan
+const silent = flag("--silent"), wide = flag("--wide") || story.format === "landscape";
+const wantSound = !silent && (flag("--preview") || flag("--final") || flag("--studio"));
+const audio = wantSound ? `stories/${id}/mix.wav` : undefined;
+let plan;
+try { plan = compile(story, lines, { aspect: wide ? 16 / 9 : 9 / 16, audio, extraProps, voice: !!vo }); }
+catch (e) { console.error(`\n✗ ${e.message}`); process.exit(2); }
+console.log(`\n"${plan.title}" — ${plan.types.length} types, ${plan.shots.length} shots, ${plan.duration}s${wide ? ", 16:9" : ""}`);
+plan.shots.forEach((S, i) => {
+  const who = S.actors.filter((a) => !a.extra).map((a) => `${a.id}${a.mount.kind === "ride" ? "@" + a.mount.veh : a.mount.kind === "sit" ? "(sit)" : ""}:${a.keys.map((k) => k.do || k.expr).filter(Boolean).join(">")}`).join(" ");
+  const label = S.type === -1 ? "intro" : S.type === -2 ? "outro" : `type ${S.type + 1}`;
+  console.log(`${String(i + 1).padStart(2)}  ${S.t0.toFixed(2).padStart(6)}–${S.t1.toFixed(2).padEnd(6)} ${label.padEnd(7)} ${S.kind.padEnd(9)} vis ${S.vis.toFixed(2)} ${S.set}${S.follow ? " follow" : ""}${S.freeze ? " freeze" : ""}${S.marks.length ? `  pop:${S.marks.map((m) => m.text).join(",")}` : ""}\n      [${who}]`);
+});
+if (plan.warnings.length) console.log(`\n! ${plan.warnings.length} warning(s):\n  ` + plan.warnings.join("\n  "));
+else console.log("\nno warnings");
+
+if (wantSound) {
+  const r = buildSound(plan, { voice, outDir: path.join(out, "sound"), mixFile: path.join("public", audio), music: !flag("--no-music") });
+  console.log(`sound: public/${audio}  ${r.lufs} LUFS  ${r.peak} dBTP  (${r.events} cues, ${(r.events / (plan.duration / 60)).toFixed(0)}/min)`);
+}
+const tag = wide ? "-wide" : "";
+const planFile = path.join(out, `plan${tag}.json`), propsFile = path.join(out, `props${tag}.json`);
+const extraOut = extraProps ? { extraProps } : {};
+fs.writeFileSync(planFile, JSON.stringify(plan));
+fs.writeFileSync(propsFile, JSON.stringify({ plan, ...extraOut }));
+if (flag("--plan")) process.exit(plan.warnings.length ? 3 : 0);
+// MODE STUDIO (a chat): the plan + its sound, packed for Kreatorlab Studio (the buyer's browser renders it)
+if (flag("--studio")) { const r = spawnSync(process.execPath, ["scripts/studio.mjs", `--cerita=${id}`, ...(wide ? ["--rasio=16:9"] : [])], { stdio: "inherit" }); process.exit(r.status ?? 1); }
+
+const run = sh;
+const comp = (k) => `Tipikal${k}${wide ? "Wide" : ""}`;
+// --range a-b (seconds): only that stretch (QA gate frames, preview / final frames)
+const range = val("--range") ? val("--range").split("-").map(Number) : null;
+if (range && !(range.length === 2 && range[0] >= 0 && range[1] > range[0] && range[1] <= plan.duration)) { console.error(`✗ --range ${val("--range")}: give a-b seconds inside 0-${plan.duration}`); process.exit(1); }
+const gateDir = path.join(out, `qa-gate${tag}${range ? `-${range[0]}-${range[1]}` : ""}`);
+// the scene probe runs in one tab: with several tabs it can read a pose from another frame (false one-frame flicks)
+const gate = { comp: comp("Preview"), cuts: plan.shots.slice(1).map((s) => s.t0), out: gateDir, props: propsFile, extra: ["--concurrency=1", ...(range ? [`--from=${Math.round(range[0] * 30)}`, `--to=${Math.round(range[1] * 30) - 1}`] : [])] };
+if (flag("--stills")) {
+  let list = val("--stills");
+  const auto = !list || list === "auto";
+  if (auto) list = plan.shots.map((s) => `${(s.freeze ? Math.max(s.t0 + 0.05, Math.min(s.t1 - 0.05, s.freeze + 0.25)) : s.t0 + (s.t1 - s.t0) * 0.62).toFixed(2)}s`).join(",");
+  const frames = list.split(",").map((t) => (t.endsWith("s") ? Math.round(parseFloat(t) * 30) : parseInt(t, 10)));
+  const sdir = path.join(out, `stills${tag}`);
+  fs.rmSync(sdir, { recursive: true, force: true });
+  fs.mkdirSync(sdir, { recursive: true });
+  const sp = path.join(out, `stills-props${tag}.json`);
+  fs.writeFileSync(sp, JSON.stringify({ plan: { ...plan, audio: undefined }, ...extraOut, frames }));
+  const t1 = Date.now();
+  run("npx", ["remotion", "render", "src/index.ts", wide ? "TipikalStillsWide" : "TipikalStills", sdir, "--sequence", "--image-format=jpeg", "--jpeg-quality=92", `--props=${sp}`, "--concurrency=2", "--log=error"]);
+  const made = fs.readdirSync(sdir).filter((f) => /^element-\d+\.jpe?g$/.test(f)).sort((a, b) => parseInt(a.slice(8)) - parseInt(b.slice(8)));
+  const files = made.map((f, i) => { const to = path.join(sdir, `f${String(frames[i]).padStart(4, "0")}${auto ? `-shot${i + 1}` : ""}.jpg`); fs.renameSync(path.join(sdir, f), to); return to; });
+  const W = wide ? 960 : 540, H = wide ? 540 : 960, cols = Math.min(wide ? 3 : 5, files.length), n = cols * Math.ceil(files.length / cols);
+  const sheet = (labels) => {
+    const pads = Array.from({ length: n - files.length }, () => ["-f", "lavfi", "-i", `color=c=black:s=${W}x${H}`]).flat();
+    const filter = Array.from({ length: n }, (_, i) => `[${i}:v]scale=${W}:${H},setsar=1${labels && i < files.length ? `,drawtext=text='${auto ? i + 1 : frames[i]}':x=10:y=10:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.6` : ""}[v${i}]`).join(";") + ";" +
+      Array.from({ length: n }, (_, i) => `[v${i}]`).join("") + `xstack=inputs=${n}:layout=` + Array.from({ length: n }, (_, i) => `${(i % cols) * W}_${Math.floor(i / cols) * H}`).join("|") + `,scale='min(2700,iw)':-2`;
+    execFileSync("ffmpeg", ["-v", "error", "-y", ...files.flatMap((f) => ["-i", f]), ...pads, "-filter_complex", filter, "-frames:v", "1", path.join(sdir, "_sheet.jpg")], { stdio: ["ignore", "ignore", "ignore"] });
+  };
+  if (n > 1) { try { sheet(true); } catch { try { sheet(false); } catch { console.log("(contact sheet skipped: ffmpeg not available)"); } } }
+  console.log(`stills: ${files.length} in ${((Date.now() - t1) / 1000).toFixed(0)} s → ${path.join(sdir, "_sheet.jpg")}${auto ? "  (sheet order = shot order, 5 per row)" : ""}`);
+}
+if (flag("--preview")) {
+  const big = path.join(out, "_ss.mp4"), file = path.join(out, wide ? `${id}_preview_960x540.mp4` : `${id}_preview_540x960.mp4`);
+  const t1 = Date.now();
+  run("npx", ["remotion", "render", "src/index.ts", comp("PreviewSS"), big, `--props=${propsFile}`, `--concurrency=${process.env.KREATORLAB_CONCURRENCY ?? 3}`, "--crf=12", "--log=error", ...(range ? [`--frames=${Math.round(range[0] * 30)}-${Math.round(range[1] * 30) - 1}`] : [])]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", big, "-vf", wide ? "scale=960:540:flags=lanczos" : "scale=540:960:flags=lanczos", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", file]);
+  fs.rmSync(big);
+  console.log(`\npreview: ${file}  (${((Date.now() - t1) / 1000).toFixed(0)} s)`);
+  if (!flag("--no-qa")) sceneGate({ ...gate, force: true });
+}
+if (flag("--final")) {
+  if (!flag("--no-qa")) sceneGate({ ...gate, force: flag("--force-qa") });
+  const name = range ? `${id}_clip_${range[0]}-${range[1]}s` : id;
+  const file = path.join(out, wide ? `${name}_1920x1080_60fps.mp4` : `${name}_1080x1920_60fps.mp4`);
+  const frames = range ? [`--frames=${Math.round(range[0] * 60)}-${Math.round(range[1] * 60) - 1}`] : [];
+  // render profile for this computer (scripts/perangkat.mjs): standar = 1× + SMAA, hemat = without GTAO, maks = the
+  // 1.5× HD path (--hd or KREATORLAB_QUALITY=maks). The estimate times the first second of the 1× final.
+  // --hd asks for "kualitas maksimal"; --fast (old notes) is the default 1× path and never HD
+  if (flag("--hd")) process.env.KREATORLAB_QUALITY = "maks";
+  else if (flag("--fast") && String(process.env.KREATORLAB_QUALITY).toLowerCase() === "maks") process.env.KREATORLAB_QUALITY = "standar";
+  const flen = range ? range[1] - range[0] : plan.duration;
+  const p = profil();
+  const probe = p.kualitas !== "maks" && flen > 6 ? sampelFinal(comp("Final"), propsFile, p.concurrency) : null;
+  const r = rencanaFinal({ p, durasi: flen, sampel: probe?.sampel });
+  probe?.done();
+  const t1 = Date.now();
+  // 1× (standar / hemat): the profile reaches the scenes as REMOTION_KREATORLAB_QUALITY (r.env)
+  if (!r.hd) run("npx", ["remotion", "render", "src/index.ts", comp("Final"), file, `--props=${propsFile}`, `--concurrency=${r.concurrency}`, "--crf=13", "--log=error", ...frames], r.env);
+  else {
+    // maks: draw at 1.5×, downscale with lanczos, encode high so TikTok / Reels recompression has detail to keep
+    const big = path.join(out, "_hd.mp4");
+    run("npx", ["remotion", "render", "src/index.ts", comp("FinalHD"), big, `--props=${propsFile}`, `--concurrency=${r.concurrency}`, "--crf=10", "--log=error", ...frames], r.env);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", big, "-vf", wide ? "scale=1920:1080:flags=lanczos" : "scale=1080:1920:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", file]);
+    fs.rmSync(big);
+  }
+  const took = (Date.now() - t1) / 1000;
+  console.log(`\nfinal: ${file}   (${r.hd ? "HD 1.5×" : `1× ${r.kualitas}`}: ${took.toFixed(0)} s render for ${flen.toFixed(1)} s of film = ${(took / flen).toFixed(1)} s per film-second)`);
+  const cutsHere = range ? gate.cuts.filter((c) => c > range[0] && c < range[1]).map((c) => c - range[0]) : gate.cuts;
+  if (!flag("--no-qa") && deliveryScan({ file, cuts: cutsHere, out: path.join(gateDir, "delivered") }) === "FAIL") {
+    console.error(`✗ the delivered film has a hard glitch (see ${path.join(gateDir, "delivered")}) — fix it before delivery`);
+    process.exitCode = 1;
+  }
+}
+console.log(`(total ${secs()})`);
+
+==== 31092 project/src/setb/SetScene.tsx
+// Set builder — the picture of a built set (layout in build.ts) in the TIPIKAL soft-cel look: ground and street,
+// water and pier, the room with its furniture (the kit's own chairs / tables / sofas, tagged <Solid> for the QA probe:
+// people sit on them), buildings, nature (crown trees, palms, bananas, bushes, bamboo), dressing (the kit's props),
+// and the far scenery (tree line, hills, paddies, a volcano, a flat city) inside the kit's haze. Flat real colours.
+import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { BoxGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Quaternion, Shape, SphereGeometry, Vector3 } from "three";
+import { Solid } from "../core/qa/scene-qa.tsx";
+import { FX_LAYER } from "../kits/tipikal/Stage.tsx";
+import { at, basis, flat, lamp, M, stick, toon } from "../kits/tipikal/mats.ts";
+import { hash } from "../kits/tipikal/math.ts";
+import { PROPS } from "../tipikal/props/lib.ts";
+import { PropModel } from "../tipikal/props/Prop.tsx";
+import { canvasTex, CrownTree } from "../tipikal/sets/Jalan.tsx";
+import { Ceiling, Chair, CeilingFan, Clock, OfficeChair, PictureFrame, Plant, PlasticChair, Sofa, Table, TubeLamp, Wall, WindowPane } from "../tipikal/sets/pieces.tsx";
+import { Building } from "./Building.tsx";
+import { FURNITURE, prngOf } from "./build.ts";
+import { useTheme } from "./theme.ts";
+import type { PItem, SetPlan } from "./types.ts";
+
+type V3 = [number, number, number];
+const R = Math.PI;
+const UNIT = new BoxGeometry(1, 1, 1);
+const CYL = (() => { const g = new CylinderGeometry(1, 1, 1, 14, 1); g.translate(0, 0.5, 0); return g; })();
+const SPH = new SphereGeometry(1, 20, 14);
+const Bx: React.FC<{ p: V3; s: V3; c: string; rough?: number; shadow?: boolean; rot?: number }> = ({ p, s, c, rough = 0.88, shadow = true, rot }) => (
+  <M g={UNIT} m={rot ? basis(p, [Math.cos(rot), 0, -Math.sin(rot)], [0, 1, 0], [Math.sin(rot), 0, Math.cos(rot)], s) : at(p, s)} material={flat(c, rough, false)} shadow={shadow} />
+);
+const Cy: React.FC<{ p: V3; r: number; h: number; c: string }> = ({ p, r, h, c }) => <M g={CYL} m={at(p, [r, h, r])} material={flat(c, 0.85, false)} />;
+/** far geometry: on the FX layer (the AO pass does not see it — a hill 150 m out would read as occluded) */
+const Far: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<Group>(null);
+  useLayoutEffect(() => { ref.current?.traverse((o) => o.layers.set(FX_LAYER)); });
+  return <group ref={ref}>{children}</group>;
+};
+
+// ------------------------------------------------------------------ nature
+const PALM_LEAF = (() => { const g = new ConeGeometry(0.32, 2.6, 4, 1); g.rotateX(R / 2); g.scale(1, 0.18, 1); g.translate(0, 0, 1.3); return g; })();
+const Palm: React.FC<{ p: V3; h: number; lean: number; yaw: number; seed: number }> = ({ p, h, lean, yaw, seed }) => {
+  const n = 7, pts: V3[] = [];
+  for (let i = 0; i <= n; i++) { const u = i / n; pts.push([Math.sin(yaw) * lean * u * u * h * 0.18, u * h, Math.cos(yaw) * lean * u * u * h * 0.18]); }
+  const top = pts[n];
+  return (
+    <group position={p}>
+      {pts.slice(0, -1).map((a, i) => <M key={i} g={CYL} m={stick(a, pts[i + 1], 0.16 - i * 0.008)} material={flat(i % 2 ? "#9a7a55" : "#8c6c4a", 0.9, false)} />)}
+      {Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * R * 2 + seed; const droop = 0.35 + (i % 3) * 0.15; return <M key={"l" + i} g={PALM_LEAF} m={basis(top, [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a) * Math.sin(droop), Math.cos(droop), Math.cos(a) * Math.sin(droop)].map((v, k) => (k === 1 ? v : v)) as V3, [Math.sin(a) * Math.cos(droop), -Math.sin(droop), Math.cos(a) * Math.cos(droop)])} material={flat(i % 2 ? "#4f9a45" : "#5aa84c", 0.9, false)} />; })}
+      {[0, 2.1, 4.2].map((a, i) => <M key={"c" + i} g={SPH} m={at([top[0] + Math.cos(a + seed) * 0.22, top[1] - 0.25, top[2] + Math.sin(a + seed) * 0.22], [0.14, 0.15, 0.14])} material={toon("#6b8a2e")} />)}
+    </group>
+  );
+};
+const BANANA_LEAF = (() => { const g = new SphereGeometry(1, 10, 6); g.scale(0.28, 0.04, 1.0); g.translate(0, 0, 0.95); return g; })();
+const Banana: React.FC<{ p: V3; s: number; seed: number }> = ({ p, s, seed }) => (
+  <group position={p} scale={s}>
+    <M g={CYL} m={at([0, 0, 0], [0.12, 2.0, 0.12])} material={flat("#8aa850", 0.9, false)} />
+    {Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * R * 2 + seed, tilt = 0.35 + (i % 2) * 0.25; return <M key={i} g={BANANA_LEAF} m={basis([0, 1.95, 0], [Math.cos(a), 0, -Math.sin(a)], [Math.sin(a) * Math.sin(-tilt), Math.cos(tilt), Math.cos(a) * Math.sin(-tilt)], [Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt)])} material={flat(i % 2 ? "#5aa84c" : "#6cb855", 0.9, false)} />; })}
+  </group>
+);
+const Bush: React.FC<{ p: V3; s: number; seed: number }> = ({ p, s, seed }) => (
+  <group position={p} scale={s}>
+    {[[0, 0.42, 0, 0.55], [0.38, 0.32, 0.12, 0.4], [-0.34, 0.3, -0.1, 0.42], [0.05, 0.3, 0.38, 0.36]].map(([x, y, z, r], i) => <M key={i} g={SPH} m={at([x, y, z], [r, r * 0.85, r])} material={flat(["#4f8a3c", "#5a9845", "#467f36"][(i + seed) % 3], 0.92, false)} />)}
+  </group>
+);
+
+/** Ring of far trees (instanced crowns + trunks) between r0 and r1, leaving the set itself free. */
+const TreeRing: React.FC<{ r0: number; r1: number; count: number; seed: number; tall?: number }> = ({ r0, r1, count, seed, tall = 1 }) => {
+  const meshes = useMemo(() => {
+    const r = prngOf(seed * 13 + 1);
+    const crown = new InstancedMesh(new IcosahedronGeometry(1, 2), flat("#5a9a4a", 0.92, false), count);
+    const crown2 = new InstancedMesh(new IcosahedronGeometry(1, 2), flat("#4b8a40", 0.92, false), count);
+    const trunk = new InstancedMesh(CYL, flat("#6e4a30", 0.9, false), count);
+    const m = new Matrix4(), q = new Quaternion(), o = new Object3D();
+    for (let i = 0; i < count; i++) {
+      const a = r() * R * 2, d = r0 + (r1 - r0) * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d, s = (3 + r() * 3.5) * tall;
+      m.compose(new Vector3(x, s * 0.95, z), q, new Vector3(s * 0.62, s * 0.55, s * 0.62)); (r() < 0.5 ? crown : crown2).setMatrixAt(i, m);
+      o.position.set(x, 0, z); o.scale.set(s * 0.07, s * 0.6, s * 0.07); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
+    }
+    for (const im of [crown, crown2, trunk]) { im.instanceMatrix.needsUpdate = true; im.castShadow = false; im.receiveShadow = false; }
+    // unused slots of the two crown meshes stay at the origin scaled 0
+    const zero = new Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < count; i++) { const t = new Matrix4(); crown.getMatrixAt(i, t); if (t.equals(new Matrix4())) crown.setMatrixAt(i, zero); crown2.getMatrixAt(i, t); if (t.equals(new Matrix4())) crown2.setMatrixAt(i, zero); }
+    return [crown, crown2, trunk];
+  }, [r0, r1, count, seed, tall]);
+  return <Far>{meshes.map((im, i) => <primitive key={i} object={im} />)}</Far>;
+};
+/** soft green hills in the haze */
+const Hills: React.FC<{ seed: number; color?: string; r?: number }> = ({ seed, color = "#7fa36a", r: rr = 165 }) => {
+  const hills = useMemo(() => { const r = prngOf(seed + 71); return Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * R * 2 + r() * 0.3; return { x: Math.cos(a) * (rr + r() * 15), z: Math.sin(a) * (rr + r() * 15), w: 40 + r() * 40, h: 12 + r() * 16 }; }); }, [seed, rr]);
+  return <Far>{hills.map((h, i) => <M key={i} g={SPH} m={at([h.x, -2, h.z], [h.w, h.h, h.w * 0.7])} material={flat(color, 0.97, false)} shadow={false} receive={false} />)}</Far>;
+};
+const volcanoMat = new MeshStandardMaterial({ color: "#8fa3b4", roughness: 1, fog: false });
+const Volcano: React.FC<{ x: number }> = ({ x }) => (
+  <Far><mesh position={[x, 26, -175]} material={volcanoMat}><coneGeometry args={[95, 58, 48, 1, true]} /></mesh></Far>
+);
+const Paddies: React.FC<{ inner: number; seed: number }> = ({ inner, seed }) => {
+  const T = useTheme();
+  const rows = useMemo(() => {
+    const out: { x: number; z: number; k: "g" | "y" | "w" }[] = [];
+    for (let x = -130; x < 130; x += 14) for (let z = -150; z < 150; z += 10) {
+      if (Math.abs(x + 7) < inner && Math.abs(z + 5) < inner * 1.3) continue;
+      const h = hash(x * 3.1 + z * 7.7 + seed);
+      out.push({ x: x + 7, z: z + 5, k: h < 0.18 ? "w" : h < 0.32 ? "y" : "g" });
+    }
+    return out;
+  }, [inner, seed]);
+  return <Far>{rows.map((p, i) => <M key={i} g={UNIT} m={at([p.x, -0.02, p.z], [13.4, 0.04, 9.4])} material={p.k === "w" ? T.water(false) : T.paddy(p.k === "y" ? "ripe" : "green")} shadow={false} />)}</Far>;
+};
+/** a flat city: blocks with window bands (no text), around a built street and as a skyline ring */
+const facade = (night: boolean) => canvasTex(`setb-facade|${night}`, 64, 64, (g) => {
+  g.fillStyle = night ? "#2a3350" : "#eceae4"; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = night ? "#ffd38a" : "#7d8c99"; g.fillRect(10, 18, 44, 26);
+});
+const City: React.FC<{ seed: number; L: number; night?: boolean; street: boolean }> = ({ seed, L, night, street }) => {
+  const blocks = useMemo(() => {
+    const r = prngOf(seed + 313), out: { x: number; z: number; w: number; d: number; h: number; c: string }[] = [];
+    const C = ["#e8e2d4", "#d9c7a7", "#c9d6df", "#efe0bd", "#e4cfc0", "#d6e0c8", "#f0ece4"];
+    for (let x = -150; x < 150; x += 22) for (let z = -170; z < 170; z += 22) {
+      if (street ? Math.abs(x) < 26 && Math.abs(z) < L + 4 : Math.hypot(x, z) < 70) continue;
+      if (street && Math.abs(x) < 8) continue;
+      if (r() < 0.15) continue;
+      const w = 10 + r() * 9, d = 10 + r() * 9;
+      out.push({ x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 3, w, d, h: 7 + r() * (Math.hypot(x, z) < 70 ? 10 : 28), c: C[Math.floor(r() * C.length)] });
+    }
+    return out;
+  }, [seed, L, street]);
+  const mats = useMemo(() => blocks.map((b) => {
+    const t = facade(!!night).clone(); t.repeat.set(Math.max(1, Math.round(b.w / 4)), Math.max(1, Math.round(b.h / 3.5))); t.needsUpdate = true;
+    return night ? new MeshStandardMaterial({ map: t, emissive: "#ffffff", emissiveMap: t, emissiveIntensity: 0.25, roughness: 0.95 }) : new MeshStandardMaterial({ map: t, color: b.c, roughness: 0.95 });
+  }), [blocks, night]);
+  return <Far>{blocks.map((b, i) => <mesh key={i} position={[b.x, b.h / 2, b.z]} material={mats[i]} geometry={UNIT} scale={[b.w, b.h, b.d]} />)}</Far>;
+};
+
+const curbTex = () => canvasTex("setb-curb", 64, 8, (g) => { g.fillStyle = "#f2f0ea"; g.fillRect(0, 0, 64, 8); g.fillStyle = "#26262a"; g.fillRect(0, 0, 32, 8); }, [250, 1]);
+
+// ------------------------------------------------------------------ furniture (the kit's own pieces; seats are <Solid>)
+const FURN: Record<string, (p: PItem, id: string) => React.ReactNode> = {
+  "meja": (p, id) => <Table id={id} p={p.pos} w={FURNITURE.meja.w} d={FURNITURE.meja.d} h={FURNITURE.meja.top} c="#b98a5c" rot={p.yaw} />,
+  "meja-makan": (p, id) => <group><Table id={id} p={p.pos} w={FURNITURE["meja-makan"].w} d={FURNITURE["meja-makan"].d} h={FURNITURE["meja-makan"].top} c="#9a6a3f" rot={p.yaw} />
+    <Bx p={[p.pos[0], FURNITURE["meja-makan"].top! + 0.005, p.pos[2]]} s={[FURNITURE["meja-makan"].w * 0.5, 0.01, FURNITURE["meja-makan"].d + 0.02]} c="#f2e6cf" shadow={false} />
+    {[-0.45, 0, 0.45].map((x, i) => <M key={i} g={CYL} m={at([p.pos[0] + x, FURNITURE["meja-makan"].top! + 0.01, p.pos[2] + (i % 2 ? 0.12 : -0.08)], [0.13, 0.025, 0.13])} material={toon("#f6f5f0")} />)}</group>,
+  "meja-kerja": (p, id) => <group><Table id={id} p={p.pos} w={FURNITURE["meja-kerja"].w} d={FURNITURE["meja-kerja"].d} h={FURNITURE["meja-kerja"].top} c="#d9cdb8" leg="#8d9096" rot={p.yaw} />
+    <group position={[p.pos[0], FURNITURE["meja-kerja"].top!, p.pos[2]]} rotation={[0, p.yaw, 0]}>
+      <Bx p={[0.15, 0.24, 0.12]} s={[0.56, 0.34, 0.03]} c="#26272c" />
+      <M g={UNIT} m={at([0.15, 0.24, 0.134], [0.5, 0.28, 0.004])} material={lamp("#9fc6e6")} shadow={false} />
+      <Bx p={[0.15, 0.05, 0.12]} s={[0.05, 0.1, 0.05]} c="#26272c" />
+      <Bx p={[0.15, 0.012, -0.12]} s={[0.42, 0.02, 0.14]} c="#3a3d42" />
+      <Bx p={[-0.42, 0.02, -0.05]} s={[0.22, 0.04, 0.3]} c="#f4f1e8" />
+    </group></group>,
+  "meja-sekolah": (p, id) => {
+    const F = FURNITURE["meja-sekolah"], fz = Math.cos(p.yaw), fx = Math.sin(p.yaw);
+    return <group>
+      <Solid id={id} kind="set" touch={["*"]}>
+        <group position={p.pos} rotation={[0, p.yaw, 0]}>
+          <Bx p={[0, F.top! - 0.02, 0]} s={[F.w, 0.04, F.d]} c="#c9935a" />
+          <Bx p={[0, F.top! - 0.075, 0.1]} s={[F.w - 0.06, 0.025, F.d - 0.26]} c="#8d9096" />
+          {[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z], i) => <Bx key={i} p={[x * (F.w / 2 - 0.04), (F.top! - 0.04) / 2, z * (F.d / 2 - 0.04)]} s={[0.035, F.top! - 0.04, 0.035]} c="#8d9096" />)}
+        </group>
+      </Solid>
+      <Chair id={id + "-kursi"} p={[p.pos[0] - fx * 0.5, 0, p.pos[2] - fz * 0.5]} face={p.yaw} h={0.38} c="#b07a48" />
+    </group>;
+  },
+  "kursi-meja": (p, id) => <Chair id={id} p={p.pos} face={p.yaw} h={0.4} c={(p.seed ?? 0) % 2 ? "#7b5634" : "#9a6a3f"} />,
+  "kursi-kantor": (p, id) => <OfficeChair id={id} p={p.pos} face={p.yaw} />,
+  "kursi": (p, id) => (p.seed ?? 0) % 2 ? <PlasticChair id={id} p={p.pos} face={p.yaw} c={["#d63b30", "#2f6fd0", "#3fa45b"][(p.seed ?? 0) % 3]} h={0.4} /> : <Chair id={id} p={p.pos} face={p.yaw} h={0.4} c="#9a6a3f" />,
+  "sofa": (p, id) => <Sofa id={id} p={p.pos} face={p.yaw} w={1.68} h={0.36} c={["#8e2a32", "#2f5a7a", "#5b6b3a"][(p.seed ?? 0) % 3]} />,
+  "kasur": (p, id) => <Solid id={id} kind="set" touch={["*"]}><group position={p.pos} rotation={[0, p.yaw, 0]}>
+    <Bx p={[0, 0.17, 0]} s={[1.6, 0.34, 2.0]} c="#7a4a2b" />
+    <Bx p={[0, 0.39, 0.03]} s={[1.5, 0.12, 1.88]} c="#f4f1e8" />
+    <Bx p={[0, 0.455, 0.35]} s={[1.52, 0.03, 1.2]} c={["#4f7fb8", "#e2563d", "#3fa45b"][(p.seed ?? 0) % 3]} />
+    {[-0.38, 0.38].map((x) => <Bx key={x} p={[x, 0.5, -0.7]} s={[0.6, 0.12, 0.34]} c="#fbf8f0" />)}
+    <Bx p={[0, 0.6, -0.98]} s={[1.6, 1.2, 0.06]} c="#7a4a2b" />
+  </group></Solid>,
+  "papan-tulis": (p) => <group position={[p.pos[0], 0, p.pos[2]]} rotation={[0, p.yaw, 0]}>
+    <Bx p={[0, 1.55, 0]} s={[3.12, 1.32, 0.05]} c="#8a5a3a" />
+    <Bx p={[0, 1.55, 0.03]} s={[3.0, 1.2, 0.02]} c="#2f5a45" rough={0.95} />
+    {[[-0.9, 1.85, 1.1], [-0.6, 1.6, 0.8], [0.7, 1.4, 0.9]].map(([x, y, w], i) => <Bx key={i} p={[x, y, 0.045]} s={[w, 0.03, 0.005]} c="#e6e8dc" shadow={false} />)}
+    <Bx p={[0, 0.92, 0.07]} s={[3.0, 0.04, 0.12]} c="#8a5a3a" />
+  </group>,
+  "lemari": (p) => <group position={p.pos} rotation={[0, p.yaw, 0]}>
+    <Bx p={[0, 0.975, 0]} s={[1.2, 1.95, 0.55]} c="#9a6a3f" />
+    <Bx p={[0, 0.975, 0.28]} s={[0.012, 1.85, 0.01]} c="#6b4a2a" shadow={false} />
+    {[-0.06, 0.06].map((x) => <Bx key={x} p={[x, 1.0, 0.29]} s={[0.025, 0.14, 0.02]} c="#d8c08a" shadow={false} />)}
+  </group>,
+  "rak": (p) => <group position={p.pos} rotation={[0, p.yaw, 0]}>
+    {[-0.68, 0.68].map((x) => <Bx key={x} p={[x, 0.9, 0]} s={[0.04, 1.8, 0.4]} c="#b98a5c" />)}
+    {[0.05, 0.48, 0.91, 1.34, 1.77].map((y) => <Bx key={y} p={[0, y, 0]} s={[1.36, 0.03, 0.38]} c="#b98a5c" />)}
+    {[0.07, 0.5, 0.93, 1.36].flatMap((y, r) => Array.from({ length: 7 }, (_, i) => <Bx key={`${r}-${i}`} p={[-0.55 + i * 0.17 + (r % 2) * 0.04, y + 0.15, 0.02]} s={[0.1, 0.26 + ((i + r) % 3) * 0.03, 0.26]} c={["#e2563d", "#2f6fd0", "#f2c230", "#3fa45b", "#7a4fa3", "#f4f1e8"][(i + r * 2) % 6]} />))}
+  </group>,
+  "tv": (p) => <group position={p.pos} rotation={[0, p.yaw, 0]}>
+    <Bx p={[0, 0.25, 0]} s={[1.3, 0.5, 0.45]} c="#7a4a2b" />
+    <Bx p={[0, 0.88, -0.05]} s={[1.1, 0.64, 0.05]} c="#1c1d21" />
+    <Bx p={[0, 0.54, -0.05]} s={[0.24, 0.08, 0.2]} c="#1c1d21" />
+  </group>,
+  "kulkas": (p) => <group position={p.pos} rotation={[0, p.yaw, 0]}>
+    <Bx p={[0, 0.85, 0]} s={[0.7, 1.7, 0.66]} c="#eceeef" rough={0.5} />
+    <Bx p={[0, 1.22, 0.335]} s={[0.7, 0.012, 0.012]} c="#c5cacd" shadow={false} />
+    <Bx p={[0.27, 1.45, 0.345]} s={[0.03, 0.3, 0.03]} c="#9aa0a6" />
+    <Bx p={[0.27, 0.85, 0.345]} s={[0.03, 0.4, 0.03]} c="#9aa0a6" />
+  </group>,
+  "kompor": (p) => <Solid id={"kompor" + p.pos[0].toFixed(1)} kind="set" touch={["*"]}><group position={p.pos} rotation={[0, p.yaw, 0]}>
+    <Bx p={[0, 0.41, 0]} s={[1.4, 0.82, 0.6]} c="#e8e2d4" />
+    <Bx p={[0, 0.835, 0]} s={[1.42, 0.03, 0.62]} c="#3a3c40" />
+    {[-0.25, 0.25].map((x) => <M key={x} g={CYL} m={at([x, 0.85, 0], [0.12, 0.03, 0.12])} material={flat("#1a1a1a", 0.6, false)} />)}
+  </group></Solid>,
+  "tanaman": (p) => <Plant p={p.pos} s={1.15} />,
+  "kipas": (p) => <group position={p.pos} rotation={[0, p.yaw, 0]}>
+    <M g={CYL} m={at([0, 0, 0], [0.22, 0.04, 0.22])} material={flat("#2c2d31", 0.6, false)} />
+    <M g={CYL} m={at([0, 0.04, 0], [0.025, 1.1, 0.025])} material={flat("#d8d8d8", 0.5, false)} />
+    <M g={CYL} m={basis([0, 1.18, -0.06], [1, 0, 0], [0, 0, 1], [0, -1, 0], [0.24, 0.12, 0.24])} material={toon("#3f8fd0")} />
+  </group>,
+};
+
+const DRESS: Record<string, string> = {
+  plastic_crate_01: "kardus", wooden_crate_01: "kardus", cardboard_box_01: "kardus", barrel_03: "ember", wicker_basket_01: "ember",
+  wooden_bucket_01: "ember", metal_jerrycan: "galon", plastic_monobloc_chair_01: "kursi-plastik", wooden_stool_01: "kursi-plastik", bananas: "karung",
+};
+const Boat: React.FC<{ p: V3; yaw: number; color: string; t: number }> = ({ p, yaw, color, t }) => {
+  const hull = useMemo(() => {
+    const s = new Shape(); s.moveTo(0, -2.4); s.quadraticCurveTo(0.62, -1.2, 0.6, 0); s.quadraticCurveTo(0.62, 1.2, 0, 2.4); s.quadraticCurveTo(-0.62, 1.2, -0.6, 0); s.quadraticCurveTo(-0.62, -1.2, 0, -2.4);
+    const g = new ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false, curveSegments: 10 }); g.rotateX(-R / 2); g.translate(0, -0.15, 0); return g;
+  }, []);
+  const bob = Math.sin(t * 1.4 + p[2]) * 0.03;
+  return (
+    <group position={[p[0], p[1] + bob, p[2]]} rotation={[0, yaw, Math.sin(t * 1.1 + p[0]) * 0.02]}>
+      <mesh geometry={hull} material={toon(color)} castShadow receiveShadow />
+      <Bx p={[0, 0.33, 0]} s={[1.0, 0.04, 3.6]} c="#f4f1e8" />
+      {[-1.2, 1.2].map((z) => <M key={z} g={CYL} m={stick([-1.7, 0.3, z], [1.7, 0.3, z], 0.035)} material={flat("#8a6440", 0.9, false)} />)}
+      {[-1, 1].map((x) => <M key={x} g={CYL} m={stick([x * 1.7, 0.08, -1.6], [x * 1.7, 0.08, 1.6], 0.07)} material={flat("#f4f1e8", 0.85, false)} />)}
+    </group>
+  );
+};
+
+const Item: React.FC<{ it: PItem; t: number; night?: boolean }> = ({ it, t }) => {
+  const T = useTheme();
+  const [ns, kind] = it.kind.includes(":") ? (it.kind.split(":") as [string, string]) : ["", it.kind];
+  if (ns === "furnitur") return <>{(FURN[kind] ?? FURN.meja)(it, it.id ?? kind)}</>;
+  if (ns === "alam") {
+    if (kind === "pohon") return <CrownTree p={it.pos} seed={it.seed ?? 1} s={1.2 * (it.s ?? 1)} />;
+    if (kind === "kelapa") return <Palm p={it.pos} h={7 + (it.s ?? 1) * 2.5} lean={0.6 + ((it.seed ?? 1) % 5) * 0.12} yaw={it.yaw} seed={it.seed ?? 1} />;
+    if (kind === "pisang") return <Banana p={it.pos} s={it.s ?? 1} seed={it.seed ?? 1} />;
+    if (kind === "semak") return <Bush p={it.pos} s={it.s ?? 1} seed={it.seed ?? 1} />;
+    if (kind === "bambu") return <group position={it.pos}>{Array.from({ length: 9 }, (_, i) => <M key={i} g={CYL} m={stick([Math.cos(i * 2.4) * 0.35, 0, Math.sin(i * 2.4) * 0.35], [Math.cos(i * 2.4) * 0.35 + Math.sin(i) * 0.5, 7, Math.sin(i * 2.4) * 0.35 + Math.cos(i) * 0.5], 0.055)} material={flat(i % 2 ? "#8aa84a" : "#6f9a3a", 0.8, false)} />)}</group>;
+    if (kind === "bunga") return <group position={it.pos}><Bush p={[0, 0, 0]} s={0.45} seed={it.seed ?? 1} />{Array.from({ length: 8 }, (_, i) => <M key={i} g={SPH} m={at([Math.cos(i * 2.1) * 0.3, 0.42, Math.sin(i * 2.1) * 0.3], [0.07, 0.07, 0.07])} material={toon(["#e8433a", "#f2c230", "#e86fa8", "#f4f1ea"][i % 4])} />)}</group>;
+    return null;
+  }
+  if (ns === "dress") {
+    const def = PROPS[DRESS[kind] ?? kind];
+    if (kind === "potted_plant_02" || kind === "planter_box_01" || kind === "tanaman") return <Plant p={it.pos} s={0.9} />;
+    // a dress chair is a seat place (build.ts names it): the kit's own seat chair, tagged for the QA probe
+    if (it.id) return <PlasticChair id={it.id} p={it.pos} face={it.yaw} c={["#d63b30", "#2f6fd0", "#3fa45b"][(it.seed ?? 0) % 3]} />;
+    return def ? <group position={it.pos} rotation={[0, it.yaw, 0]}><PropModel def={def} /></group> : null;
+  }
+  switch (kind) {
+    case "pagar": return <group position={it.pos} rotation={[0, it.yaw, 0]}>
+      <Bx p={[0, 0.55, 0]} s={[2, 0.08, 0.06]} c="#f4f1e8" />
+      <Bx p={[0, 0.95, 0]} s={[2, 0.08, 0.06]} c="#f4f1e8" />
+      {Array.from({ length: 8 }, (_, i) => <Bx key={i} p={[-0.875 + i * 0.25, 0.6, 0.045]} s={[0.07, 1.2, 0.03]} c="#f4f1e8" />)}
+    </group>;
+    case "jemuran": return <group position={it.pos}>
+      {[-1.4, 1.4].map((z) => <M key={z} g={CYL} m={at([0, 0, z], [0.03, 1.8, 0.03])} material={flat("#8d9096", 0.6, false)} />)}
+      <M g={CYL} m={stick([0, 1.75, -1.4], [0, 1.75, 1.4], 0.008)} material={flat("#2c2d31", 0.6, false)} shadow={false} />
+      {["#e2563d", "#2f6fd0", "#f2c94c", "#f6f5f0"].map((c, i) => { const sw = Math.sin(t * 1.3 + i) * 0.05; return <M key={i} g={UNIT} m={basis([0, 1.42, -0.9 + i * 0.6], [Math.cos(sw), Math.sin(sw), 0], [-Math.sin(sw), Math.cos(sw), 0], [0, 0, 1], [0.02, 0.62, 0.48])} material={toon(c)} />; })}
+    </group>;
+    case "tiang-bendera": return <group position={it.pos}>
+      <Bx p={[0, 0.15, 0]} s={[1.2, 0.3, 1.2]} c="#d8d4ca" />
+      <M g={CYL} m={at([0, 0.3, 0], [0.05, 8.7, 0.05])} material={flat("#e4e6e8", 0.5, false)} />
+      <group position={[0.02, 8.1, 0]} rotation={[0, Math.sin(t * 2.2) * 0.12, 0]}>
+        <Bx p={[0.6, 0.2, 0]} s={[1.2, 0.4, 0.015]} c="#d62a24" />
+        <Bx p={[0.6, -0.2, 0]} s={[1.2, 0.4, 0.015]} c="#f4f1ea" />
+      </group>
+    </group>;
+    case "dermaga": return <group position={it.pos}>
+      <Bx p={[-9.25, 0.52, 0]} s={[18.5, 0.06, 2.2]} c="#b98a5c" />
+      {Array.from({ length: 23 }, (_, i) => <Bx key={i} p={[-0.4 - i * 0.8, 0.553, 0]} s={[0.025, 0.008, 2.18]} c="#8a6440" shadow={false} />)}
+      {Array.from({ length: 8 }, (_, i) => [-1, 1].map((sd) => <M key={`${i}${sd}`} g={CYL} m={at([-0.5 - i * 2.5, -1.8, sd * 1.0], [0.09, 2.6, 0.09])} material={flat("#8a6440", 0.9, false)} />))}
+    </group>;
+    case "perahu": return <Boat p={[it.pos[0], 0.05, it.pos[2]]} yaw={it.yaw} color={it.color ?? ["#2f7fd1", "#e2563d", "#f2c230", "#3fa45b"][(Math.abs(Math.round(it.pos[2])) % 4)]} t={t} />;
+    case "kabel-gang": return <group position={it.pos}>{[-0.2, 0.05, 0.3].map((dz, i) => <M key={i} g={CYL} m={stick([-2.1, 4.6 + i * 0.15, dz], [2.1, 4.6 + i * 0.12, dz + 0.1], 0.012)} material={flat("#222326", 0.8, false)} shadow={false} />)}</group>;
+    case "tiang-listrik": return <group position={it.pos}>
+      <M g={CYL} m={at([0, 0, 0], [0.1, 7.8, 0.1])} material={flat("#9a9c9e", 0.9, false)} />
+      <Bx p={[0, 7.3, 0]} s={[1.2, 0.1, 0.1]} c="#7d7f82" />
+    </group>;
+    default: void T; return null;
+  }
+};
+const PowerLine: React.FC<{ poles: V3[] }> = ({ poles }) => {
+  const segs: React.ReactNode[] = [];
+  poles.slice(0, -1).forEach((p, i) => {
+    const q = poles[i + 1];
+    for (const dx of [-0.5, 0.5]) {
+      const pts: V3[] = [];
+      for (let k = 0; k <= 8; k++) { const u = k / 8; pts.push([p[0] + dx + (q[0] - p[0]) * u, 7.3 - 1.0 * 4 * u * (1 - u), p[2] + (q[2] - p[2]) * u]); }
+      pts.slice(0, -1).forEach((a, k) => segs.push(<M key={`${i}${dx}${k}`} g={CYL} m={stick(a, pts[k + 1], 0.014)} material={flat("#222326", 0.8, false)} shadow={false} />));
+    }
+  });
+  return <group>{segs}</group>;
+};
+
+// ------------------------------------------------------------------ the room
+const Room: React.FC<{ plan: SetPlan; t: number; night?: boolean }> = ({ plan, t }) => {
+  const T = useTheme();
+  const room = plan.room!, W = room.w / 2, D = room.d / 2, H = room.h;
+  const wall = room.wall ?? ["#f1e7cf", "#e3eef0", "#f3e1d3", "#e8f0dc"][plan.seed % 4];
+  const band = ["#7fb28f", "#c9a27a", "#8fa9c9", "#d9b56a"][plan.seed % 4];
+  const doorZ = room.d * 0.15;
+  const winX = room.winX ?? [];
+  return (
+    <group>
+      <mesh position={[0, -0.025, 0]} material={T.ground(plan.ground, room.w, room.d)} receiveShadow><boxGeometry args={[room.w, 0.05, room.d]} /></mesh>
+      <Wall along="x" at={-D - 0.1} a={-W - 0.2} b={W + 0.2} h={H} c={wall} holes={winX.map((x) => [x - 0.7, x + 0.7, 0.9, 2.2] as [number, number, number, number])} />
+      <Wall along="z" at={-W - 0.1} a={-D} b={D} h={H} c={wall} holes={room.door !== false ? [[doorZ - 0.5, doorZ + 0.5, 0, 2.15]] : []} />
+      <Wall along="z" at={W + 0.1} a={-D} b={D} h={H} c={wall} />
+      <Wall along="x" at={D + 0.1} a={-W - 0.2} b={W + 0.2} h={H} c={wall} />
+      {/* lower band (wainscot), 1 cm off every wall */}
+      <Bx p={[0, 0.45, -D + 0.012]} s={[room.w, 0.9, 0.02]} c={band} shadow={false} />
+      <Bx p={[-W + 0.012, 0.45, room.door !== false ? (-D + doorZ - 0.52) / 2 : 0]} s={[0.02, 0.9, room.door !== false ? doorZ - 0.52 + D : room.d]} c={band} shadow={false} />
+      {room.door !== false ? <Bx p={[-W + 0.012, 0.45, (doorZ + 0.52 + D) / 2]} s={[0.02, 0.9, D - doorZ - 0.52]} c={band} shadow={false} /> : null}
+      <Bx p={[W - 0.012, 0.45, 0]} s={[0.02, 0.9, room.d]} c={band} shadow={false} />
+      <Bx p={[0, 0.45, D - 0.012]} s={[room.w, 0.9, 0.02]} c={band} shadow={false} />
+      {winX.map((x, i) => <WindowPane key={i} along="x" at={-D - 0.1} u0={x - 0.7} u1={x + 0.7} sill={0.9} top={2.2} frame="#f4f1e8" view="#a9d8f2" curtain={plan.seed % 2 ? ["#e2a44a", "#c9584a", "#6f9ac9"][plan.seed % 3] : undefined} />)}
+      {room.door !== false ? <group>
+        <Bx p={[-W - 0.02, 1.07, doorZ]} s={[0.06, 2.14, 0.94]} c="#8a5a3a" />
+        <Bx p={[-W + 0.03, 1.0, doorZ + 0.33]} s={[0.04, 0.06, 0.12]} c="#c9cdd2" shadow={false} />
+      </group> : null}
+      <Ceiling x0={-W - 0.2} x1={W + 0.2} z0={-D - 0.2} z1={D + 0.2} y={H} />
+      {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <TubeLamp key={`${sx}${sz}`} p={[sx * room.w * 0.22, H - 0.05, sz * room.d * 0.22]} />))}
+      <CeilingFan p={[0, H, 0.2]} t={t} />
+      <Clock p={[winX.length ? (winX[0] > 0 ? -W * 0.55 : W * 0.55) : 0, 2.55, -D + 0.04]} facing={[0, 0, 1]} />
+      <PictureFrame p={[W - 0.04, 1.75, -D * 0.3]} facing={[-1, 0, 0]} w={0.9} h={0.62} seed={plan.seed + 3} />
+      <PictureFrame p={[-0.8, 1.8, D - 0.04]} facing={[0, 0, -1]} w={1.1} h={0.7} seed={plan.seed + 9} />
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ the set
+export const SetScene: React.FC<{ plan: SetPlan; t: number; night?: boolean }> = ({ plan, t, night }) => {
+  const T = useTheme();
+  const { area, road, water, room } = plan;
+  const poles: V3[] = useMemo(() => plan.items.filter((i) => i.kind === "tiang-listrik").map((i) => i.pos), [plan]);
+  const kota = plan.around === "kota";
+  const verge = plan.around === "sawah" || plan.around === "kebun" ? "#93b65c" : "#8fb862";
+  const land = water ? { x0: -4, x1: area.x1 + 60 } : null;
+  return (
+    <group>
+      {/* the land beyond (also seen through room windows) — 3 cm under the set's ground */}
+      {room ? <Bx p={[0, -0.08, 0]} s={[400, 0.1, 400]} c="#8f9a6e" shadow={false} /> : <mesh position={[land ? (land.x0 + 200) : 0, -0.08, 0]} material={T.outside(plan.around)} receiveShadow><boxGeometry args={[land ? 400 : 400, 0.1, 400]} /></mesh>}
+      {room ? null : <mesh position={[(Math.max(area.x0, land?.x0 ?? -1e9) + area.x1) / 2, -0.025, (area.z0 + area.z1) / 2]} material={T.ground(plan.ground, area.x1 - Math.max(area.x0, land?.x0 ?? -1e9), area.z1 - area.z0)} receiveShadow><boxGeometry args={[area.x1 - Math.max(area.x0, land?.x0 ?? -1e9), 0.05, area.z1 - area.z0]} /></mesh>}
+      {/* green verges / yard grass (flat, 1.2 cm proud of the ground) */}
+      {!room && !T.grass ? plan.grass.map((g, i) => <Bx key={"g" + i} p={[(g.x0 + g.x1) / 2, 0.006, (g.z0 + g.z1) / 2]} s={[g.x1 - g.x0, 0.012, g.z1 - g.z0]} c={verge} rough={0.97} shadow={false} />) : null}
+      {road ? (
+        <group>
+          {plan.layout === "gang" ? <>
+            <mesh position={[0, -0.02, 0]} material={T.ground("beton", road.x1 - road.x0, road.z1 - road.z0 + 10)} receiveShadow><boxGeometry args={[road.x1 - road.x0, 0.1, road.z1 - road.z0 + 10]} /></mesh>
+            {[1, -1].map((s) => <Bx key={s} p={[s * (road.x1 + 0.1), 0.004, 0]} s={[0.2, 0.008, road.z1 - road.z0 + 10]} c="#55585e" shadow={false} />)}
+            {Array.from({ length: Math.floor((road.z1 - road.z0) / 2.5) }, (_, i) => <Bx key={"k" + i} p={[0, 0.0345, road.z0 + 1 + i * 2.5]} s={[road.x1 - road.x0, 0.009, 0.03]} c="#b4ae9f" shadow={false} />)}
+          </> : <>
+            <mesh position={[0, 0.0, 0]} material={T.ground("aspal", road.x1 - road.x0, 300)} receiveShadow><boxGeometry args={[road.x1 - road.x0, 0.08, 300]} /></mesh>
+            {[1, -1].map((s) => <Bx key={s} p={[s * (road.x1 - 0.25), 0.046, 0]} s={[0.12, 0.012, 300]} c="#f2f0e8" shadow={false} />)}
+            {Array.from({ length: 37 }, (_, i) => <Bx key={i} p={[0, 0.046, -146 + i * 8]} s={[0.12, 0.012, 3]} c="#f2f0e8" shadow={false} />)}
+            {kota ? [1, -1].map((s) => <group key={"k" + s}>
+              {/* painted curb (black / white, the kit's road look) and a flush paving walk (people stand on y 0) */}
+              <mesh position={[s * (road.x1 + 0.1), 0.03, 0]} receiveShadow><boxGeometry args={[0.2, 0.06, 300]} /><meshStandardMaterial map={curbTex()} roughness={0.85} /></mesh>
+              <mesh position={[s * (road.x1 + 1.5), 0.002, 0]} material={T.ground("paving", 2.6, 300)} receiveShadow><boxGeometry args={[2.6, 0.012, 300]} /></mesh>
+            </group>) : null}
+          </>}
+        </group>
+      ) : null}
+      {water ? (
+        <group>
+          <mesh position={[-4 - 250, -0.09, 0]} material={T.water(true)} receiveShadow><boxGeometry args={[500, 0.06, 1000]} /></mesh>
+          <Bx p={[-4.4, -0.05, 0]} s={[0.8, 0.06, 1000]} c="#e2cd98" shadow={false} />
+        </group>
+      ) : null}
+      {room ? <Room plan={plan} t={t} night={night} /> : null}
+      {plan.buildings.map((b) => <Building key={b.id} b={b} night={night} />)}
+      {plan.items.map((it, i) => <Item key={i} it={it} t={t} night={night} />)}
+      {poles.length > 1 ? <PowerLine poles={poles} /> : null}
+      {/* far scenery (inside the kit's haze: fog 45 → 190 m) */}
+      {room ? null : <>
+        {plan.around === "sawah" || plan.around === "kebun" ? <Paddies inner={40} seed={plan.seed} /> : null}
+        {kota ? <City seed={plan.seed} L={road ? road.z1 : 0} night={night} street={!!road} /> : <TreeRing r0={water ? 70 : 62} r1={150} count={plan.around === "hutan" ? 900 : 520} seed={plan.seed} tall={plan.around === "hutan" ? 1.4 : 1} />}
+        {kota ? null : <Hills seed={plan.seed} color={plan.around === "pantai" ? "#88a874" : "#7fa36a"} />}
+        {plan.around === "pegunungan" || plan.around === "sawah" ? <Volcano x={(plan.seed % 5) * 40 - 80} /> : null}
+      </>}
+    </group>
+  );
+};
+
+void Cy; void SPH;
+
+==== 35700 project/src/tipikal/actions.ts
+// TIPIKAL body actions — names an author writes in story.json ("do": "phone") → a pose at a time. Pure (node + browser).
+// Every action is authored as a STANDING pose at adult size (person-local: faces +z, left = +x). The same action then
+// works on every mount: standing, walking, sitting on a seat (with or without a desk in front) and riding a vehicle
+// (rider, pillion, driver): the mount gives pelvis + legs + the resting hands (grips, steering wheel, thighs, desk), the
+// action gives the head and the hands it uses, carried over in the chest's frame. Changes between actions blend over
+// ~0.25 s in the renderer, so nothing snaps.
+
+import { DIM, mixPose, STAND_Y, type HandShape, type Pose } from "../kits/tipikal/rig.ts";
+import { gripOf, type VehDef } from "./vehicles/lib.ts";
+import type { PropDef } from "./props/lib.ts";
+
+type V3 = [number, number, number];
+const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const sm = (x: number) => { const t = c01(x); return t * t * (3 - 2 * t); };
+/** 0…1, smooth both ways (no cusps → no QA "flicks") */
+const osc = (t: number, hz: number, ph = 0) => 0.5 - 0.5 * Math.cos(2 * Math.PI * hz * t + ph);
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const nrm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const rX = (v: V3, a: number): V3 => [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)];
+const rY = (v: V3, a: number): V3 => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+const rZ = (v: V3, a: number): V3 => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];
+const A = DIM.ankle;
+const PY = STAND_Y;
+
+export type Mount =
+  | { kind: "stand" }
+  | { kind: "walk"; phase: number; run?: boolean }
+  | { kind: "sit"; seatY: number; surface?: { y: number; ahead: number } }
+  | { kind: "ride"; veh: VehDef; seat: number; scale: number; steer: number; speed: number; dist: number; front?: { halfW: number; y: number; z: number } };
+
+export type ActOpt = { s: number; seed: number; to?: V3; prop?: PropDef; mount: Mount };
+type Uses = "none" | "L" | "R" | "both";
+type ActionDef = {
+  about: string;
+  uses: Uses;
+  /** the action moves the legs (only applied when standing) */
+  lower?: boolean;
+  pose: (s: number, t: number, o: ActOpt) => Pose;
+  /** pose when sitting at a desk / table (hands on the surface) */
+  desk?: (s: number, t: number, o: ActOpt, base: Pose, surf: { y: number; ahead: number }) => Pose;
+};
+
+// ------------------------------------------------------------------ standing basics (adult size)
+const STAND: Pose = {
+  pelvis: [0, PY, 0], pitch: 0.02,
+  handL: [0.24, 0.53, 0.05], handR: [-0.24, 0.53, 0.05], footL: [0.1, A, 0.01], footR: [-0.1, A, -0.01],
+  shapeL: "open", shapeR: "open", elbowOut: 0.25,
+};
+const breathe = (p: Pose, t: number, seed: number, amt = 1): Pose => {
+  const b = Math.sin(t * 2.1 + seed) * 0.005 * amt, sw = Math.sin(t * 0.9 + seed * 2) * 0.01 * amt;
+  return { ...p, pelvis: [p.pelvis[0], p.pelvis[1] + b, p.pelvis[2]], turn: (p.turn ?? 0) + sw, handL: [p.handL[0], p.handL[1] + b, p.handL[2]], handR: [p.handR[0], p.handR[1] + b, p.handR[2]] };
+};
+const lift = (p: Pose, dy: number): Pose => ({ ...p, pelvis: [p.pelvis[0], p.pelvis[1] + dy, p.pelvis[2]], handL: add(p.handL, [0, dy, 0]), handR: add(p.handR, [0, dy, 0]) });
+const SH_R: V3 = [-DIM.shoulderW, PY + DIM.shoulderUp, 0];
+/** head turn / nod toward a person-local point */
+const lookAt = (to: V3 | undefined, k = 1) => {
+  if (!to) return {};
+  const turn = Math.max(-1.0, Math.min(1.0, Math.atan2(to[0], Math.max(0.05, to[2])))) * k;
+  const nod = Math.max(-0.4, Math.min(0.4, -Math.atan2(to[1] - 1.5, Math.hypot(to[0], to[2]) || 1))) * k;
+  return { turn, nod };
+};
+const reach = (sh: V3, to: V3 | undefined, dflt: V3, len = 0.56): V3 => {
+  if (!to) return dflt;
+  const d = nrm(sub(to, sh));
+  const v = add(sh, d, len);
+  return [v[0], Math.max(0.9, v[1]), v[2]];
+};
+
+// held props: where the hands go for a prop held with both hands / one hand
+const holdHands = (def: PropDef | undefined, ahead = 0.22, y = 0.98): { L: V3; R: V3 } => {
+  const w = def ? Math.max(0.14, def.size[0]) : 0.3, d = def ? def.size[2] : 0.25;
+  const z = 0.13 + d / 2 + ahead - 0.22;
+  return { L: [w / 2 + 0.035, y, z], R: [-(w / 2 + 0.035), y, z] };
+};
+
+export const ACTIONS: Record<string, ActionDef> = {
+  stand: { about: "stand relaxed", uses: "none", pose: (_s, t, o) => breathe({ ...STAND, ...lookAt(o.to, 0.8) }, t, o.seed) },
+  talk: { about: "talk with one hand (put \"says\" or a bubble for the mouth)", uses: "L", pose: (s, t, o) => {
+    const a = osc(s, 0.9, o.seed), b = osc(s, 0.7, o.seed + 2);
+    return breathe({ ...STAND, nod: -0.04, ...lookAt(o.to, 0.7), handL: [0.25 + 0.04 * a, 0.95 + 0.1 * a, 0.24 + 0.04 * b], palmL: [0.2, 1, 0.3], elbowOut: 0.55 }, t, o.seed);
+  } },
+  wave: { about: "wave hello / call someone (left hand)", uses: "L", pose: (s, t, o) => {
+    const b = osc(s, 1.7, o.seed);
+    return breathe({ ...STAND, ...lookAt(o.to, 0.8), handL: [0.33 + 0.08 * b, 1.6, 0.14], palmL: [0.15, 0, 1], shapeL: "wave", elbowOut: 1.0 }, t, o.seed);
+  } },
+  point: { about: "point at `to` (a person, a prop or a place) with the index finger", uses: "R", pose: (s, t, o) => {
+    const h = reach(SH_R, o.to, [-0.12, 1.32, 0.56]);
+    return breathe(mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.9), handR: h, shapeR: "point", palmR: [0, -1, 0.1], elbowOut: 0.35 }, sm(s / 0.25)), t, o.seed, 0.5);
+  } },
+  shrug: { about: "shrug, palms up (\"ya gimana dong\")", uses: "both", pose: (s, _t, o) => {
+    const k = sm(s / 0.3);
+    return mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.5), tilt: 0.16, pelvis: [0, PY + 0.01, 0], handL: [0.34, 0.95, 0.2], handR: [-0.34, 0.95, 0.2], palmL: [0, 1, 0], palmR: [0, 1, 0], elbowOut: 1.2 }, k);
+  } },
+  facepalm: { about: "hand on the forehead, head down", uses: "R", pose: (s, t, o) => {
+    const k = sm(s / 0.3);
+    return breathe(mixPose(STAND, { ...STAND, nod: 0.24, pitch: 0.06, handR: [-0.13, 1.6, 0.24], palmR: [0.35, -0.2, -1], shapeR: "flat", elbowOut: 0.9 }, k), t, o.seed, 0.4);
+  } },
+  clap: { about: "clap the hands", uses: "both", pose: (s, t, o) => {
+    const g = 0.035 + 0.075 * osc(s, 2.4, o.seed);
+    return breathe({ ...STAND, ...lookAt(o.to, 0.6), handL: [g, 1.12, 0.3], handR: [-g, 1.12, 0.3], palmL: [-1, 0, 0], palmR: [1, 0, 0], shapeL: "flat", shapeR: "flat", elbowOut: 0.7 }, t, o.seed);
+  } },
+  cheer: { about: "both arms up, cheering", uses: "both", pose: (s, _t, o) => {
+    const b = osc(s, 2.2, o.seed);
+    return lift({ ...STAND, pitch: -0.06, nod: -0.22, handL: [0.26, 1.86 + 0.03 * b, 0.06], handR: [-0.26, 1.84 + 0.03 * (1 - b), 0.06], shapeL: "fist", shapeR: "fist", elbowOut: 0.9 }, 0.015 * b);
+  } },
+  dance: { about: "joget (dangdut dance: hips sway, finger pointing up)", uses: "both", lower: true, pose: (s, _t, o) => {
+    const a = osc(s, 1.1, o.seed), w = Math.sin(2 * Math.PI * 1.1 * s + o.seed);
+    return {
+      ...STAND, pelvis: [0.03 * w, PY - 0.03 - 0.02 * a, 0], roll: 0.07 * w, turn: 0.18 * w, twist: -0.1 * w, nod: -0.05,
+      handL: [0.3, 1.32 + 0.14 * a, 0.22], handR: [-0.3, 1.32 + 0.14 * (1 - a), 0.22], shapeL: "point", shapeR: "point", palmL: [0, 0, 1], palmR: [0, 0, 1],
+      footL: [0.14, A, 0.03], footR: [-0.14, A, -0.03], elbowOut: 0.9, kneeOut: 0.3,
+    };
+  } },
+  laugh: { about: "belly laugh, bouncing", uses: "both", pose: (s, _t, o) => {
+    const b = osc(s, 2.6, o.seed) * sm(s / 0.2);
+    return lift({ ...STAND, pitch: -0.1 - 0.04 * b, nod: -0.12 - 0.06 * b, handL: [0.15, 1.0, 0.2], handR: [-0.15, 1.0, 0.2], palmL: [-0.5, 0, -1], palmR: [0.5, 0, -1], elbowOut: 0.8 }, 0.012 * b);
+  } },
+  angry: { about: "angry: fists, leaning in, shaking", uses: "both", lower: true, pose: (s, t, o) => {
+    const j = Math.sin(s * 24) * 0.006;
+    return breathe({ ...STAND, ...lookAt(o.to, 0.8), pelvis: [j, PY - 0.01, 0], pitch: 0.12, handL: [0.25, 0.86, 0.1], handR: [-0.25, 0.86, 0.1], shapeL: "fist", shapeR: "fist", elbowOut: 0.9, footL: [0.13, A, 0.06], footR: [-0.13, A, -0.08] }, t, o.seed);
+  } },
+  shock: { about: "shocked: jump back, hands up by the face", uses: "both", lower: true, pose: (s, _t, o) => {
+    const k = sm(s / 0.3), j = Math.sin(s * 30) * 0.004 * (1 - sm(s / 0.6));
+    return mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.6), pelvis: [0, PY + j, -0.04], pitch: -0.12, nod: -0.06, handL: [0.21, 1.52, 0.2], handR: [-0.21, 1.52, 0.2], palmL: [0, 0, 1], palmR: [0, 0, 1], shapeL: "wave", shapeR: "wave", footL: [0.11, A, 0.05], footR: [-0.11, A, -0.06], elbowOut: 1.0 }, k);
+  } },
+  panic: { about: "panic: arms flailing, stepping on the spot", uses: "both", lower: true, pose: (s, _t, o) => {
+    const a = 2 * Math.PI * 2.0 * s + o.seed;
+    return {
+      ...STAND, pelvis: [0, PY + 0.012 * osc(s, 4), 0], pitch: -0.04, nod: -0.1,
+      handL: [0.3 + 0.06 * Math.cos(a), 1.5 + 0.12 * Math.sin(a), 0.12], handR: [-0.3 - 0.06 * Math.cos(a + 2), 1.5 + 0.12 * Math.sin(a + 2), 0.12], shapeL: "wave", shapeR: "wave",
+      footL: [0.11, A + 0.05 * osc(s, 2, 0), 0.02], footR: [-0.11, A + 0.05 * osc(s, 2, Math.PI), -0.02], elbowOut: 1.0,
+    };
+  } },
+  scared: { about: "scared: hunched, hands clasped at the chest, trembling", uses: "both", lower: true, pose: (s, _t, o) => {
+    const j = Math.sin(s * 28) * 0.004;
+    return { ...STAND, ...lookAt(o.to, 0.6), pelvis: [j, PY - 0.05, -0.02], pitch: 0.12, nod: 0.08, handL: [0.05, 1.18, 0.22], handR: [-0.05, 1.18, 0.22], shapeL: "fist", shapeR: "fist", footL: [0.12, A, 0.04], footR: [-0.12, A, 0.0], elbowOut: 0.6, kneeOut: 0.3 };
+  } },
+  think: { about: "hand on the chin, thinking", uses: "both", pose: (_s, t, o) => breathe({ ...STAND, nod: 0.06, tilt: 0.12, handR: [-0.05, 1.34, 0.23], palmR: [0, 1, -0.4], shapeR: "fist", handL: [0.0, 1.02, 0.2], palmL: [0, 1, 0], elbowOut: 0.6 }, t, o.seed) },
+  akimbo: { about: "hands on hips (bossy, proud, impatient)", uses: "both", pose: (_s, t, o) => breathe({ ...STAND, ...lookAt(o.to, 0.6), pitch: -0.03, handL: [0.28, 0.95, -0.02], handR: [-0.28, 0.95, -0.02], shapeL: "fist", shapeR: "fist", palmL: [-1, 0, 0], palmR: [1, 0, 0], elbowOut: 1.3 }, t, o.seed) },
+  cross: { about: "arms folded (unimpressed, waiting)", uses: "both", pose: (_s, t, o) => breathe({ ...STAND, ...lookAt(o.to, 0.6), handL: [-0.11, 1.06, 0.2], handR: [0.12, 1.03, 0.22], palmL: [0, 0, -1], palmR: [0, 0, -1], shapeL: "fist", shapeR: "fist", elbowOut: 0.45 }, t, o.seed) },
+  sad: { about: "sad: head down, shoulders low", uses: "none", pose: (_s, t, o) => breathe({ ...STAND, pelvis: [0, PY - 0.01, 0], pitch: 0.12, nod: 0.4 }, t, o.seed, 0.5) },
+  cry: { about: "crying into the hands", uses: "both", pose: (s, _t, o) => {
+    const b = osc(s, 1.8, o.seed);
+    return lift({ ...STAND, pitch: 0.1, nod: 0.18, handL: [0.07, 1.47, 0.27], handR: [-0.07, 1.47, 0.27], palmL: [0, 0, -1], palmR: [0, 0, -1], shapeL: "fist", shapeR: "fist", elbowOut: 0.5 }, 0.008 * b);
+  } },
+  nod: { about: "nodding yes", uses: "none", pose: (s, t, o) => ({ ...breathe(STAND, t, o.seed), ...lookAt(o.to, 0.6), nod: 0.15 * osc(s, 1.6) }) },
+  shake: { about: "shaking the head no", uses: "none", pose: (s, t, o) => ({ ...breathe(STAND, t, o.seed), turn: 0.32 * Math.sin(s * 9) * sm(s / 0.2) }) },
+  look: { about: "look around (left, right)", uses: "none", pose: (s, t, o) => ({ ...breathe(STAND, t, o.seed), turn: 0.75 * Math.sin(s * 2.1 + o.seed) }) },
+  whisper: { about: "whisper to `to`: lean in, hand by the mouth", uses: "R", pose: (_s, t, o) => {
+    const lk = lookAt(o.to, 0.9);
+    return breathe({ ...STAND, ...lk, roll: -0.08 * Math.sign(lk.turn ?? 0.01), pitch: 0.08, handR: [-0.1, 1.45, 0.21], palmR: [1, 0, 0.2], shapeR: "flat", elbowOut: 0.5 }, t, o.seed, 0.5);
+  } },
+  stretch: { about: "stretch / yawn: arms up, leaning back", uses: "both", pose: (s, _t, o) => {
+    const k = sm(s / 0.5);
+    return mixPose(STAND, { ...STAND, pitch: -0.12, nod: -0.3, handL: [0.14, 1.95, -0.02], handR: [-0.14, 1.95, -0.02], shapeL: "fist", shapeR: "fist", elbowOut: 0.5 }, k * (1 - 0.15 * osc(s, 0.5, o.seed)));
+  } },
+  bow: { about: "bow politely (to a guest, a teacher, the boss)", uses: "both", lower: true, pose: (s, _t, o) => {
+    const k = sm(s / 0.4);
+    return mixPose(STAND, { ...STAND, pitch: 0.5, nod: 0.25, handL: [0.05, 0.86, 0.3], handR: [-0.05, 0.86, 0.3], palmL: [-1, 0, 0], palmR: [1, 0, 0], shapeL: "flat", shapeR: "flat", elbowOut: 0.4 }, k);
+  } },
+  salam: { about: "shake hands with `to` (both people do it toward each other)", uses: "R", pose: (s, t, o) => {
+    const to = o.to ?? [0, 1.0, 0.9];
+    const d = Math.min(0.42, Math.max(0.25, Math.hypot(to[0], to[2]) / 2 - 0.02));
+    const dir = nrm([to[0], 0, to[2]]);
+    const pump = 0.025 * osc(s, 2.2, o.seed) * sm(s / 0.3);
+    return breathe({ ...STAND, ...lookAt(o.to, 0.8), pitch: 0.1, handR: [-0.06 + dir[0] * d, 1.0 + pump, dir[2] * d], palmR: [1, 0, 0], shapeR: "grip", elbowOut: 0.35 }, t, o.seed, 0.4);
+  } },
+  queue: { about: "waiting in line (hands clasped, shifting weight, looking ahead)", uses: "both", pose: (s, t, o) => {
+    const p = breathe({ ...STAND, handL: [0.04, 0.82, 0.17], handR: [-0.04, 0.82, 0.17], palmL: [-1, 0, 0], palmR: [1, 0, 0], elbowOut: 0.35 }, t, o.seed);
+    return { ...p, roll: 0.04 * Math.sin(s * 0.7 + o.seed), turn: 0.15 * Math.sin(s * 0.4 + o.seed * 3) };
+  } },
+  sleep: { about: "asleep (standing: head drops; at a desk: head on the arms) — use expr \"sleep\"", uses: "none", pose: (s, t, o) => ({ ...breathe(STAND, t, o.seed, 0.6), nod: 0.42 + 0.05 * osc(s, 0.3, o.seed), tilt: 0.12 }),
+    desk: (s, _t, o, b, f) => ({ ...b, pitch: 0.35, nod: 0.78, turn: 0.6, tilt: 0.3, handL: [-0.14 * o.s, f.y + 0.14, f.ahead + 0.3 * o.s], handR: [0.14 * o.s, f.y + 0.17, f.ahead + 0.33 * o.s], palmL: [0, -1, 0], palmR: [0, -1, 0], shapeL: "flat", shapeR: "flat", elbowOut: 2.5, pelvis: add(b.pelvis, [0, 0.003 * osc(s, 0.3, o.seed), 0]) }) },
+  eat: { about: "eat: plate in the left hand, spoon to the mouth (brings piring + sendok)", uses: "both", pose: (s, t, o) => {
+    const c = s % 1.6, k = sm(c / 0.35) * (1 - sm((c - 0.9) / 0.4));
+    // the plate and the spoon keep their size on a small person (a bocil) and a seated eater leans in: hold the plate
+    // that much further out and stop the spoon above it (a standing adult: dz = 0, the spoon's low point 1.08 as before)
+    const q = 1 / Math.min(1, o.s) - 1, dz = 0.11 * q + (o.mount.kind === "sit" ? 0.04 : 0);
+    return breathe({ ...STAND, nod: 0.18 - 0.2 * k, handL: [0.1, 1.04, 0.3 + dz], palmL: [0, 1, 0], shapeL: "flat", handR: mix3([-0.05, 1.08 + 0.14 * q, 0.36 + dz], [-0.06, 1.22, 0.33], k), palmR: [0.3, 0.4, -1], shapeR: "grip", elbowOut: 0.45 }, t, o.seed, 0.5);
+  } },
+  drink: { about: "drink from a glass / bottle in the right hand (brings a glass)", uses: "R", pose: (s, t, o) => {
+    const c = s % 2.4, k = sm(c / 0.45) * (1 - sm((c - 1.5) / 0.45));
+    return breathe({ ...STAND, nod: -0.25 * k, handR: mix3([-0.12, 1.04, 0.3], [-0.05, 1.36, 0.22], k), palmR: [1, 0, 0], shapeR: "grip", elbowOut: 0.35 }, t, o.seed);
+  } },
+  phone: { about: "scrolling a phone, head down (brings an HP)", uses: "both", pose: (s, t, o) => {
+    const th = 0.012 * osc(s, 1.3, o.seed);
+    return breathe({ ...STAND, nod: 0.4, pitch: 0.05, handR: [-0.05, 1.06 + th, 0.31], palmR: [0.2, 1, -0.5], shapeR: "grip", handL: [0.08, 1.05, 0.29], palmL: [-0.4, 1, -0.3], shapeL: "open", elbowOut: 0.35 }, t, o.seed, 0.5);
+  } },
+  call: { about: "phone call: phone at the ear, talking (brings an HP)", uses: "R", pose: (s, t, o) => {
+    const a = osc(s, 0.8, o.seed);
+    return breathe({ ...STAND, tilt: -0.1, ...lookAt(o.to, 0.5), handR: [-0.2, 1.47, 0.08], palmR: [1, 0, -0.15], shapeR: "grip", handL: [0.24 + 0.03 * a, 0.92 + 0.08 * a, 0.2], palmL: [0, 1, 0.3], elbowOut: 0.9 }, t, o.seed);
+  } },
+  selfie: { about: "selfie: phone up high, peace sign (brings an HP)", uses: "both", pose: (_s, t, o) => breathe({ ...STAND, tilt: 0.18, nod: -0.12, turn: -0.15, handR: [-0.22, 1.78, 0.45], palmR: [0.1, -0.3, -1], shapeR: "grip", handL: [0.21, 1.6, 0.16], palmL: [0, 0, 1], shapeL: "peace", elbowOut: 0.6 }, t, o.seed, 0.5) },
+  write: { about: "write (at a desk: on the paper; standing: on the board in front)", uses: "R", pose: (s, t, o) => {
+    const a = 2 * Math.PI * 1.4 * s;
+    return breathe({ ...STAND, ...lookAt(o.to, 0.5), handR: [-0.1 + 0.05 * Math.sin(a), 1.45 + 0.03 * Math.cos(a * 0.5), 0.5], palmR: [0, 0, 1], shapeR: "point", elbowOut: 0.5 }, t, o.seed, 0.4);
+  }, desk: (s, _t, o, b, f) => {
+    const a = 2 * Math.PI * 1.6 * s;
+    return { ...b, pitch: 0.3, nod: 0.38, handR: [-0.1 + 0.025 * Math.sin(a), f.y + 0.075, f.ahead + 0.17 * o.s + 0.015 * Math.cos(a)], palmR: [0.2, -1, 0], shapeR: "grip", handL: [0.15, f.y + 0.075, f.ahead + 0.14 * o.s], palmL: [0, -1, 0], shapeL: "flat", elbowOut: 1.4 };
+  } },
+  type: { about: "type on a laptop / keyboard (at a desk)", uses: "both", pose: (s, t, o) => breathe({ ...STAND, nod: 0.3, handL: [0.12, 1.0 + 0.01 * osc(s, 5, 0), 0.32], handR: [-0.12, 1.0 + 0.01 * osc(s, 5, 2), 0.32], palmL: [0, -1, 0], palmR: [0, -1, 0], elbowOut: 0.5 }, t, o.seed, 0.4),
+    desk: (s, _t, o, b, f) => ({ ...b, pitch: 0.2, nod: 0.22, handL: [0.13, f.y + 0.075 + 0.012 * osc(s, 5, 0), f.ahead + 0.16 * o.s], handR: [-0.13, f.y + 0.075 + 0.012 * osc(s, 5, 2.1), f.ahead + 0.16 * o.s], palmL: [0, -1, 0], palmR: [0, -1, 0], shapeL: "flat", shapeR: "flat", elbowOut: 1.4 }) },
+  read: { about: "read a book held in both hands (brings a book)", uses: "both", pose: (_s, t, o) => breathe({ ...STAND, nod: 0.32, handL: [0.12, 1.1, 0.3], handR: [-0.12, 1.1, 0.3], palmL: [-0.3, 1, -0.3], palmR: [0.3, 1, -0.3], shapeL: "open", shapeR: "open", elbowOut: 0.5 }, t, o.seed, 0.5) },
+  carry: { about: "carry the held prop with both arms (box, galon, sack)", uses: "both", pose: (_s, t, o) => {
+    const h = holdHands(o.prop, 0.22, 0.97);
+    return breathe({ ...STAND, pitch: -0.04, nod: 0.1, handL: h.L, handR: h.R, palmL: [-1, 0, 0], palmR: [1, 0, 0], shapeL: "open", shapeR: "open", elbowOut: 0.75 }, t, o.seed, 0.4);
+  } },
+  hold: { about: "hold the prop in `hold` in front", uses: "both", pose: (_s, t, o) => {
+    const one = o.prop?.hold?.hand;
+    if (one === "R" || one === "L") {
+      const sd = one === "R" ? -1 : 1;
+      const hand: V3 = [sd * 0.17, 1.0, 0.27];
+      const p = { ...STAND, nod: 0.1, elbowOut: 0.5 };
+      return breathe(one === "R" ? { ...p, handR: hand, palmR: [1, 0, 0], shapeR: "grip" as HandShape } : { ...p, handL: hand, palmL: [0, 1, 0], shapeL: "flat" as HandShape }, t, o.seed, 0.4);
+    }
+    const h = holdHands(o.prop, 0.24, 1.0);
+    return breathe({ ...STAND, nod: 0.1, handL: h.L, handR: h.R, palmL: [-1, 0, 0], palmR: [1, 0, 0], elbowOut: 0.7 }, t, o.seed, 0.4);
+  } },
+  give: { about: "hold the prop out toward `to` (giving, offering, showing)", uses: "both", pose: (s, t, o) => {
+    const k = sm(s / 0.35);
+    const one = o.prop?.hold?.hand === "R" || !o.prop;
+    if (one) return breathe(mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.7), pitch: 0.12, handR: [-0.12, 1.12, 0.48], palmR: [0.2, 1, 0], shapeR: o.prop ? "grip" : "open", elbowOut: 0.4 }, k), t, o.seed, 0.4);
+    const h = holdHands(o.prop, 0.4, 1.1);
+    return breathe(mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.7), pitch: 0.12, handL: h.L, handR: h.R, palmL: [-1, 0, 0], palmR: [1, 0, 0], elbowOut: 0.6 }, k), t, o.seed, 0.4);
+  } },
+  fan: { about: "fan the face with a hand fan (hot!) (brings a kipas)", uses: "R", pose: (s, t, o) => {
+    const b = osc(s, 3.0, o.seed);
+    return breathe({ ...STAND, nod: -0.1, handR: [-0.16 + 0.04 * b, 1.4, 0.24], palmR: [0.6 - 0.5 * b, 0, -1], shapeR: "grip", elbowOut: 0.8 }, t, o.seed);
+  } },
+  umbrella: { about: "hold an umbrella over the head (brings a payung)", uses: "R", pose: (_s, t, o) => breathe({ ...STAND, handR: [-0.13, 1.4, 0.2], palmR: [1, 0, 0], shapeR: "grip", elbowOut: 0.3 }, t, o.seed, 0.5) },
+  sweep: { about: "sweep with a broom (brings a sapu)", uses: "R", pose: (s, t, o) => {
+    const b = Math.sin(2 * Math.PI * 0.9 * s + o.seed);
+    return breathe({ ...STAND, pitch: 0.2, nod: 0.25, twist: 0.15 * b, handR: [-0.05 + 0.12 * b, 1.02, 0.34], palmR: [1, 0, 0], shapeR: "grip", elbowOut: 0.4 }, t, o.seed, 0.4);
+  } },
+  push: { about: "push something in front (a stalled motorbike, a cart): leaning in", uses: "both", lower: true, pose: (s, _t, o) => {
+    const b = osc(s, 1.4, o.seed);
+    return { ...STAND, pelvis: [0, PY - 0.06, -0.05], pitch: 0.38, nod: -0.25, handL: [0.2, 1.06, 0.55], handR: [-0.2, 1.06, 0.55], palmL: [0, 0, 1], palmR: [0, 0, 1], shapeL: "flat", shapeR: "flat", footL: [0.12, A, 0.12 - 0.08 * b], footR: [-0.12, A, -0.25 + 0.08 * b], elbowOut: 0.5 };
+  } },
+  fall: { about: "cartoon fall on the back (gubrak!) — standing people only", uses: "both", lower: true, pose: (s, _t, o) => {
+    const k = sm(s / 0.32), w = Math.sin(s * 9) * 0.04 * sm((s - 0.4) / 0.2) * (1 - sm((s - 1.2) / 0.4));
+    return { ...STAND, fall: k, pitch: -0.1 * k, nod: -0.2 * k, handL: [0.35, 1.7, 0.1], handR: [-0.35, 1.7, 0.1], shapeL: "wave", shapeR: "wave", footL: [0.12, A + 0.25 * k + w, 0.32 * k], footR: [-0.12, A + 0.18 * k - w, 0.26 * k], elbowOut: 1.0, kneeOut: 0.3 };
+  } },
+  jump: { about: "little jump of joy", uses: "both", lower: true, pose: (s, _t, o) => {
+    const ph = (s * 1.5 + o.seed * 0.1) % 1, up = Math.sin(Math.PI * c01(ph / 0.45)) * (ph < 0.45 ? 1 : 0);
+    return { ...STAND, pelvis: [0, PY + 0.14 * up - 0.03 * (1 - up), 0], nod: -0.15, handL: [0.26, 1.82, 0.06], handR: [-0.26, 1.82, 0.06], shapeL: "fist", shapeR: "fist", footL: [0.1, A + 0.15 * up, 0.0], footR: [-0.1, A + 0.15 * up, 0.0], elbowOut: 0.9 };
+  } },
+  sing: { about: "sing into a mic, free arm out (brings a mic)", uses: "both", pose: (s, t, o) => {
+    const a = osc(s, 0.6, o.seed);
+    return breathe({ ...STAND, nod: -0.12, tilt: 0.1 * (a - 0.5), handR: [-0.05, 1.37, 0.24], palmR: [1, 0, 0], shapeR: "grip", handL: [0.42, 1.25 + 0.1 * a, 0.22], palmL: [0, 0, 1], shapeL: "open", elbowOut: 0.9 }, t, o.seed);
+  } },
+  relax: { about: "relaxed, hands behind the head (santai)", uses: "both", pose: (_s, t, o) => breathe({ ...STAND, pitch: -0.08, nod: -0.06, handL: [0.12, 1.66, -0.1], handR: [-0.12, 1.66, -0.1], palmL: [0, 0, -1], palmR: [0, 0, -1], elbowOut: 1.4 }, t, o.seed) },
+  peace: { about: "peace sign by the face (posing)", uses: "L", pose: (_s, t, o) => breathe({ ...STAND, tilt: 0.15, handL: [0.2, 1.58, 0.17], palmL: [0, 0, 1], shapeL: "peace", elbowOut: 0.7 }, t, o.seed) },
+  salute: { about: "salute (hormat), right hand at the brow", uses: "R", pose: (s, t, o) => breathe(mixPose(STAND, { ...STAND, pitch: -0.02, handR: [-0.2, 1.62, 0.12], palmR: [0, -0.3, 1], shapeR: "flat", elbowOut: 1.2 }, sm(s / 0.3)), t, o.seed, 0.4) },
+  raise: { about: "raise a hand to ask / answer (\"saya, Bu!\")", uses: "R", pose: (s, t, o) => { const b = osc(s, 1.2, o.seed) * 0.03; return breathe(mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.6), tilt: -0.06, handR: [-0.22, 1.9 + b, 0.1], palmR: [0, 0, 1], shapeR: "flat", elbowOut: 0.25 }, sm(s / 0.4)), t, o.seed, 0.5); } },
+  thumb: { about: "thumbs up (\"aman!\")", uses: "R", pose: (s, t, o) => breathe(mixPose(STAND, { ...STAND, ...lookAt(o.to, 0.5), handR: [-0.27, 1.25, 0.32], palmR: [1, 0, 0], shapeR: "thumb", elbowOut: 0.6 }, sm(s / 0.25)), t, o.seed, 0.5) },
+  ride: { about: "ride a vehicle normally (feet up while moving, down when it stops) — use with \"ride\": <vehicle>", uses: "none", pose: (_s, t, o) => breathe({ ...STAND, ...lookAt(o.to, 0.6) }, t, o.seed) },
+  "ride-brake": { about: "riding: both feet down on the road as brakes (rem sandal)", uses: "none", pose: (_s, t, o) => breathe(STAND, t, o.seed) },
+  "ride-paddle": { about: "riding: paddling forward with the feet (maju-maju dikit)", uses: "none", pose: (_s, t, o) => breathe(STAND, t, o.seed) },
+  sit: { about: "sit (at a place made for sitting: chair, bench, sofa)", uses: "none", pose: (_s, t, o) => breathe({ ...STAND, ...lookAt(o.to, 0.7) }, t, o.seed) },
+};
+export const ACTION_NAMES = Object.keys(ACTIONS);
+
+// ------------------------------------------------------------------ mounts
+const tf = (p: Pose) => (v: V3) => rZ(rX(rY(v, p.twist ?? 0), p.pitch), -(p.roll ?? 0));
+const tfInv = (p: Pose) => (v: V3) => rY(rX(rZ(v, p.roll ?? 0), -p.pitch), -(p.twist ?? 0));
+const chestOf = (p: Pose, s: number) => add(p.pelvis, tf(p)([0, DIM.shoulderUp * s, 0]));
+/** pelvis height on a seat of height h: the hip block (and its ink outline) rests exactly on the seat */
+export const sitY = (h: number, s = 1) => h + DIM.hipBlockR * s + 0.016;
+
+const scalePose = (p: Pose, s: number): Pose => (s === 1 ? p : { ...p, pelvis: mul(p.pelvis, s), handL: mul(p.handL, s), handR: mul(p.handR, s), footL: mul(p.footL, s), footR: mul(p.footR, s) });
+
+/** Carry the head + the used hands of a standing action pose P (adult size) over to a mount pose B. */
+const transfer = (P: Pose, B: Pose, uses: Uses, s: number, k: number): Pose => {
+  const N: Pose = { ...B, pitch: B.pitch + (P.pitch - 0.02) * k, twist: (B.twist ?? 0) + (P.twist ?? 0), roll: (B.roll ?? 0) + (P.roll ?? 0) * 0.5, nod: (B.nod ?? 0) + (P.nod ?? 0), turn: (B.turn ?? 0) + (P.turn ?? 0), tilt: (B.tilt ?? 0) + (P.tilt ?? 0) };
+  if (uses === "none") return N;
+  const cP = chestOf(P, 1), cN = chestOf(N, s), fN = tf(N), iP = tfInv(P);
+  const map = (h: V3) => add(cN, mul(fN(iP(sub(h, cP))), s));
+  const dir = (v?: V3) => (v ? fN(iP(v)) : undefined);
+  if (uses === "L" || uses === "both") { N.handL = map(P.handL); N.palmL = dir(P.palmL); N.shapeL = P.shapeL; }
+  if (uses === "R" || uses === "both") { N.handR = map(P.handR); N.palmR = dir(P.palmR); N.shapeR = P.shapeR; }
+  N.elbowOut = P.elbowOut ?? N.elbowOut;
+  return N;
+};
+
+/** One walk / run cycle phase (0…1 = a stride pair) in place, at size s; the renderer moves the body along its path. */
+export const walkBase = (ph: number, s: number, run = false): Pose => {
+  const a = ph * Math.PI * 2;
+  const st = run ? 0.27 : 0.17, lf = run ? 0.13 : 0.065;
+  const zL = Math.sin(a) * st, zR = -Math.sin(a) * st;
+  const yL = Math.max(0, Math.cos(a)) * lf, yR = Math.max(0, -Math.cos(a)) * lf;
+  const bob = (0.5 - 0.5 * Math.cos(2 * a)) * (run ? 0.03 : 0.012);
+  const arm = run ? 0.24 : 0.13;
+  const p: Pose = {
+    pelvis: [0, PY - (run ? 0.06 : 0.025) + bob, 0], pitch: run ? 0.2 : 0.05, nod: run ? -0.15 : -0.02, turn: Math.sin(a) * 0.05, twist: -Math.sin(a) * 0.08,
+    handL: run ? [0.2, 0.98 + 0.08 * Math.sin(a), 0.05 - arm * Math.sin(a)] : [0.21, 0.58, -zL * 0.85 + 0.03], handR: run ? [-0.2, 0.98 - 0.08 * Math.sin(a), 0.05 + arm * Math.sin(a)] : [-0.21, 0.58, -zR * 0.85 + 0.03],
+    footL: [0.08, A + yL, zL], footR: [-0.08, A + yR, zR], elbowOut: run ? 0.5 : 0.25, shapeL: run ? "fist" : "open", shapeR: run ? "fist" : "open", toe: 0,
+  };
+  return scalePose(p, s);
+};
+
+/** Sitting on a seat of height h (above the person's floor); hands rest on the thighs or on the desk. */
+export const sitBase = (s: number, h: number, surface?: { y: number; ahead: number }): Pose => {
+  const py = sitY(h, s);
+  const floorSit = h < 0.12;
+  // knees about level with the hips, shins down to the floor (feet a little ahead of the knees)
+  const fz = floorSit ? 0.62 * s : Math.max(0.3 * s, Math.min(0.55 * s, DIM.thigh * s * 0.95 + 0.04 * s));
+  // short legs (a bocil on an adult seat) cannot reach the floor: the feet hang, so the knees stay level with the
+  // hips instead of being pulled down through the seat's front (adults: unchanged, the feet stand on the floor)
+  const fy = Math.max(A * s, py - 0.52 * s);
+  // resting hands lie on the thighs (under a desk edge too: forearms on a desk top would dip into it)
+  void surface;
+  return {
+    pelvis: [0, py, -0.04 * s], pitch: 0.06, nod: 0, turn: 0,
+    handL: [0.13 * s, py + 0.075 * s, 0.25 * s], handR: [-0.13 * s, py + 0.075 * s, 0.25 * s],
+    palmL: [0, -1, 0], palmR: [0, -1, 0], shapeL: "open", shapeR: "open",
+    footL: [0.12 * s, floorSit ? A * s + 0.02 : fy, fz], footR: [-0.12 * s, floorSit ? A * s + 0.02 : fy, fz + 0.02 * s], splay: 0.2, elbowOut: 0.45, kneeOut: floorSit ? 0.6 : 0.18, toe: floorSit ? -0.3 : 0,
+  };
+};
+
+const wristOn = (grip: V3, shoulder: V3, s: number): V3 => {
+  const d = nrm(sub(grip, shoulder));
+  return add(add(grip, [0, 0.047 * s, 0]), d, -0.045 * s);
+};
+
+/** Riding base pose in the SEAT frame (person placed at the seat's x/z in the vehicle frame). feetMode overrides. */
+export const rideBase = (m: Extract<Mount, { kind: "ride" }>, s: number, feetMode?: "brake" | "paddle", t = 0): Pose => {
+  const D = m.veh, S = D.seats[m.seat] ?? D.seats[0], k = m.scale;
+  const sx = S.x * k, sz = S.z * k;
+  const local = (p: V3): V3 => [p[0] - sx, p[1], p[2] - sz];
+  const moving = sm((m.speed - 0.4) / 1.0);
+  const Ak = A * s;
+  if (S.kind === "floor") {
+    const hu = (sd: 1 | -1): V3 => [sd * 0.075, 0.985 * k, 0.33 * k - sz - 0.035];
+    return {
+      pelvis: [0, S.top * k + (DIM.thigh + DIM.shin) * s * 0.985 + Ak - 0.02 * s, 0], pitch: 0.05, nod: -0.1, turn: 0,
+      handL: hu(1), handR: hu(-1), palmL: [0, -1, 0.15], palmR: [0, -1, 0.15], shapeL: "grip", shapeR: "grip",
+      footL: [0.055 * s, S.top * k + Ak, 0], footR: [-0.055 * s, S.top * k + Ak, 0], splay: 0.15, elbowOut: 0.6,
+    };
+  }
+  // on a vehicle seat (a soft profile) the hips sink in as before
+  const pel: V3 = [0, S.top * k + DIM.hipBlockR * s + 0.003, 0];
+  if (S.kind === "driver" || S.kind === "passenger") {
+    const fw = D.footwell ?? [0, 0.1, 0.78];
+    const base: Pose = {
+      pelvis: [0, pel[1], -0.02], pitch: -0.06, nod: 0.02,
+      handL: [0.13 * s, pel[1] + 0.07 * s, 0.27 * s], handR: [-0.13 * s, pel[1] + 0.07 * s, 0.27 * s], palmL: [0, -1, 0], palmR: [0, -1, 0],
+      footL: [0.11 * s, fw[1] + Ak, fw[2] - sz], footR: [-0.11 * s, fw[1] + Ak, fw[2] - sz + 0.02], toe: 0.2, elbowOut: 0.45, kneeOut: 0.15,
+    };
+    if (S.kind === "driver" && D.wheel) {
+      // hands at ten-to-two on the rim (the wheel plane holds +x and its tilted "up"); the rim turns with the steering
+      const w = D.wheel, U: V3 = [0, Math.cos(w.tilt), -Math.sin(w.tilt)], n: V3 = [0, Math.sin(w.tilt), Math.cos(w.tilt)];
+      const st = m.steer * 1.6;
+      const on = (sd: 1 | -1): V3 => {
+        const a = (sd > 0 ? 0.5 : Math.PI - 0.5) + st;
+        const p = add(add(w.c, [Math.cos(a) * w.r, 0, 0]), U, Math.sin(a) * w.r);
+        return add(local(p), n, -0.04 * s);
+      };
+      return { ...base, handL: on(1), handR: on(-1), palmL: [-0.3, -0.2, 1], palmR: [0.3, -0.2, 1], shapeL: "grip", shapeR: "grip", elbowOut: 0.55 };
+    }
+    return base;
+  }
+  if (S.kind === "pillion") {
+    const fh = m.front;
+    const handL: V3 = fh ? [fh.halfW + 0.02, fh.y, fh.z - 0.02] : [0.15 * s, pel[1] + 0.06 * s, 0.24 * s];
+    const handR: V3 = fh ? [-fh.halfW - 0.02, fh.y, fh.z - 0.02] : [-0.15 * s, pel[1] + 0.06 * s, 0.24 * s];
+    const kid = s < 0.8;
+    const pp = D.pillionPegs;
+    const footL: V3 = kid || !pp ? [Math.max(0.215, 0.3 * s), Math.max(Ak + 0.05, pel[1] - 0.6 * s), 0.2 * s] : [pp[0] * k, pp[1] * k + Ak, pp[2] * k - sz];
+    return {
+      pelvis: pel, pitch: 0.06, nod: 0, turn: 0, tilt: 0,
+      handL, handR, palmL: fh ? [-1, 0, 0.3] : [0, -1, 0], palmR: fh ? [1, 0, 0.3] : [0, -1, 0], shapeL: fh ? "grip" : "open", shapeR: fh ? "grip" : "open",
+      footL, footR: [-footL[0], footL[1], footL[2]], toe: kid ? 0.45 : 0.1, splay: 0.25, elbowOut: 0.6, kneeOut: kid ? 1.2 : 0.6,
+    };
+  }
+  // rider (scooter, underbone, bicycle)
+  const pitch = D.kind === "sepeda" ? 0.32 : 0.26;
+  const shY = pel[1] + DIM.shoulderUp * s * Math.cos(pitch), shZ = DIM.shoulderUp * s * Math.sin(pitch);
+  const gl = local(gripOf(D, 1, m.steer, k)), gr = local(gripOf(D, -1, m.steer, k));
+  const handL = wristOn(gl, [DIM.shoulderW * s, shY, shZ], s), handR = wristOn(gr, [-DIM.shoulderW * s, shY, shZ], s);
+  const down = (sd: 1 | -1): V3 => [sd * 0.27, Ak, 0.04];
+  let footL: V3, footR: V3, toe = 0.12;
+  if (D.kind === "sepeda" && D.pedals) {
+    const P = D.pedals, th = m.dist / 0.32;
+    const ped = (a: number, sd: 1 | -1): V3 => [sd * P.x * k, (P.c[1] + Math.sin(a) * P.r) * k + Ak * 0.6, (P.c[2] + Math.cos(a) * P.r) * k - sz - 0.03];
+    footL = mix3(down(1), ped(th, 1), moving); footR = mix3(down(-1), ped(th + Math.PI, -1), moving); toe = 0.15;
+  } else {
+    const rest = (sd: 1 | -1): V3 => (D.floor
+      ? [sd * 0.125 * s / Math.max(s, 0.8), D.floor.y * k + Ak, D.floor.z[0] * k + (D.floor.z[1] - D.floor.z[0]) * k * 0.52 - sz]
+      : D.pegs ? [sd * D.pegs[0] * k, D.pegs[1] * k + Ak, D.pegs[2] * k - sz] : down(sd));
+    footL = mix3(down(1), rest(1), moving); footR = mix3(down(-1), rest(-1), moving); toe = 0.12 * moving;
+  }
+  let kneeOut = D.floor ? 0.35 : 0.3;
+  if (feetMode === "brake") {
+    footL = [0.3, Ak + 0.028, 0.55 * k + 0.0]; footR = [-0.3, Ak + 0.028, 0.55 * k]; toe = -0.5; kneeOut = 0.45;
+  } else if (feetMode === "paddle") {
+    const ph = m.dist / 0.55;
+    const stroke = (p: number, sd: 1 | -1): V3 => {
+      const f = ((p % 1) + 1) % 1;
+      if (f < 0.6) return [sd * 0.3, Ak, mix(0.09, -0.05, f / 0.6)];
+      const q = (f - 0.6) / 0.4;
+      return [sd * 0.3, Ak + Math.sin(Math.PI * q) * 0.03, mix(-0.05, 0.09, 0.5 - 0.5 * Math.cos(Math.PI * q))];
+    };
+    footL = stroke(ph, 1); footR = stroke(ph + 0.5, -1); toe = 0; kneeOut = 0.5;
+  }
+  void t;
+  return {
+    pelvis: pel, pitch, roll: 0, twist: 0, nod: -0.18, turn: 0, tilt: 0,
+    handL, handR, palmL: nrm([0, -1, 0.2]), palmR: nrm([0, -1, 0.2]), shapeL: "grip", shapeR: "grip",
+    footL, footR, toe, splay: 0.12, elbowOut: 0.55, kneeOut,
+  };
+};
+
+/** The pose of one action on one mount at a time. `s` = seconds since the action started, `t` = film time. */
+export const poseFor = (name: string, s: number, t: number, o: ActOpt): Pose => {
+  const def = ACTIONS[name] ?? ACTIONS.stand;
+  const P = def.pose(Math.max(0, s), t, o);
+  const M = o.mount, sz = o.s;
+  if (M.kind === "stand") return scalePose(P, sz);
+  if (M.kind === "walk") {
+    const B = walkBase(M.phase, sz, M.run);
+    return transfer(P, B, def.uses, sz, 0.3);
+  }
+  if (M.kind === "sit") {
+    const B = sitBase(sz, M.seatY, M.surface);
+    if (def.desk && M.surface) return def.desk(Math.max(0, s), t, o, B, M.surface);
+    if (name === "sleep") return { ...B, pitch: 0.12, nod: 0.45 + 0.04 * osc(s, 0.3, o.seed), tilt: 0.2 };
+    const N = transfer(P, B, def.uses, sz, 0.8);
+    // hands that come near a desk / table top stay above it
+    const sf = M.surface;
+    const lift = (h: V3): V3 => (sf && h[2] > sf.ahead - 0.1 && h[1] < sf.y + 0.07 ? [h[0], sf.y + 0.07, h[2]] : h);
+    return { ...N, handL: lift(N.handL), handR: lift(N.handR), pitch: Math.max(0.06, N.pitch), elbowOut: Math.min(0.65, N.elbowOut ?? 0.45) };
+  }
+  const B = rideBase(M, sz, name === "ride-brake" ? "brake" : name === "ride-paddle" ? "paddle" : undefined, t);
+  return transfer(P, B, def.uses, sz, 0.5);
+};
+
+/** Head height of a person above their floor for a mount (camera framing). */
+export const headHeight = (mount: "stand" | "sit" | "ride", s: number, seatY = 0.45) =>
+  mount === "sit" ? sitY(seatY, s) + 0.72 * s : mount === "ride" ? 1.55 * s : 1.57 * s;
+
+==== 27543 project/src/tipikal/Film.tsx
+// TIPIKAL film renderer: reads a compiled Plan (compile.ts) and draws it — the set, vehicles driving their tracks,
+// people standing / walking / sitting / riding with their actions and faces, held props in the hands, the camera with
+// its small move (following movers), freezes, and the 2D label layer (header, type cards, pops, comic sound words,
+// outro). Every frame is a pure function of the plan and the frame number.
+import React, { useMemo } from "react";
+import { AbsoluteFill, Html5Audio, staticFile, useCurrentFrame, useVideoConfig, type CalculateMetadataFunction } from "remotion";
+import { Euler, Matrix4, MeshBasicMaterial, SphereGeometry, Vector3 } from "three";
+import { ShotCanvas, lightFor, type Light } from "../kits/tipikal/Stage.tsx";
+import { Person, blinkAt } from "../kits/tipikal/Person.tsx";
+import { solve, type Joints, type Pose } from "../kits/tipikal/rig.ts";
+import { useFontsReady } from "../kits/tipikal/fonts.ts";
+import { project, type Shot } from "../kits/tipikal/math.ts";
+import type { Expr } from "../kits/tipikal/face.ts";
+import type { PersonSpec } from "../kits/tipikal/spec.ts";
+import { qaNoOverlay, Solid } from "../core/qa/scene-qa.tsx";
+import { mixPose } from "../kits/tipikal/rig.ts";
+import { poseFor, type Mount } from "./actions.ts";
+import { propLib, type PropDef } from "./props/lib.ts";
+import { PropModel } from "./props/Prop.tsx";
+import { VEHICLES } from "./vehicles/lib.ts";
+import { Vehicle } from "./vehicles/Vehicle.tsx";
+import { sceneOf } from "./sets/scenes.tsx";
+import { registerAll } from "./sets/built.ts";
+import { SETS, floorAt } from "./sets/index.ts";
+import { segAt, endHeading } from "./track.ts";
+import { Bubble, Header, OutroCard, Sfx, Stamp, Sticker, Tag, TypeCard, type Layout } from "./Overlay.tsx";
+import { clampBox, popFit, POP_MARGIN } from "./textfit.ts";
+import type { PActor, Plan, PProp, PShot, V3 } from "./types.ts";
+
+export type FilmProps = { plan: Plan; extraProps?: Record<string, PropDef>; frames?: number[] };
+export const tipikalMetadata: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.plan.duration * 60)) });
+export const tipikalMetadata30: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.plan.duration * 30)) });
+export const tipikalStillsMetadata: CalculateMetadataFunction<FilmProps> = ({ props }) => ({ durationInFrames: Math.max(1, props.frames?.length ?? 1) });
+
+const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smoother = (x: number) => { const t = c01(x); return t * t * t * (t * (t * 6 - 15) + 10); };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const nrm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const rotY = (v: V3, a: number): V3 => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+const CLOSED_EYES = new Set(["sleep", "laugh", "proud", "relief", "cry"]);
+
+// ------------------------------------------------------------------ vehicles at time t
+type VehLive = { id: string; kind: string; pos: V3; face: number; pitch: number; speed: number; dist: number; steer: number; lean: number; brake: boolean; blinkL: boolean; blinkR: boolean; scale: number; p: PProp };
+const vehLive = (plan: Plan, p: PProp, t: number): VehLive => {
+  const D = VEHICLES[p.kind];
+  const tr = p.track ? plan.tracks[p.track] : undefined;
+  const st = tr ? segAt(tr, t) : { pos: p.pos, face: p.yaw, speed: 0, dist: 0 };
+  const fa = tr ? segAt(tr, t + 0.06).face : st.face, fb = tr ? segAt(tr, t - 0.06).face : st.face;
+  const yaw = wrapA(fa - fb) / 0.12;
+  const sp = st.speed;
+  const steer = Math.max(-0.45, Math.min(0.45, Math.atan((D.wheelbase * yaw) / Math.max(sp, 0.6)))) * 0.8;
+  const lean = Math.max(-0.3, Math.min(0.3, yaw * sp * 0.07));
+  const s0 = tr ? segAt(tr, t - 0.12).speed : 0, s1 = tr ? segAt(tr, t + 0.12).speed : 0;
+  const decel = (s0 - s1) / 0.24;
+  // ground under the wheels (speed bumps): lift + pitch
+  const f: V3 = [Math.sin(st.face), 0, Math.cos(st.face)], half = (D.wheelbase * p.scale) / 2;
+  const set = SETS[setOfShot.current] ?? SETS.jalan;
+  const yf = floorAt(set, st.pos[0] + f[0] * half, st.pos[2] + f[2] * half) - floorAt(set, st.pos[0], st.pos[2]);
+  const yr = floorAt(set, st.pos[0] - f[0] * half, st.pos[2] - f[2] * half) - floorAt(set, st.pos[0], st.pos[2]);
+  const lift = Math.max(yf, yr) > 0.001 ? (yf + yr) / 2 : 0;
+  const blink = Math.floor(t * 3) % 2 === 0;
+  const L = p.lamps ?? "";
+  return {
+    id: p.id, kind: p.kind, pos: [st.pos[0], st.pos[1] + lift, st.pos[2]], face: st.face, pitch: Math.atan2(yr - yf, 2 * half), speed: sp, dist: st.dist, steer, lean,
+    brake: L === "brake" || decel > 0.8 || (sp < 0.05 && s0 > 0.3), blinkL: (L === "left" || L === "hazard") && blink, blinkR: (L === "right" || L === "hazard") && blink, scale: p.scale, p,
+  };
+};
+const setOfShot = { current: "" };
+
+// ------------------------------------------------------------------ a person at time t
+type Live = { a: PActor; pose: Pose; j: Joints; spec: PersonSpec; pos: V3; face: number; veh?: VehLive; seatLocal?: V3; expr: Expr; open: number; blink: number; seated: boolean; lap: boolean };
+const keyIndex = (a: PActor, t: number, field: "do" | "expr") => { let k = -1; for (let i = 0; i < a.keys.length; i++) if (t >= a.keys[i].t - 1e-4 && a.keys[i][field]) k = i; return k; };
+
+const liveActor = (plan: Plan, S: PShot, a: PActor, t: number, LIB: Record<string, PropDef>, vehs: Record<string, VehLive>, others: () => Record<string, { pos: V3; s: number }>): Live => {
+  const spec = a.look as unknown as PersonSpec;
+  const s = spec.build?.s ?? 1;
+  const di = Math.max(0, keyIndex(a, t, "do")), ei = keyIndex(a, t, "expr");
+  const K = a.keys[di];
+  const expr = (ei >= 0 ? a.keys[ei].expr : "neutral") as Expr;
+  const heldDef = a.hold.map((h) => S.props.find((p) => p.id === h)).filter(Boolean).map((p) => LIB[p!.kind]).find((d) => d?.hold?.hand === "both") ?? (a.hold[0] ? LIB[S.props.find((p) => p.id === a.hold[0])?.kind ?? ""] : undefined);
+  // where: riding / walking / standing / sitting
+  let pos = a.pos, face = a.face;
+  let mount: Mount = a.mount.kind === "sit" ? { kind: "sit", seatY: a.mount.seatY ?? 0.44, surface: a.mount.surface } : { kind: "stand" };
+  let veh: VehLive | undefined, seatLocal: V3 | undefined;
+  let walkW = 0, walkPhase = 0, run = false;
+  if (a.mount.kind === "ride" && a.mount.veh && vehs[a.mount.veh]) {
+    veh = vehs[a.mount.veh];
+    const D = VEHICLES[veh.kind], seat = a.mount.seat ?? 0, St = D.seats[seat] ?? D.seats[0];
+    seatLocal = [St.x * veh.scale, 0, St.z * veh.scale];
+    pos = add(veh.pos, rotY(seatLocal, veh.face));
+    face = veh.face;
+    let front: { halfW: number; y: number; z: number } | undefined;
+    if (St.kind === "pillion") {
+      const ahead = S.actors.find((o) => o.mount.kind === "ride" && o.mount.veh === a.mount.veh && (o.mount.seat ?? 0) === seat - 1);
+      if (ahead) { const sp = ahead.look as unknown as PersonSpec, bs = sp.build?.s ?? 1, W = sp.build?.wide ?? 1; const Sa = D.seats[seat - 1]; front = { halfW: 0.172 * W * bs, y: Sa.top * veh.scale + 0.112 * bs + 0.003 + 0.12 * bs, z: (Sa.z - St.z) * veh.scale - 0.14 * bs }; }
+    }
+    mount = { kind: "ride", veh: D, seat, scale: veh.scale, steer: veh.steer, speed: veh.speed, dist: veh.dist, front };
+  } else if (a.track && plan.tracks[a.track]) {
+    const tr = plan.tracks[a.track];
+    const st = segAt(tr, t);
+    pos = st.pos;
+    if (st.moving && st.walk) { face = st.face; walkW = c01(st.speed / 0.5); walkPhase = st.dist / ((st.run ? 1.7 : 1.15) * s); run = st.run; }
+    else if (st.arrived >= 0 && st.arrived < 0.45 && tr.segs.some((g) => g.walk && g.t1 <= t + 1e-6 && g.t1 > t - 0.5)) { const h0 = endHeading(tr, t); face = h0 + wrapA(st.face - h0) * smoother(st.arrived / 0.45); walkW = c01(1 - st.arrived / 0.2); walkPhase = st.dist / (1.15 * s); }
+    else face = st.face;
+    if (st.moving || walkW > 0) mount = { kind: "stand" };
+  }
+  // target of point / look / salam (live), per key: a blend from the previous action keeps that action's target
+  const targetOf = (toId: string | undefined): V3 | undefined => {
+    if (!toId) return undefined;
+    const o = others()[toId];
+    const tp = o ? add(o.pos, [0, 1.45 * o.s, 0]) : S.props.find((p) => p.id === toId) ? add(S.props.find((p) => p.id === toId)!.pos, [0, 0.4, 0]) : SETS[S.set]?.spots[toId] ? add(SETS[S.set].spots[toId].pos, [0, 1.2, 0]) : undefined;
+    return tp ? rotY(sub(tp, pos), -face) : undefined;
+  };
+  const optOf = (k: typeof K) => ({ s, seed: a.seed, to: targetOf(k.toId), prop: heldDef, mount });
+  const opt = optOf(K);
+  // every action change blends over 0.25 s from whatever the body was doing — also when the previous change is still
+  // blending (chains of quick changes) — so no part ever snaps
+  const poseAt = (idx: number, depth: number): ReturnType<typeof poseFor> => {
+    const k = a.keys[idx];
+    let p = poseFor(k.do, t - k.t, t, optOf(k));
+    if (depth < 4) {
+      let pi = idx - 1;
+      while (pi >= 0 && !a.keys[pi].do) pi--;
+      const b = smoother((t - k.t) / 0.25);
+      if (pi >= 0 && b < 1) p = mixPose(poseAt(pi, depth + 1), p, b);
+    }
+    return p;
+  };
+  let pose = poseAt(di, 0);
+  if (walkW > 0) pose = mixPose(pose, poseFor(K.do, t - K.t, t, { ...opt, mount: { kind: "walk", phase: walkPhase, run } }), walkW);
+  const open = a.talk.some(([x, y]) => t >= x && t < y) && Math.sin(2 * Math.PI * 3.4 * t + a.seed) > 0 ? 1 : 0;
+  return { a, pose, j: solve(pose, spec.build ?? {}), spec, pos, face, veh, seatLocal, expr, open, blink: CLOSED_EYES.has(expr) ? 0 : blinkAt(t, a.seed + 3), seated: mount.kind === "sit" || (mount.kind === "ride" && (mount.veh.kind === "mobil")), lap: mount.kind === "sit" || mount.kind === "ride" };
+};
+
+/** Local matrix (in the person's frame) of a prop held in a hand / both hands. */
+const holdMatrix = (L: Live, def: PropDef, hand: "R" | "L" | "both"): Matrix4 => {
+  const j = L.j, s = j.s, P = L.pose;
+  const surf = (side: 1 | -1) => {
+    const el = side === 1 ? j.elbowL : j.elbowR, wr = side === 1 ? j.wristL : j.wristR;
+    const d = nrm(sub(wr, el));
+    const hint = (side === 1 ? P.palmL : P.palmR) ?? [j.right[0] * -side, j.right[1] * -side, j.right[2] * -side] as V3;
+    let n = sub(hint, [d[0] * dot(hint, d), d[1] * dot(hint, d), d[2] * dot(hint, d)]);
+    if (Math.hypot(...n) < 1e-4) n = cross(d, [0, 0, 1]);
+    n = nrm(n);
+    return { d, n, p: add(add(wr, d, 0.05 * s), n, 0.027 * s) };
+  };
+  const h = def.hold!;
+  if (hand === "both") {
+    const l = surf(1), r = surf(-1);
+    const c = mix3(l.p, r.p, 0.5);
+    return new Matrix4().makeTranslation(c[0] - h.at[0], c[1] - h.at[1], c[2] - h.at[2]);
+  }
+  const H = surf(hand === "L" ? 1 : -1);
+  if (h.mode === "upright") return new Matrix4().makeTranslation(H.p[0] - h.at[0] * (hand === "L" ? -1 : 1), H.p[1] - h.at[1], H.p[2] - h.at[2]);
+  // hand frame: +y along the fingers, +z out of the palm; an optional hold.rot turns the prop's resting pose into it
+  const x = nrm(cross(H.d, H.n));
+  const R = new Matrix4().set(x[0], H.d[0], H.n[0], 0, x[1], H.d[1], H.n[1], 0, x[2], H.d[2], H.n[2], 0, 0, 0, 0, 1);
+  if (h.rot) R.multiply(new Matrix4().makeRotationFromEuler(new Euler((h.rot[0] * Math.PI) / 180, (h.rot[1] * Math.PI) / 180, (h.rot[2] * Math.PI) / 180)));
+  const off = new Vector3(...h.at).applyMatrix4(new Matrix4().extractRotation(R));
+  R.setPosition(H.p[0] - off.x, H.p[1] - off.y, H.p[2] - off.z);
+  return R;
+};
+
+const PersonNode: React.FC<{ L: Live; S: PShot; LIB: Record<string, PropDef>; hd: boolean; close: boolean }> = ({ L, S, LIB, hd, close }) => {
+  const fall = L.pose.fall ?? 0, sc = L.j.s;
+  const held = L.a.hold.map((id) => S.props.find((p) => p.id === id)).filter(Boolean) as PProp[];
+  const body = (
+    <group>
+      <Person spec={L.spec} pose={L.pose} face={{ expr: L.expr, blink: L.blink, open: L.open }} faceRes={hd && close ? 2048 : 1024} seated={L.seated} lap={L.lap} />
+      {held.map((p) => {
+        const def = LIB[p.kind];
+        if (!def?.hold) return null;
+        const m = holdMatrix(L, def, p.held?.hand ?? def.hold.hand);
+        return (
+          // a gripping hand wraps its fingers round the handle: that overlap is the grip (tolerance of a finger's thickness)
+          <Solid key={p.id} id={p.id} kind="prop" touch={[L.a.id]} tol={0.012}>
+            <group matrix={m} matrixAutoUpdate={false} scale={p.scale}><PropModel def={def} /></group>
+          </Solid>
+        );
+      })}
+    </group>
+  );
+  // a cartoon fall tips the whole body backward over the heels, lifted by the back's thickness
+  const tilted = fall > 0 ? (
+    <group position={[0, 0.17 * sc * Math.sin((fall * Math.PI) / 2), -0.08 * sc]} rotation={[-fall * 1.42, 0, 0]}>
+      <group position={[0, 0, 0.08 * sc]}>{body}</group>
+    </group>
+  ) : body;
+  // riders on one vehicle squeeze together (hands on the hips in front): they may touch each other
+  const coRiders = L.veh ? S.actors.filter((o) => o.id !== L.a.id && o.mount.kind === "ride" && o.mount.veh === L.veh!.id).map((o) => o.id) : [];
+  const tagged = L.a.extra ? tilted : <Solid id={L.a.id} touch={[...L.a.hold, ...(L.veh ? [L.veh.id, ...coRiders, ...S.props.filter((p) => p.cargo?.veh === L.veh!.id).map((p) => p.id)] : [])]}>{tilted}</Solid>;
+  if (L.veh) return <group position={L.seatLocal}>{tagged}</group>;
+  return <group position={L.pos} rotation={[0, L.face, 0]}>{tagged}</group>;
+};
+
+/** Dust kicked up under the heels of a sandal-braking rider (deterministic puffs, fading). */
+const puffMats = new Map<number, MeshBasicMaterial>();
+const puffMat = (o: number) => { const q = Math.round(o * 20) / 20; let m = puffMats.get(q); if (!m) puffMats.set(q, (m = new MeshBasicMaterial({ color: "#cbc2ae", transparent: true, opacity: q, depthWrite: false }))); return m; };
+const puffG = new SphereGeometry(1, 12, 8);
+const Dust: React.FC<{ L: Live; t: number }> = ({ L, t }) => {
+  const v = L.veh!;
+  const out: React.ReactNode[] = [];
+  for (const side of [1, -1] as const) {
+    const an = side === 1 ? L.j.ankleL : L.j.ankleR;
+    const w = add(v.pos, rotY(add(L.seatLocal!, an), v.face));
+    for (let n = 0; n < 7; n++) {
+      const age = ((t * 2.2 + n / 7 + (side > 0 ? 0 : 0.5)) % 1);
+      const back = rotY([0, 0, -age * v.speed * 0.45], v.face);
+      const r = 0.04 + 0.12 * Math.sqrt(age);
+      const op = 0.4 * (1 - age) * Math.min(1, age * 6) * Math.min(1, v.speed / 1.2);
+      if (op < 0.03) continue;
+      out.push(<mesh key={`${side}${n}`} geometry={puffG} material={puffMat(op)} position={[w[0] + back[0], 0.03 + r * 0.6 + age * 0.1, w[2] + back[2]]} scale={[r, r * 0.8, r]} />);
+    }
+  }
+  return <group>{out}</group>;
+};
+
+// ------------------------------------------------------------------ camera
+/** Smooth deterministic 1D value noise in [-1, 1]. */
+const h1 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const noise1 = (x: number, seed: number) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (h1(i + seed * 17.3) * (1 - u) + h1(i + 1 + seed * 17.3) * u) * 2 - 1; };
+/** HD: the camera is never locked off — a slow breathing aim + position drift (≈ 0.45 % of the subject distance,
+ *  ~3 s period), seeded per shot. On a freeze (the punchline picture) it settles to a third, so the hold still reads
+ *  as a hold. The overlays (pops, stickers) project through this same drifted camera. */
+export const DRIFT = 0.0045;
+const camAt = (plan: Plan, S: PShot, t: number, ts: number): Shot => {
+  const d = Math.max(0.01, S.t1 - S.t0);
+  const k = smoother((t - S.t0) / d);
+  let pos = mix3(S.a.pos, S.b.pos, k), target = mix3(S.a.target, S.b.target, k);
+  const fov = mix(S.a.fov, S.b.fov, k);
+  if (S.follow && plan.tracks[S.follow.id]) {
+    const tr = plan.tracks[S.follow.id];
+    const off = sub(segAt(tr, ts).pos, segAt(tr, S.follow.tRef).pos);
+    pos = add(pos, off, S.follow.kPos);
+    target = add(target, off);
+  }
+  // the shadow box stays on the undrifted aim (the shadow map must not swim with the camera)
+  const shadowAt: V3 = [target[0], 0, target[2]];
+  if (plan.look !== "klasik") {
+    const dist = Math.hypot(pos[0] - target[0], pos[1] - target[1], pos[2] - target[2]);
+    const s = t - S.t0, seed = S.i + 1;
+    const hold = S.freeze !== undefined ? 1 - (2 / 3) * smoother((t - S.freeze) / 0.6) : 1;
+    const a = DRIFT * dist * hold;
+    target = add(target, [noise1(s * 0.33, seed) * a, noise1(s * 0.29, seed + 3) * a * 0.7, noise1(s * 0.31, seed + 7) * a * 0.5]);
+    pos = add(pos, [noise1(s * 0.27, seed + 11) * a * 0.5, noise1(s * 0.23, seed + 13) * a * 0.35, noise1(s * 0.25, seed + 17) * a * 0.5]);
+  }
+  return { pos, target, fov, shadowAt, shadowBox: S.shadowBox };
+};
+const lightOf = (plan: Plan, S: PShot): Light => lightFor(plan.look, S.time, !!SETS[S.set]?.indoor);
+
+// ------------------------------------------------------------------ one shot (3D)
+const ShotView: React.FC<{ plan: Plan; S: PShot; t: number; ts: number; lives: Live[]; vehs: VehLive[]; LIB: Record<string, PropDef>; hd: boolean; range: [number, number]; count: number | null }> = ({ plan, S, t, ts, lives, vehs, LIB, hd, range, count }) => {
+  const Scene = sceneOf(S.set);
+  const cam = camAt(plan, S, t, ts);
+  const close = S.kind === "close" || S.kind === "reaction";
+  return (
+    <ShotCanvas shot={cam} light={lightOf(plan, S)}>
+      {Scene ? <Scene t={ts} range={range} light={S.light} count={count} night={S.time === "malam"} /> : null}
+      <group key={S.i}>
+        {vehs.map((v) => {
+          const riders = lives.filter((L) => L.veh?.id === v.id);
+          const D = VEHICLES[v.kind];
+          const cargo = S.props.filter((p) => p.cargo?.veh === v.id);
+          return (
+            <group key={v.id} position={v.pos} rotation={[0, v.face, 0]}>
+              <group rotation={[v.pitch, 0, 0]}>
+                <Solid id={v.id} kind="set" touch={riders.map((r) => r.a.id)}>
+                  <Vehicle kind={v.kind} color={v.p.color} color2={v.p.color2} plate={v.p.plate ?? ""} steer={v.steer} spin={v.dist} lean={v.lean} scale={v.scale} rack={cargo.length > 0} lamps={{ brake: v.brake, blinkL: v.blinkL, blinkR: v.blinkR }}>
+                    {riders.map((L) => <PersonNode key={L.a.id} L={L} S={S} LIB={LIB} hd={hd} close={close} />)}
+                    {cargo.map((p, k) => {
+                      const def = LIB[p.kind];
+                      if (!def || !D.rack) return null;
+                      const sway = Math.sin(ts * 2 * Math.PI * 0.55 + k) * 0.02 * Math.min(1, v.speed / 3) * (k + 1);
+                      return (
+                        <Solid key={p.id} id={p.id} kind="prop" touch={[v.id, ...cargo.map((c) => c.id)]}>
+                          <group position={[D.rack[0] * v.scale, D.rack[1] * v.scale + p.cargo!.y + 0.012 + k * 0.004, D.rack[2] * v.scale]} rotation={[0, (k % 2 ? 0.12 : -0.08), sway]} scale={p.scale}><PropModel def={def} /></group>
+                        </Solid>
+                      );
+                    })}
+                  </Vehicle>
+                </Solid>
+              </group>
+            </group>
+          );
+        })}
+        {lives.filter((L) => !L.veh).map((L) => <PersonNode key={L.a.id} L={L} S={S} LIB={LIB} hd={hd} close={close} />)}
+        {lives.filter((L) => L.veh && L.a.keys.some((k) => k.do === "ride-brake") && L.veh.speed > 0.4).map((L) => <Dust key={"d" + L.a.id} L={L} t={ts} />)}
+        {S.props.filter((p) => !p.held && !p.cargo && !VEHICLES[p.kind]).map((p) => {
+          const def = LIB[p.kind];
+          if (!def) return null;
+          const tr = p.track ? plan.tracks[p.track] : undefined;
+          const st = tr ? segAt(tr, ts) : { pos: p.pos, face: p.yaw };
+          const big = Math.max(...def.size) * p.scale > 0.45;
+          const node = <group position={st.pos} rotation={[0, st.face, 0]} scale={p.scale}><PropModel def={def} /></group>;
+          return big ? <Solid key={p.id} id={p.id} kind="set" touch={["*"]}>{node}</Solid> : <group key={p.id}>{node}</group>;
+        })}
+      </group>
+    </ShotCanvas>
+  );
+};
+
+// ------------------------------------------------------------------ the film
+export const TipikalFilm: React.FC<FilmProps> = ({ plan, extraProps, frames }) => {
+  const at = useCurrentFrame();
+  const frame = frames?.length ? frames[Math.min(frames.length - 1, at)] : at;
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ok = useFontsReady();
+  const LIB = useMemo(() => propLib(extraProps), [extraProps]);
+  registerAll(plan.built); // sets built for this film (idempotent) — before any set lookup below
+  const wide = width > height, LW = wide ? 1920 : 1080, LH = wide ? 1080 : 1920;
+  const lay: Layout = { w: LW, h: LH, wide };
+  const hd = height >= 1500 || width >= 1500;
+  let si = 0;
+  for (let i = 0; i < plan.shots.length; i++) if (t >= plan.shots[i].t0 - 1e-6) si = i;
+  const S = plan.shots[si];
+  // the long street culls far buildings: one fixed x-range per shot (nothing pops in mid-shot)
+  const range = useMemo<[number, number]>(() => {
+    if (!S) return [-40, 40];
+    const xs = [S.a.pos[0], S.a.target[0], S.b.pos[0], S.b.target[0]];
+    if (S.follow && plan.tracks[S.follow.id]) { const tr = plan.tracks[S.follow.id]; for (const tt of [S.t0, S.t1]) { const o = segAt(tr, tt).pos[0] - segAt(tr, S.follow.tRef).pos[0]; xs.push(S.a.target[0] + o, S.a.pos[0] + o); } }
+    return [Math.min(...xs) - 32, Math.max(...xs) + 32];
+  }, [S, plan]);
+  if (!ok || !S) return <AbsoluteFill style={{ background: "#86c9f0" }} />;
+  setOfShot.current = S.set;
+  const ts = S.freeze !== undefined ? Math.min(t, S.freeze) : t;
+  const vehs = S.props.filter((p) => VEHICLES[p.kind] && !p.held).map((p) => vehLive(plan, p, ts));
+  const vmap = Object.fromEntries(vehs.map((v) => [v.id, v]));
+  const pos0: Record<string, { pos: V3; s: number }> = {};
+  for (const a of S.actors) {
+    const sp = a.look as unknown as PersonSpec;
+    let p = a.pos;
+    if (a.mount.kind === "ride" && a.mount.veh && vmap[a.mount.veh]) p = vmap[a.mount.veh].pos;
+    else if (a.track && plan.tracks[a.track]) p = segAt(plan.tracks[a.track], ts).pos;
+    pos0[a.id] = { pos: p, s: sp.build?.s ?? 1 };
+  }
+  const lives = S.actors.map((a) => liveActor(plan, S, a, ts, LIB, vmap, () => pos0));
+  // traffic light countdown: seconds left of the current light phase
+  let count: number | null = null;
+  if (S.light) {
+    let start = S.t0;
+    for (let i = si - 1; i >= 0 && plan.shots[i].light === S.light && plan.shots[i].set === S.set; i--) start = plan.shots[i].t0;
+    const len = S.light === "red" ? 15 : S.light === "green" ? 25 : 4;
+    count = Math.max(1, Math.ceil(len - (ts - start)));
+  }
+  const cam = camAt(plan, S, t, ts);
+  const aspect = width / height;
+  const anchorOf = (id: string): V3 | null => {
+    const L = lives.find((l) => l.a.id === id);
+    if (L) {
+      const hr = L.j.headR[1];
+      const local = add(L.j.head, L.j.headUp, hr + 0.06);
+      if (L.veh) return add(L.veh.pos, rotY(add(L.seatLocal!, local), L.veh.face));
+      return add(L.pos, rotY(local, L.face));
+    }
+    const v = vmap[id];
+    if (v) return add(v.pos, [0, VEHICLES[v.kind].size[1] * v.scale + 0.15, 0]);
+    const p = S.props.find((x) => x.id === id);
+    if (p) { const d = LIB[p.kind]; const tr = p.track ? plan.tracks[p.track] : undefined; return add(tr ? segAt(tr, ts).pos : p.pos, [0, (d?.size[1] ?? 0.3) * p.scale + 0.1, 0]); }
+    return null;
+  };
+  const px = (w: V3) => { const q = project(cam, aspect, w); return { x: q.x * LW, y: q.y * LH, vis: q.vis && q.x > -0.1 && q.x < 1.1 && q.y > -0.1 && q.y < 1.1 }; };
+  const yMin = wide ? 330 : 600, yMax = wide ? 900 : 1480;
+  const marks = S.marks.filter((m) => t >= m.t0 && t < m.t1);
+  const ty = plan.types.find((x) => t >= x.t0 && t < x.t1);
+  return (
+    <AbsoluteFill style={{ background: "#000" }}>
+      <AbsoluteFill><ShotView plan={plan} S={S} t={t} ts={ts} lives={lives} vehs={vehs} LIB={LIB} hd={hd} range={range} count={count} /></AbsoluteFill>
+      {qaNoOverlay() ? null : (
+        <div style={{ position: "absolute", left: 0, top: 0, width: LW, height: LH, transform: `scale(${width / LW})`, transformOrigin: "0 0", pointerEvents: "none" }}>
+          {marks.map((m, i) => {
+            const s = t - m.t0;
+            const fit = popFit(m.kind, m.text, LW);
+            if (m.kind === "stamp") return <Stamp key={i} s={s} x={LW / 2} y={wide ? 900 : 1545} text={m.text} color={m.color} fit={fit} />;
+            const w = anchorOf(m.on);
+            const p = w ? px(w) : { x: LW / 2, y: wide ? 650 : 1150, vis: true };
+            if (!p.vis) return null;
+            let side: 1 | -1 = m.side === 1 || m.side === -1 ? m.side : p.x < LW / 2 ? 1 : -1;
+            const cy = (y: number) => Math.max(yMin, Math.min(yMax, y));
+            if (m.kind === "bubble") {
+              // the bubble's box spans [x − 12 %, x + 88 %] of its width (tail on the left) or the mirror: take the side
+              // with room (unless the story fixed it), then keep the whole box inside the frame
+              const span = (sd: 1 | -1, x: number) => (sd > 0 ? [x - 0.12 * fit.w, x + 0.88 * fit.w] : [x - 0.88 * fit.w, x + 0.12 * fit.w]);
+              const over = (sd: 1 | -1) => { const [a, b] = span(sd, p.x + sd * 60); return Math.max(0, POP_MARGIN - a) + Math.max(0, b - (LW - POP_MARGIN)); };
+              if (m.side !== 1 && m.side !== -1 && over(side) > over((-side) as 1 | -1)) side = (-side) as 1 | -1;
+              const lo = POP_MARGIN + (side > 0 ? 0.12 : 0.88) * fit.w, hi = LW - POP_MARGIN - (side > 0 ? 0.88 : 0.12) * fit.w;
+              const bx = lo > hi ? LW / 2 : Math.max(lo, Math.min(hi, p.x + side * 60));
+              return <Bubble key={i} s={s} x={bx} y={Math.max(yMin + 170, cy(p.y + 20))} text={m.text} side={side} fit={fit} />;
+            }
+            if (m.kind === "sfx") return <Sfx key={i} s={s} dur={m.t1 - m.t0} x={clampBox(p.x + side * 150, fit.w, LW)} y={cy(p.y + 220)} text={m.text} color={m.color} rot={side * 7} fit={fit} />;
+            if (m.kind === "tag") return <Tag key={i} s={s} x={clampBox(p.x + side * 250, fit.w, LW)} y={cy(p.y + 140)} text={m.text} bg={m.color} fit={fit} />;
+            return <Sticker key={i} s={s} x={clampBox(p.x + side * 190, fit.w, LW)} y={Math.max(yMin + 140, cy(p.y + 70))} text={m.text} fill={m.color ?? "#ffffff"} fit={fit} />;
+          })}
+          <Header t={t} small={plan.header.small} big={plan.header.big} theme={plan.theme} L={lay} />
+          {ty ? <TypeCard s={t - ty.t0} dur={ty.t1 - ty.t0} n={ty.n} text={ty.text} theme={plan.theme} L={lay} /> : null}
+          {plan.outro ? <OutroCard s={t - plan.outro.t0 - 0.12} text={plan.outro.text} theme={plan.theme} L={lay} /> : null}
+        </div>
+      )}
+      {plan.audio && !frames ? <Html5Audio src={staticFile(plan.audio)} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+==== 7116 project/stories/motor/story.json
+{
+  "id": "motor",
+  "title": "Tipe-tipe Pengendara Motor",
+  "header": "PENGENDARA MOTOR",
+  "set": "jalan",
+  "cast": {
+    "dodi": { "preset": "mas", "name": "Dodi", "look": { "hat": { "kind": "helmet", "color": "#e0412f", "color2": "#ffffff" }, "feet": { "kind": "sandal", "color": "#7a4b2a" } } },
+    "rina": { "preset": "mbak", "name": "Rina", "look": { "hat": { "kind": "helmet", "color": "#f4f1e8", "color2": "#2e9a8e" }, "top": { "kind": "jacket", "color": "#2e9a8e" }, "bottom": { "kind": "long", "color": "#2a2c33" } } },
+    "ucok": { "preset": "kurir", "name": "Ucok" },
+    "bude": { "preset": "ibu", "name": "Bude", "look": { "hat": { "kind": "helmet", "color": "#f29bbb", "color2": "#ffffff" }, "top": { "kind": "jacket", "color": "#f0b631" } } },
+    "kid1": { "preset": "bocil", "name": "Kid 1", "look": { "hair": { "color": "#1d1712", "style": "spiky" } } },
+    "kid2": { "preset": "bocil", "name": "Kid 2", "look": { "build": { "s": 0.56 }, "hair": { "color": "#231a14", "style": "bob" }, "top": { "kind": "tee", "color": "#43b36a" }, "bottom": { "kind": "shorts", "color": "#7a4fa3" }, "face": { "lashes": true } } },
+    "kid3": { "preset": "bocil", "name": "Kid 3", "look": { "build": { "s": 0.52 }, "top": { "kind": "tee", "color": "#f4d23e" }, "bottom": { "kind": "shorts", "color": "#d0473a" }, "feet": { "kind": "bare", "color": "#d39a66" } } },
+    "pak": { "preset": "bapak", "name": "Pak Warung", "look": { "top": { "kind": "tee", "color": "#f2efe6" } } },
+    "pakman": { "preset": "bapak", "name": "Pak Man", "look": { "hat": { "kind": "half-helmet", "color": "#2f6b43" }, "top": { "kind": "tee", "color": "#f1ede2" }, "bottom": { "kind": "shorts", "color": "#a0825b" }, "feet": { "kind": "sandal", "color": "#1f6fc1" } } },
+    "bimo": { "preset": "mas", "name": "Bimo", "look": { "hat": { "kind": "half-helmet", "color": "#232428", "color2": "#f4c534" }, "top": { "kind": "hoodie", "color": "#d8432f" }, "feet": { "kind": "shoe", "color": "#f2f2ee" } } },
+    "mbak2": { "preset": "mbak", "name": "Mbak", "look": { "hat": { "kind": "helmet", "color": "#2d6fd0" }, "top": { "kind": "jacket", "color": "#7a4fa3" } } }
+  },
+  "types": [
+    {
+      "text": "Yang sein *kiri*, beloknya *kanan*",
+      "dur": 4.6,
+      "props": {
+        "m1": { "kind": "motor", "color": "#d63b30", "plate": "TPK 01", "at": "jalan-a", "lamps": "left" },
+        "m2": { "kind": "motor", "color": "#eeeee8", "color2": "#d63b30", "plate": "TPK 03", "at": { "at": "jalan-a", "ahead": -7 } },
+        "m3": { "kind": "bebek", "color": "#2f72c9", "plate": "TPK 07", "at": "seberang-b" }
+      },
+      "cast": {
+        "dodi": { "ride": "m1", "go": "gang", "via": ["jalan-b", "mulut-gang"], "speed": 6, "pass": true, "do": "ride", "expr": "innocent" },
+        "rina": { "ride": "m2", "go": { "at": "jalan-b", "ahead": -4 }, "do": "ride", "expr": "neutral" },
+        "ucok": { "ride": "m3", "go": "seberang-a", "speed": "slow", "do": "ride", "expr": "neutral" }
+      },
+      "beats": [
+        { "shot": "follow", "on": "dodi", "pop": [{ "kind": "sticker", "text": "◀", "on": "m1", "at": 0.4, "color": "#ffb21f" }] },
+        { "at": 1.5, "shot": "wide", "on": ["dodi", "rina"], "cast": { "rina": { "expr": "shock" } } },
+        { "at": 3.0, "shot": "reaction", "on": "rina", "cast": { "rina": { "expr": "huh", "do": "shrug" }, "ucok": { "expr": "angry" } }, "pop": [{ "kind": "?", "on": "rina" }] }
+      ]
+    },
+    {
+      "text": "Yang bawa galon, kardus, sama *anak tiga*",
+      "dur": 4.6,
+      "props": {
+        "m4": { "kind": "motor", "color": "#2f72c9", "color2": "#f2f2ee", "plate": "TPK 02", "at": { "at": "jalan-c", "ahead": -6 } },
+        "galon1": { "kind": "galon", "ride": "m4" },
+        "box1": { "kind": "kardus", "ride": "m4" },
+        "box2": { "kind": "kardus", "ride": "m4", "scale": 0.8 }
+      },
+      "cast": {
+        "bude": { "ride": "m4", "go": "jalan-d", "speed": 3.6, "pass": true, "do": "ride", "expr": "happy" },
+        "kid3": { "ride": "m4", "seat": 3, "expr": "happy" },
+        "kid1": { "ride": "m4", "seat": 1, "expr": "grin" },
+        "kid2": { "ride": "m4", "seat": 2, "expr": "innocent" },
+        "pak": { "at": "bangku-warung", "do": "sit", "expr": "neutral", "face": "front" }
+      },
+      "beats": [
+        { "shot": "medium", "on": "bude", "side": "left" },
+        { "at": 1.4, "shot": "wide", "on": ["bude", "kid1", "kid2"] },
+        { "at": 2.5, "shot": "close", "on": "bude", "cast": { "bude": { "do": "thumb", "expr": "grin" } }, "pop": [{ "kind": "bubble", "text": "AMAN!", "on": "bude", "at": 0.15 }] },
+        { "at": 3.4, "shot": "reaction", "on": "pak", "cast": { "pak": { "expr": "shock", "do": "shock" } }, "pop": [{ "kind": "?", "on": "pak" }] }
+      ]
+    },
+    {
+      "text": "Yang ngerem pakai *sandal*",
+      "dur": 4.4,
+      "props": {
+        "m5": { "kind": "bebek", "color": "#3c9a62", "plate": "TPK 04", "at": { "at": "jalan-e", "ahead": -14 } },
+        "ang1": { "kind": "angkot", "color": "#58b7da", "color2": "#f4f1e6", "at": { "at": "jalan-e", "ahead": 2.6, "side": 0.15 }, "lamps": "brake" }
+      },
+      "cast": {
+        "pakman": { "ride": "m5", "go": { "at": "jalan-e", "ahead": -1.4 }, "speed": "fast", "do": "ride", "expr": "neutral" }
+      },
+      "beats": [
+        { "shot": "follow", "on": "pakman" },
+        { "at": 0.95, "shot": "medium", "on": "pakman", "side": "left", "cast": { "pakman": { "do": "ride-brake", "expr": "panic" } }, "pop": [{ "kind": "sfx", "text": "CIIIIT!", "on": "pakman", "at": 0.05 }] },
+        { "at": 2.3, "shot": "low", "on": "pakman", "cast": { "pakman": { "do": "ride", "expr": "relief" } }, "freeze": true, "pop": [{ "kind": "tag", "text": "REM SANDAL", "on": "pakman", "at": 0.2 }] }
+      ]
+    },
+    {
+      "text": "Yang lampu merah maju sampai *tengah*",
+      "dur": 4.8,
+      "light": "red",
+      "props": {
+        "m6": { "kind": "motor", "color": "#2b2d33", "color2": "#f4c534", "plate": "TPK 05", "at": "lampu-merah" },
+        "m7": { "kind": "motor", "color": "#eeeee8", "color2": "#7a4fa3", "plate": "TPK 08", "at": "antre-2" },
+        "ang2": { "kind": "angkot", "color": "#47a85a", "color2": "#f2d23a", "at": "simpang-utara" }
+      },
+      "cast": {
+        "bimo": { "ride": "m6", "do": "ride", "expr": "focus" },
+        "mbak2": { "ride": "m7", "do": "ride", "expr": "neutral" }
+      },
+      "beats": [
+        { "shot": "medium", "on": "bimo" },
+        { "at": 0.9, "shot": "top", "on": "bimo", "cast": { "bimo": { "go": "tengah-simpang", "speed": 2.4, "do": "ride-paddle" }, "mbak2": { "expr": "huh", "to": "bimo", "do": "look" } }, "props": { "ang2": { "go": { "at": "simpang-utara", "ahead": 12.6 }, "speed": 7 } } },
+        { "at": 2.7, "shot": "reaction", "on": "mbak2", "cast": { "mbak2": { "expr": "smug", "do": "stand", "to": "bimo" } } },
+        { "at": 3.5, "shot": "close", "on": "bimo", "cast": { "bimo": { "do": "ride", "expr": "shock", "to": "ang2" } }, "pop": [{ "kind": "sfx", "text": "TIIIN!", "on": "ang2", "at": 0.0, "color": "#ffffff" }, { "kind": "?", "on": "bimo", "at": 0.35 }] }
+      ]
+    }
+  ]
+}

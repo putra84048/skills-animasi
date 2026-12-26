@@ -1,0 +1,3197 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 17727 project/scripts/sound.mjs
+#!/usr/bin/env node
+// CHRONICLE sound department — an ORIGINAL score + SFX synthesised from scratch (no samples), shaped by the plan.
+//   node scripts/sound.mjs out/<id>/plan.json public/stories/<id>/mix.wav [vo file]
+//
+// Music: string-like pads (additive, slow swells), low drone, a gamelan-flavoured metallophone (inharmonic bars,
+// pelog-like scale), frame drums / low hits, gong. One "cue" per scene picked from its kind / set / mood, with
+// cross-fades, punctuation on cuts, dates, names and counters. The bed ducks under the voice.
+// SFX: per-set ambiences (wind, sea, fire crackle + roar, forest birds, room tone, volcanic rumble) and events
+// (sound-ring booms, route ticks, counter ticks, whooshes on cuts).
+// Mix: VO + music + SFX → loudness-normalised (−14 LUFS, −1.5 dBTP) 48 kHz stereo WAV.
+
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
+import { swapCue, voGainDb } from "./lib/sfx-engine.mjs";
+
+const [planFile, outFile, voFile] = process.argv.slice(2);
+if (!planFile || !outFile) { console.error("usage: node scripts/sound.mjs <plan.json> <out.wav> [vo]"); process.exit(2); }
+const plan = JSON.parse(fs.readFileSync(planFile, "utf8"));
+const SR = 48000;
+const DUR = plan.duration + 0.5;
+const N = Math.ceil(DUR * SR);
+
+// ---------------------------------------------------------------- buffers & helpers
+const music = [new Float32Array(N), new Float32Array(N)];
+const sfx = [new Float32Array(N), new Float32Array(N)];
+let seed = 12345;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+const TAB = 8192;
+const SIN = new Float32Array(TAB + 1);
+for (let i = 0; i <= TAB; i++) SIN[i] = Math.sin((i / TAB) * Math.PI * 2);
+const sinp = (ph) => { const x = (ph - Math.floor(ph)) * TAB; const i = x | 0; return SIN[i] + (SIN[i + 1] - SIN[i]) * (x - i); };
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const smooth = (x) => { const k = clamp(x, 0, 1); return k * k * (3 - 2 * k); };
+
+// biquad (RBJ) for noise shaping
+const biquad = (type, f, q = 0.707) => {
+  const w = (2 * Math.PI * f) / SR, c = Math.cos(w), s = Math.sin(w), al = s / (2 * q);
+  let b0, b1, b2, a0, a1, a2;
+  if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; }
+  else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; }
+  else { b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; } // band-pass
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => { const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+};
+const add = (buf, i, l, r) => { if (i >= 0 && i < N) { buf[0][i] += l; buf[1][i] += r; } };
+
+// ---------------------------------------------------------------- instruments
+/** Pad: additive "strings" chord over [t0, t1] with swells; detuned voices per side. */
+const pad = (t0, t1, notes, gain, bright = 0.5, fadeIn = 1.2, fadeOut = 1.4) => {
+  const i0 = Math.max(0, Math.floor(t0 * SR)), i1 = Math.min(N, Math.floor((t1 + fadeOut) * SR));
+  const partials = 9;
+  for (const m of notes) {
+    for (const det of [-0.08, 0.07]) {
+      const f = hz(m + det * 0.1) * (1 + det * 0.004);
+      let ph = rnd();
+      const side = det < 0 ? 0 : 1;
+      for (let i = i0; i < i1; i++) {
+        const t = i / SR;
+        const env = smooth((t - t0) / fadeIn) * (t > t1 ? 1 - smooth((t - t1) / fadeOut) : 1) * (0.85 + 0.15 * Math.sin(t * 0.7 + m));
+        const vib = 1 + 0.0025 * Math.sin(t * 5.1 + m);
+        ph += (f * vib) / SR;
+        let v = 0;
+        for (let k = 1; k <= partials; k++) v += sinp(ph * k) * (1 / k) * Math.exp(-(k - 1) * (1.15 - bright));
+        const s = v * env * gain * 0.06;
+        if (side === 0) music[0][i] += s * 0.9, music[1][i] += s * 0.45;
+        else music[1][i] += s * 0.9, music[0][i] += s * 0.45;
+      }
+    }
+  }
+};
+/** Low drone with slow breathing. */
+const drone = (t0, t1, m, gain) => {
+  const i0 = Math.max(0, Math.floor(t0 * SR)), i1 = Math.min(N, Math.floor((t1 + 1.5) * SR));
+  const f = hz(m);
+  let p1 = 0, p2 = 0;
+  for (let i = i0; i < i1; i++) {
+    const t = i / SR;
+    const env = smooth((t - t0) / 1.5) * (t > t1 ? 1 - smooth((t - t1) / 1.5) : 1) * (0.75 + 0.25 * Math.sin(t * 0.45));
+    p1 += f / SR; p2 += (f * 2.003) / SR;
+    const s = (sinp(p1) * 0.8 + sinp(p2) * 0.25 + sinp(p1 * 0.5) * 0.35) * env * gain * 0.12;
+    music[0][i] += s; music[1][i] += s;
+  }
+};
+/** Metallophone bar (saron / bonang-like): inharmonic partials, fast attack, ringing decay. */
+const bar = (t, m, gain, pan = 0, decay = 1.6) => {
+  const i0 = Math.floor(t * SR), len = Math.floor(decay * 3 * SR);
+  const f = hz(m);
+  const P = [[1, 1], [2.76, 0.42], [5.4, 0.2], [8.93, 0.09], [1.006, 0.5]];
+  const ph = P.map(() => rnd());
+  for (let j = 0; j < len; j++) {
+    const tt = j / SR;
+    let v = 0;
+    for (let k = 0; k < P.length; k++) v += sinp(ph[k] + f * P[k][0] * tt) * P[k][1] * Math.exp(-tt * (k === 0 || k === 4 ? 1 / decay : 3 / decay * (k + 1)));
+    const a = Math.min(1, tt / 0.003);
+    const s = v * a * gain * 0.09;
+    add(music, i0 + j, s * (1 - pan) * 0.8, s * (1 + pan) * 0.8);
+  }
+};
+/** Gong: very low inharmonic hum with slow beating. */
+const gong = (t, gain, m = 38) => {
+  const i0 = Math.floor(t * SR), len = Math.floor(7 * SR);
+  const f = hz(m);
+  const P = [[1, 1], [1.5, 0.35], [2.0, 0.3], [2.98, 0.12], [1.012, 0.6]];
+  for (let j = 0; j < len; j++) {
+    const tt = j / SR;
+    let v = 0;
+    for (const [r, a] of P) v += sinp(f * r * tt) * a;
+    const env = Math.min(1, tt / 0.02) * Math.exp(-tt / 2.2);
+    const s = v * env * gain * 0.13;
+    add(music, i0 + j, s, s);
+  }
+};
+/** Frame drum / low tom hit: pitch drop + filtered noise skin. */
+const drum = (t, gain, low = 52, pan = 0) => {
+  const i0 = Math.floor(t * SR), len = Math.floor(0.9 * SR);
+  const bp = biquad("bp", 180, 1.2);
+  let ph = 0;
+  for (let j = 0; j < len; j++) {
+    const tt = j / SR;
+    const f = low + 70 * Math.exp(-tt * 28);
+    ph += f / SR;
+    const body = sinp(ph) * Math.exp(-tt * 6.5);
+    const skin = bp(rnd() * 2 - 1) * Math.exp(-tt * 30) * 0.6;
+    const s = (body + skin) * gain * 0.32;
+    add(music, i0 + j, s * (1 - pan * 0.5), s * (1 + pan * 0.5));
+  }
+};
+/** Big low impact (cuts, booms). */
+const impact0 = (t, gain, buf = music) => {
+  const i0 = Math.floor(t * SR), len = Math.floor(3 * SR);
+  const lp = biquad("lp", 220, 0.8);
+  let ph = 0;
+  for (let j = 0; j < len; j++) {
+    const tt = j / SR;
+    ph += (38 + 60 * Math.exp(-tt * 9)) / SR;
+    const s = (sinp(ph) * Math.exp(-tt * 2.2) + lp(rnd() * 2 - 1) * Math.exp(-tt * 3.5) * 0.8) * gain * 0.42;
+    add(buf, i0 + j, s, s);
+  }
+};
+/** Noise whoosh / riser into time t. */
+const whoosh0 = (t, gain, len = 0.9, buf = sfx) => {
+  const i1 = Math.floor(t * SR), i0 = i1 - Math.floor(len * SR);
+  const bpL = biquad("bp", 900, 0.9), bpR = biquad("bp", 1100, 0.9);
+  for (let i = i0; i < i1 + Math.floor(0.25 * SR); i++) {
+    const k = (i - i0) / (i1 - i0);
+    const env = k < 1 ? Math.pow(k, 2.2) : Math.exp(-(i - i1) / SR * 14);
+    add(buf, i, bpL(rnd() * 2 - 1) * env * gain * 0.5, bpR(rnd() * 2 - 1) * env * gain * 0.5);
+  }
+};
+// the impacts and whooshes play the tuned recipes (scripts/lib/sfx-engine.mjs) at the level the two above gave them; the
+// score (pads, gamelan bars, drums, gong) and the ambiences stay this style's own
+let cut = 0;
+const impact = (t, gain, buf = music) => swapCue([{ L: buf[0], R: buf[1] }], { t, kind: "boom" }, () => impact0(t, gain, buf));
+const whoosh = (t, gain, len = 0.9, buf = sfx) => swapCue([{ L: buf[0], R: buf[1] }], { t, kind: "whoosh", dur: Math.min(1.2, len), pan: cut++ % 2 ? 0.5 : -0.5 }, () => whoosh0(t, gain, len, buf));
+
+// ---------------------------------------------------------------- ambiences
+const amb = (t0, t1, kind, gain = 1) => {
+  const i0 = Math.max(0, Math.floor((t0 - 0.3) * SR)), i1 = Math.min(N, Math.floor((t1 + 0.4) * SR));
+  const env = (i) => { const t = i / SR; return smooth((t - t0 + 0.3) / 0.6) * (1 - smooth((t - t1) / 0.4)); };
+  const L1 = biquad("lp", 400), R1 = biquad("lp", 400), L2 = biquad("bp", 1800, 0.6), R2 = biquad("bp", 2100, 0.6);
+  const H = biquad("hp", 3000), lowL = biquad("lp", 90), lowR = biquad("lp", 90);
+  for (let i = i0; i < i1; i++) {
+    const t = i / SR, e = env(i) * gain;
+    const nl = rnd() * 2 - 1, nr = rnd() * 2 - 1;
+    let l = 0, r = 0;
+    if (kind === "wind" || kind === "sea" || kind === "forest" || kind === "makam") {
+      const g = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.21 + 1);
+      l += L1(nl) * 0.5 * (0.4 + g); r += R1(nr) * 0.5 * (0.4 + g * 0.8);
+    }
+    if (kind === "sea") {
+      const wave = Math.pow(0.5 + 0.5 * Math.sin(t * 0.9), 3);
+      l += L2(nl) * 0.22 * wave; r += R2(nr) * 0.22 * (0.5 + 0.5 * Math.sin(t * 0.9 + 0.8)) ** 3;
+    }
+    if (kind === "fire") {
+      l += L1(nl) * 0.6 * (0.7 + 0.3 * Math.sin(t * 3.1)); r += R1(nr) * 0.6 * (0.7 + 0.3 * Math.sin(t * 2.7));
+      if (rnd() < 0.0009) { const c = (rnd() * 2 - 1) * 0.9; l += c; r += c * 0.6; }
+      l += H(nl) * 0.05;
+    }
+    if (kind === "rumble" || kind === "fire") { const rr = lowL(nl) * 2.2, rl = lowR(nr) * 2.2; l += rr; r += rl; }
+    if (kind === "room") { l += L1(nl) * 0.12; r += R1(nr) * 0.12; }
+    add(sfx, i, l * e * 0.5, r * e * 0.5);
+  }
+  if (kind === "forest" || kind === "makam") {
+    // birds: short frequency-swept chirps
+    for (let t = t0 + 0.5; t < t1; t += 0.7 + rnd() * 1.8) {
+      const f0 = 2600 + rnd() * 1800, i = Math.floor(t * SR), len = Math.floor((0.06 + rnd() * 0.08) * SR), pan = rnd() * 2 - 1;
+      const n = 1 + Math.floor(rnd() * 3);
+      for (let c = 0; c < n; c++) {
+        let ph = 0;
+        for (let j = 0; j < len; j++) {
+          const k = j / len; ph += (f0 * (1 + 0.35 * Math.sin(k * Math.PI)) + c * 120) / SR;
+          const s = sinp(ph) * Math.sin(k * Math.PI) * 0.03 * Math.min(gain, 1.6);
+          add(sfx, i + j + c * Math.floor(0.11 * SR), s * (1 - pan) * 0.7, s * (1 + pan) * 0.7);
+        }
+      }
+    }
+  }
+};
+
+// ---------------------------------------------------------------- the score
+const ROOT = 50; // D3
+const PELOG = [0, 1, 3, 7, 8]; // D Eb F A Bb — a pelog-like five-note colour
+const scale = (deg, oct = 0) => ROOT + 12 + PELOG[((deg % 5) + 5) % 5] + 12 * (Math.floor(deg / 5) + oct);
+const PROG = {
+  reflective: [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [43, 50, 55, 58, 62], [45, 52, 57, 61, 64]],
+  tense: [[50, 51, 57, 62], [49, 50, 56, 62], [50, 51, 57, 63], [46, 50, 57, 62]],
+  curious: [[50, 57, 62, 64, 69], [48, 55, 60, 64, 67], [46, 53, 58, 62, 65], [45, 52, 57, 60, 64]],
+  determined: [[50, 57, 62, 65], [48, 55, 60, 63], [46, 53, 58, 62], [48, 55, 60, 64]],
+  somber: [[50, 57, 60, 65], [46, 53, 58, 61], [43, 50, 55, 58], [45, 52, 57, 60]],
+};
+const cueOf = (sc) => {
+  if (sc.kind === "end") return { prog: "reflective", pad: 0.9, drone: 0.6, drums: 0, metal: 0.35, bright: 0.45 };
+  if (sc.kind === "map") return sc.map?.route ? { prog: "determined", pad: 0.7, drone: 0.7, drums: 0.5, bpm: 92, metal: 0.6, bright: 0.5 }
+    : sc.map?.rings || sc.map?.erupt ? { prog: "tense", pad: 0.8, drone: 1.0, drums: 0.35, bpm: 70, metal: 0.25, bright: 0.4 }
+    : { prog: "curious", pad: 0.75, drone: 0.6, drums: 0, metal: 0.55, bright: 0.55 };
+  const p = sc.place;
+  if (p.fire || p.volcano || p.mood === "api") return { prog: "tense", pad: 0.9, drone: 1.1, drums: 0.9, bpm: 104, metal: 0.3, bright: 0.55 };
+  if (p.set === "kamar" || p.set === "makam") return { prog: p.set === "kamar" ? "somber" : "reflective", pad: 0.85, drone: 0.5, drums: 0, metal: 0.4, bright: 0.35 };
+  if (p.set === "balai") return { prog: "tense", pad: 0.7, drone: 0.8, drums: 0.25, bpm: 64, metal: 0.25, bright: 0.35 };
+  if (p.set === "hutan" || p.set === "medan") return { prog: "determined", pad: 0.85, drone: 0.8, drums: 0.6, bpm: 84, metal: 0.4, bright: 0.45 };
+  return { prog: "curious", pad: 0.8, drone: 0.6, drums: 0.2, bpm: 80, metal: 0.45, bright: 0.5 };
+};
+const ambOf = (sc) => {
+  if (sc.kind !== "place") return sc.kind === "map" && (sc.map?.rings || sc.map?.erupt) ? ["rumble", 0.9] : ["wind", 0.8];
+  const p = sc.place;
+  if (p.fire) return ["fire", 1.0];
+  if (p.volcano) return ["rumble", 1.0];
+  if (p.set === "balai" || p.set === "kamar") return ["room", 2.2];
+  if (p.set === "pelabuhan" || p.set === "dek" || p.set === "pantai") return ["sea", 2.4];
+  if (p.set === "hutan") return ["forest", 2.4];
+  if (p.set === "makam") return ["makam", 2.2];
+  return ["wind", 2.2];
+};
+
+plan.scenes.forEach((sc, si) => {
+  const a = sc.a, b = sc.b, d = b - a;
+  const cue = cueOf(sc);
+  const prog = PROG[cue.prog];
+  const barLen = Math.max(2.4, Math.min(4.2, d / 2));
+  // pads: one chord per bar, overlapping tails
+  for (let k = 0, t = a; t < b; k++, t += barLen) pad(Math.max(0, t - 0.3), Math.min(b, t + barLen), prog[(k + si) % prog.length], cue.pad, cue.bright, k === 0 ? 0.9 : 1.6, 1.6);
+  if (cue.drone) drone(Math.max(0, a - 0.2), b, prog[si % prog.length][0] - 12, cue.drone);
+  // drums: a low pulse (frame drum on beats 1 and 3½, soft taps between)
+  if (cue.drums) {
+    const beat = 60 / cue.bpm;
+    let k = 0;
+    for (let t = a + 0.05; t < b - 0.1; t += beat / 2, k++) {
+      const pos = k % 8;
+      if (pos === 0) drum(t, cue.drums, 48);
+      else if (pos === 5) drum(t, cue.drums * 0.7, 54, 0.3);
+      else if (pos === 3 || pos === 7) drum(t, cue.drums * 0.25, 70, -0.4);
+    }
+  }
+  // metallophone: a sparse pelog motif, denser when the cue is lively
+  if (cue.metal) {
+    const step = cue.drums ? 60 / (cue.bpm || 80) : 0.75;
+    const motif = [0, 2, 3, 1, 4, 3, 2, 0, 1, 3];
+    let k = 0;
+    for (let t = a + 0.4; t < b - 0.3; t += step, k++) {
+      if (rnd() > cue.metal + 0.15) continue;
+      const deg = motif[(k + si * 3) % motif.length];
+      bar(t, scale(deg, deg > 3 ? 0 : 0), cue.metal * (k % 4 === 0 ? 1 : 0.6), (rnd() - 0.5) * 0.8, cue.drums ? 1.0 : 1.9);
+    }
+  }
+  // ambience + transitions
+  const [kind, g] = ambOf(sc);
+  amb(a, b, kind, g);
+  if (si > 0) whoosh(a, 0.5, 0.7);
+  // map events
+  if (sc.kind === "map") {
+    if (sc.map.rings) [0.6, 1.05, 1.5].forEach((t0, i) => impact(a + t0, 0.9 - i * 0.2, sfx));
+    if (sc.map.erupt) impact(a + 0.2, 0.8, sfx);
+    if (sc.map.route) {
+      const n = Math.max(1, sc.map.points.length - 1);
+      for (let i = 1; i <= n; i++) bar(a + 0.15 * d + (0.7 * d * i) / n, scale(4, 1), 0.5, 0.2, 0.8);
+    }
+  }
+});
+
+// punctuation on overlays
+for (const sc of plan.scenes) for (const o of sc.overlays) {
+  if (o.kind === "date") { drum(o.a + 0.05, 0.8, 44); gong(o.a + 0.05, 0.5); }
+  if (o.kind === "name") bar(o.a + 0.1, scale(0, 1), 0.6, 0, 1.4);
+  if (o.kind === "count") {
+    for (let t = o.roll[0]; t < o.roll[1]; t += 0.07) bar(t, scale(4, 2), 0.12 * (1 - (t - o.roll[0]) / (o.roll[1] - o.roll[0])), (rnd() - 0.5), 0.15);
+    impact(o.roll[1], 0.6);
+  }
+  if (o.kind === "end") gong(o.a, 0.9, 38);
+}
+gong(0.05, 0.6, 38);
+
+// ---------------------------------------------------------------- voice + ducking + mix
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chron-snd-"));
+let vo = [new Float32Array(N), new Float32Array(N)];
+if (voFile) {
+  const raw = path.join(tmp, "vo.f32");
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", voFile, "-af", `volume=${voGainDb(voFile).toFixed(1)}dB`, "-f", "f32le", "-ac", "2", "-ar", String(SR), raw]);
+  const b = fs.readFileSync(raw);
+  const f = new Float32Array(b.buffer, b.byteOffset, Math.floor(b.length / 4));
+  for (let i = 0; i < Math.min(N, f.length / 2); i++) { vo[0][i] = f[i * 2]; vo[1][i] = f[i * 2 + 1]; }
+}
+// voice envelope → duck the music 9 dB under speech (fast attack, slow release)
+const envV = new Float32Array(N);
+{
+  let e = 0;
+  const att = Math.exp(-1 / (0.03 * SR)), rel = Math.exp(-1 / (0.45 * SR));
+  for (let i = 0; i < N; i++) { const x = Math.abs(vo[0][i]) + Math.abs(vo[1][i]); e = x > e ? att * e + (1 - att) * x : rel * e + (1 - rel) * x; envV[i] = e; }
+  let mx = 0; for (let i = 0; i < N; i++) mx = Math.max(mx, envV[i]);
+  for (let i = 0; i < N; i++) envV[i] = clamp(envV[i] / (mx * 0.25 + 1e-9), 0, 1);
+}
+const MUSIC = 0.55, SFX = 0.55;
+const out = Buffer.alloc(N * 2 * 4);
+for (let i = 0; i < N; i++) {
+  const duck = 1 - 0.65 * envV[i];
+  const t = i / SR;
+  const tail = t > DUR - 0.6 ? 1 - smooth((t - (DUR - 0.6)) / 0.6) : 1;
+  for (let c = 0; c < 2; c++) {
+    const v = (vo[c][i] + music[c][i] * MUSIC * duck + sfx[c][i] * SFX * (0.6 + 0.4 * duck)) * tail;
+    out.writeFloatLE(v, (i * 2 + c) * 4);
+  }
+}
+const rawOut = path.join(tmp, "mix.f32");
+fs.writeFileSync(rawOut, out);
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
+execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "f32le", "-ar", String(SR), "-ac", "2", "-i", rawOut, "-af", "loudnorm=I=-14:TP=-2.0:LRA=11,aresample=192000,alimiter=limit=0.79:level=false:attack=2:release=80,aresample=48000", "-ar", String(SR), "-c:a", "pcm_s16le", outFile]);
+// stems for checking
+const stem = (bufs, name, g) => {
+  const o = Buffer.alloc(N * 2 * 4);
+  for (let i = 0; i < N; i++) for (let c = 0; c < 2; c++) o.writeFloatLE(bufs[c][i] * g, (i * 2 + c) * 4);
+  const f = path.join(tmp, name + ".f32");
+  fs.writeFileSync(f, o);
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "f32le", "-ar", String(SR), "-ac", "2", "-i", f, "-c:a", "pcm_s16le", path.join(path.dirname(planFile), name + ".wav")]);
+};
+stem(music, "music_stem", MUSIC);
+stem(sfx, "sfx_stem", SFX);
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log("mix →", outFile);
+
+==== 3 project/src/brand.json
+{}
+
+==== 2937 project/src/core/motion/easing.ts
+// PRECISION easing vocabulary. Every curve is a pure function of normalised time, so the
+// whole film stays deterministic: same frame in, same pose out.
+
+export const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const remap = (x: number, a: number, b: number) => clamp((x - a) / (b - a));
+
+export const smoothstep = (t: number) => {
+  const x = clamp(t);
+  return x * x * (3 - 2 * x);
+};
+
+/** C2-continuous: zero velocity and acceleration at both ends. The house curve. */
+export const smootherstep = (t: number) => {
+  const x = clamp(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+};
+
+/** CSS-style cubic bezier easing (x1,y1,x2,y2), solved by Newton + bisection. */
+export const bezier = (x1: number, y1: number, x2: number, y2: number) => {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t: number) => ((ax * t + bx) * t + cx) * t;
+  const sy = (t: number) => ((ay * t + by) * t + cy) * t;
+  const dx = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x: number) => {
+    const X = clamp(x);
+    let t = X;
+    for (let i = 0; i < 8; i++) {
+      const e = sx(t) - X;
+      const d = dx(t);
+      if (Math.abs(e) < 1e-6) return sy(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= e / d;
+    }
+    let lo = 0, hi = 1;
+    t = X;
+    for (let i = 0; i < 30; i++) {
+      const v = sx(t);
+      if (Math.abs(v - X) < 1e-6) break;
+      if (v < X) lo = t;
+      else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return sy(t);
+  };
+};
+
+// Named curves, tuned for product cinematography (long, confident tails; no bounce).
+export const ease = {
+  /** Default move: decisive start, very long settle. */
+  glide: bezier(0.45, 0, 0.12, 1),
+  /** Symmetric, weighty. Camera and large objects. */
+  inOut: bezier(0.65, 0, 0.35, 1),
+  /** Soft symmetric for subtle drifts. */
+  sine: (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t)),
+  /** Starts with energy (a magnet letting go), long deceleration. */
+  release: bezier(0.2, 0.7, 0.1, 1),
+  /** Gathers speed and arrives fast (magnetic pull into a dock). */
+  attract: bezier(0.55, 0, 0.95, 0.55),
+  /** Typographic reveal. */
+  type: bezier(0.2, 0, 0, 1),
+  out: bezier(0, 0, 0.2, 1),
+  in: bezier(0.6, 0, 1, 1),
+  smoother: smootherstep,
+};
+
+/** Eased progress of `frame` through [start, end]. */
+export const seg = (frame: number, start: number, end: number, curve: (t: number) => number = ease.inOut) =>
+  curve(remap(frame, start, end));
+
+/**
+ * Critically damped settle used after a mechanical stop: decays to zero with at most one
+ * tiny overshoot. `t` in frames since the stop, `amp` the initial offset.
+ */
+export const settle = (t: number, amp: number, freq = 0.11, damping = 0.16) =>
+  t <= 0 ? 0 : amp * Math.exp(-damping * t) * Math.cos(freq * t * Math.PI);
+
+==== 29353 project/src/director/plan.ts
+// Planner: RawStory (+ optional voice-over line timings) → Plan (absolute times, resolved sets, moods, cast, map
+// points, camera beats, overlays, captions). Pure TS — runs in node (make.mjs) and in the browser.
+
+import { findPlaces, type Place } from "./gazetteer.ts";
+import { parseNaskah, type RawScene, type RawStory } from "./parse.ts";
+import { BTYPES, buildSet, eraOfYear, eraType, FURN_PERIOD } from "../setb/build.ts";
+import { stageSet } from "../setb/anchors.ts";
+import type { Era, SetSpec } from "../setb/types.ts";
+import type { Action, Beat, CostumeSpec, Group, MapPoint, MoodId, Overlay, Plan, PlanScene, Region, SetId, Shot, Word } from "./types.ts";
+
+const INK = { hero: "#ffb547", ally: "#5fe0d2", foe: "#ff4b3a", grief: "#b98cff", neutral: "#f3e3c6" };
+
+
+// ------------------------------------------------------------------ cast
+const NUM: Record<string, number> = { satu: 1, seorang: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10, beberapa: 4, banyak: 14, puluhan: 16, ratusan: 24, ribuan: 30 };
+
+const ACTIONS: [RegExp, Action][] = [
+  [/tolak pinggang|kacak pinggang|berkacak/, "akimbo"],
+  [/berlari|lari|kabur|mengungsi|melarikan/, "run"],
+  [/berjalan|jalan|melangkah|menyusul|datang|pergi/, "walk"],
+  [/menunjuk/, "point"],
+  [/meneropong/, "telescope"],
+  [/berdoa|doa|menadah/, "pray"],
+  [/sujud|bersujud|menyembah|menghadap/, "bow"],
+  [/berlutut|bersimpuh|jongkok/, "kneel"],
+  [/menulis|mencatat/, "write"],
+  [/duduk|bersila/, "sit"],
+  [/berjaga|jaga|siaga|mengawal/, "guard"],
+  [/berbaris|baris/, "march"],
+  [/mengangkat|menyerang|bertempur|berperang|mengacungkan|melawan/, "raise"],
+  [/berunding|berbicara|bicara|berdebat|bercakap/, "talk"],
+  [/menatap|melihat|memandang|mengamati/, "look"],
+  [/membawa|memikul|menjunjung/, "carry"],
+  [/berdiri/, "stand"],
+];
+
+type RoleRule = [RegExp, (era: number) => CostumeSpec, Action?];
+const ROLES: RoleRule[] = [
+  [/perwira|opsir|jenderal|jendral|gubernur|residen|kapten|laksamana|komandan|admiral|kolonel|mayor|de kock|daendels|raffles|speelman|coen/, (e) => ({ hat: e < 1600 ? "morion" : e < 1790 ? "tricorne" : "bicorne", wear: "coat" }), "stand"],
+  [/serdadu|tentara|kompeni|marsose|infanteri|pasukan belanda|prajurit belanda|garnisun|voc/, (e) => ({ hat: e < 1600 ? "morion" : e < 1790 ? "tricorne" : "shako", wear: e < 1600 ? "pants" : "coat", itemR: "musket" }), "guard"],
+  [/ulama|kyai|kiai|syekh|imam|wali/, () => ({ hat: "turban", wear: "robe" })],
+  [/peziarah|haji|santri/, () => ({ hat: "peci", wear: "sarong" })],
+  [/pangeran|raja|sultan|sunan|susuhunan|karaeng|arung|bangsawan|adipati|bupati|patih|tumenggung|panglima|datu/, () => ({ hat: "destar", wear: "sarong", keris: true })],
+  [/laskar|pengikut|pejuang|prajurit|pasukan|gerilyawan|pendekar|pengawal/, () => ({ hat: "destar", wear: "sarong", itemR: "spear" })],
+  [/perempuan|wanita|ibu|istri|putri|ratu|permaisuri|gadis|nyai/, () => ({ body: "f", hat: "bun", wear: "kain" })],
+  [/anak|bocah/, () => ({ hat: "none", scale: 0.62, headScale: 1.25 })],
+  [/pelaut|awak|kelasi|nakhoda|pendayung/, () => ({ hat: "none", wear: "pants" })],
+  [/penulis|juru tulis|sekretaris|pedagang belanda|saudagar belanda/, () => ({ hat: "none", wear: "coat" })],
+  [/warga|rakyat|penduduk|petani|nelayan|orang|pedagang|kuli|budak|pekerja/, () => ({ hat: "caping", wear: "sarong" })],
+];
+
+const ATTRS: [RegExp, (c: CostumeSpec) => void][] = [
+  [/sorban|serban|turban/, (c) => { c.hat = "turban"; }],
+  [/peci|kopiah|songkok/, (c) => { c.hat = "peci"; }],
+  [/destar|ikat kepala|passapu|udeng/, (c) => { c.hat = "destar"; }],
+  [/blangkon/, (c) => { c.hat = "blangkon"; }],
+  [/caping/, (c) => { c.hat = "caping"; }],
+  [/shako/, (c) => { c.hat = "shako"; }],
+  [/bicorne|topi perwira/, (c) => { c.hat = "bicorne"; }],
+  [/tricorne|topi laken|topi segitiga/, (c) => { c.hat = "tricorne"; }],
+  [/morion|helm|topi baja/, (c) => { c.hat = "morion"; }],
+  [/sanggul|konde/, (c) => { c.hat = "bun"; }],
+  [/rambut/, (c) => { c.hat = "hair"; }],
+  [/tanpa topi|gundul/, (c) => { c.hat = "none"; }],
+  [/jubah/, (c) => { c.wear = "robe"; }],
+  [/sarung/, (c) => { c.wear = "sarong"; }],
+  [/kain|jarik|kebaya/, (c) => { c.wear = "kain"; }],
+  [/jas|seragam/, (c) => { c.wear = "coat"; }],
+  [/celana/, (c) => { c.wear = "pants"; }],
+  [/senapan|bedil|musket|senjata api/, (c) => { c.itemR = "musket"; }],
+  [/tombak/, (c) => { c.itemR = "spear"; }],
+  [/obor/, (c) => { c.itemR = "torch"; }],
+  [/teropong/, (c) => { c.itemR = "telescope"; }],
+  [/bendera|panji/, (c) => { c.itemL = "flag"; }],
+  [/dayung/, (c) => { c.itemR = "paddle"; }],
+  [/keris/, (c) => { c.keris = true; }],
+  [/buntelan|bawaan|karung|bekal/, (c) => { c.load = "back"; }],
+  [/di kepala|menjunjung/, (c) => { c.load = "head"; }],
+];
+
+const COLORS: [RegExp, string][] = [
+  [/emas|kuning|utama|gold/, INK.hero], [/cyan|biru|sekutu|kawan/, INK.ally], [/merah|musuh|lawan/, INK.foe],
+  [/ungu|korban|duka/, INK.grief], [/gading|putih|netral/, INK.neutral],
+];
+
+const splitTop = (s: string) => {
+  const out: string[] = [];
+  let depth = 0, cur = "";
+  for (const ch of s) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if ((ch === "," || ch === ";") && depth === 0) { out.push(cur); cur = ""; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+};
+
+export const parseCast = (tokoh: string, era: number): Group[] => {
+  const groups: Group[] = [];
+  for (const part0 of splitTop(tokoh)) {
+    let part = part0;
+    let color: string | null = null;
+    const eq = /=\s*([^=]+)$/.exec(part);
+    if (eq) {
+      const c = COLORS.find(([re]) => re.test(eq[1].toLowerCase()));
+      color = c ? c[1] : null;
+      part = part.slice(0, eq.index).trim();
+    }
+    const attrs = [...part.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]).join(", ");
+    part = part.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+    const m = /^(\d+|[a-z]+)\s+(.*)$/i.exec(part);
+    let count = 1, rest = part;
+    if (m) {
+      const n = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : NUM[m[1].toLowerCase()];
+      if (n) { count = n; rest = m[2]; }
+    }
+    const low = (rest + " " + attrs).toLowerCase();
+    let action: Action | null = null;
+    let actionWord = "";
+    for (const [re, a] of ACTIONS) {
+      const mm = re.exec(rest.toLowerCase());
+      if (mm) { action = a; actionWord = mm[0]; break; }
+    }
+    const role = ROLES.find(([re]) => re.test(low));
+    const costume: CostumeSpec = role ? role[1](era) : { hat: "destar", wear: "sarong" };
+    for (const [re, f] of ATTRS) if (re.test(attrs.toLowerCase())) f(costume);
+    if (!action) action = role?.[2] ?? "stand";
+    let name = rest;
+    if (actionWord) name = name.replace(new RegExp(actionWord, "i"), "").trim();
+    groups.push({ count: Math.max(1, Math.min(40, count)), name, costume, action, color, lead: false });
+  }
+  // the lead (the camera's subject, on the mark): the gold one ("= emas"), else the first single coloured figure,
+  // else the first single figure, else the first group
+  const lead = groups.find((g) => g.count === 1 && g.color === INK.hero) ?? groups.find((g) => g.count === 1 && g.color) ?? groups.find((g) => g.count === 1) ?? groups[0];
+  if (lead) lead.lead = true;
+  return groups;
+};
+
+// ------------------------------------------------------------------ set + mood
+const SET_RULES: [RegExp, SetId][] = [
+  [/makam|kuburan|nisan|pusara|astana/, "makam"],
+  [/pendopo|balairung|istana|keraton|kraton|aula|singgasana|karesidenan|balai|ruang sidang|loji/, "balai"],
+  [/kamar|ruang|bilik|penjara|sel |pengasingan/, "kamar"],
+  [/geladak|di atas kapal|dek kapal|haluan/, "dek"],
+  [/pelabuhan|dermaga|bandar|syahbandar/, "pelabuhan"],
+  [/benteng|kubu|bastion/, "benteng"],
+  [/hutan|rimba|perbukitan|bukit|gua|goa|lembah|sungai/, "hutan"],
+  [/desa|kampung|rumah|dusun|permukiman|pemukiman/, "desa"],
+  [/pantai|pesisir|tepi laut/, "pantai"],
+  // a war camp (tents, red banners) only when the script says war or camp — an open square, an alun-alun, rice
+  // fields are peaceful places: the set builder makes them (AUTO_SETS below)
+  [/medan|perang|pertempuran|kemah|perkemahan/, "medan"],
+];
+
+/**
+ * Places the ten ready sets do not have, built for the scene with the set builder (period-true by the film's era):
+ * a mosque court, a temple, a market, a church, an alun-alun, rice fields, an open square, a town street.
+ * `first` = a building the script names outright: it wins over a ready-set keyword that comes later in the tag.
+ */
+type AutoSet = { id: string; re: RegExp; what: string; first?: boolean; spec: (era: Era) => SetSpec };
+const AUTO_SETS: AutoSet[] = [
+  { id: "masjid", first: true, re: /masjid|mesjid|surau|langgar|musala|mushola|musholla/, what: "pelataran masjid",
+    spec: (e) => ({ layout: "lapangan", size: "kecil", around: "kampung", buildings: [{ id: "masjid", type: e === "modern" ? "masjid" : "masjid-kuno", hero: true }] }) },
+  { id: "candi", first: true, re: /candi|stupa|percandian/, what: "pelataran candi",
+    spec: () => ({ layout: "lapangan", size: "kecil", around: "hutan", ground: "rumput", buildings: [{ id: "candi", type: "candi", hero: true }, { id: "candi-kiri", type: "candi", side: "kiri" }, { id: "candi-kanan", type: "candi", side: "kanan" }, { id: "gapura", type: "gapura", side: "kiri" }, { id: "gapura-2", type: "gapura", side: "kanan" }, { id: "pendopo", type: "pendopo", side: "belakang" }] }) },
+  { id: "pasar", first: true, re: /pasar/, what: "pasar (los pasar)",
+    spec: () => ({ layout: "lapangan", size: "kecil", around: "kampung", buildings: [{ id: "los", type: "los-pasar", hero: true }, { id: "los-kiri", type: "los-pasar", side: "kiri" }, { id: "los-kanan", type: "los-pasar", side: "kanan" }], dress: [{ kind: "keranjang", n: 5, near: "los-depan" }, { kind: "karung", n: 4, near: "los-kiri-depan" }] }) },
+  { id: "gereja", first: true, re: /gereja|kapel|katedral/, what: "halaman gereja",
+    spec: () => ({ layout: "lapangan", size: "kecil", around: "kota", buildings: [{ id: "gereja", type: "gereja-kolonial", hero: true }] }) },
+  { id: "alun-alun", first: true, re: /alun|(halaman|pelataran|depan|luar|gerbang)\s+(\S+\s+)?(keraton|kraton|istana)/, what: "alun-alun (keraton, pendopo, masjid, beringin)",
+    spec: (e) => ({ layout: "lapangan", around: "kota", buildings: [{ id: "keraton", type: "keraton", hero: true }, { id: "pendopo", type: "pendopo", side: "kiri" }, { id: "masjid", type: e === "modern" ? "masjid" : "masjid-kuno", side: "kanan" }] }) },
+  { id: "sawah", re: /sawah|persawahan|ladang|huma/, what: "jalan desa di tengah sawah",
+    spec: (e) => ({ layout: "jalan", around: "sawah", buildings: [{ id: "rumah", type: e === "kuno" ? "rumah-panggung" : "rumah-kayu", hero: true }] }) },
+  { id: "lapangan", re: /lapangan|tanah lapang|padang rumput/, what: "tanah lapang kampung",
+    spec: (e) => ({ layout: "lapangan", around: "kampung", buildings: [{ id: "rumah", type: e === "kuno" ? "rumah-panggung" : "rumah", hero: true }] }) },
+  { id: "kota", re: /\bkota\b|\bjalan(an| raya)?\b|pecinan/, what: "jalan kota",
+    spec: () => ({ layout: "jalan", around: "kota" }) },
+];
+/** an unrecognised place: a quiet village ground with period houses — never tents and banners */
+const NEUTRAL: AutoSet = { id: "netral", re: /$^/, what: "tanah lapang kampung yang netral (rumah-rumah, pepohonan)",
+  spec: (e) => ({ layout: "lapangan", size: "kecil", around: "kampung", buildings: [{ id: "rumah", type: e === "kuno" ? "rumah-panggung" : "rumah", hero: true }] }) };
+/** words of a [TEMPAT] tag that say when / how, not where */
+const NOT_PLACE = /terbakar|kebakaran|membara|meletus|letusan|tengah malam|malam|gelap|lilin|pelita|lampu minyak|senja|sore|petang|matahari terbenam|fajar|subuh|pagi|siang|terik|hujan|badai|berkabut|kabut|gunung api|\bapi\b|\b(di|ke|dari|yang|dan|pada|saat|hari|waktu|suasana|interior|eksterior|luar|dalam)\b/g;
+const namesPlace = (spec: string) => /[a-z]{3,}/.test(spec.replace(NOT_PLACE, " "));
+type Picked = { ready: SetId } | { auto: AutoSet; warn?: boolean };
+const pickIn = (t: string): Picked | null => {
+  const ready = SET_RULES.find(([re]) => re.test(t));
+  const ri = ready ? t.search(ready[0]) : Infinity;
+  // a building the script names (masjid, candi, pasar …) wins when it comes before the ready set's keyword
+  const first = AUTO_SETS.filter((a) => a.first && a.re.test(t)).sort((a, b) => t.search(a.re) - t.search(b.re))[0];
+  if (first && t.search(first.re) < ri) return { auto: first };
+  if (ready) return { ready: ready[1] };
+  const rest = AUTO_SETS.find((a) => a.re.test(t));
+  return rest ? { auto: rest } : null;
+};
+/**
+ * Where a [TEMPAT] scene with no `set:` happens: a ready set by keyword, else a place the set builder makes for it.
+ * The tag's own words decide; the narration is read only when the tag names no place at all. A place nothing
+ * recognises becomes a neutral village ground — with a warning (never silently a war camp).
+ */
+const pickPlace = (spec0: string, text: string): Picked => {
+  const spec = spec0.toLowerCase().replace(/set\s*:\s*[\w-]+/g, " ").replace(/@[\w-]+/g, " ");
+  return pickIn(spec) ?? (namesPlace(spec) ? null : pickIn(text.toLowerCase())) ?? { auto: NEUTRAL, warn: true };
+};
+const MOOD_RULES: [RegExp, MoodId][] = [
+  [/terbakar|kebakaran|api|membara|meletus|letusan/, "api"],
+  [/malam|tengah malam|gelap|lilin/, "malam"],
+  [/senja|sore|petang|matahari terbenam/, "senja"],
+  [/fajar|subuh|pagi/, "pagi"],
+  [/siang|terik/, "siang"],
+];
+
+/** the ready set whose look / fog / sound a built layout borrows */
+const BORROW: Record<string, SetId> = { jalan: "desa", gang: "desa", halaman: "desa", lapangan: "medan", "tepi-air": "pelabuhan", ruangan: "kamar" };
+
+const resolvePlace = (sc: RawScene, ready: SetId | undefined, built?: { spec: SetSpec; auto?: boolean }) => {
+  // set:<id> / @<place> are names, not words: keep them out of the mood / set keywords
+  const spec = sc.spec.toLowerCase().replace(/set\s*:\s*[\w-]+/g, " ").replace(/@[\w-]+/g, " ");
+  // (a place the director built by itself borrows the quiet village's haze and score, never the war camp's drums)
+  const set: SetId = built ? (built.auto ? "desa" : built.spec.layout === "ruangan" && (built.spec.room?.w ?? 7) >= 10 ? "balai" : BORROW[built.spec.layout] ?? "desa") : ready ?? "desa";
+  let mood: MoodId = MOOD_RULES.find(([re]) => re.test(spec))?.[1] ?? "senja";
+  const interior = set === "balai" || set === "kamar";
+  if (interior) mood = mood === "malam" || mood === "api" ? "dalam-malam" : "dalam-siang";
+  return {
+    set, mood,
+    fire: /terbakar|kebakaran|api|membara/.test(spec),
+    rain: /hujan|badai/.test(spec),
+    fog: /kabut|berkabut/.test(spec),
+    candle: /lilin|pelita|lampu minyak/.test(spec) || (interior && mood === "dalam-malam"),
+    volcano: /meletus|letusan|gunung api/.test(spec),
+  };
+};
+
+// ------------------------------------------------------------------ overlays
+const parseNumber = (s: string) => parseFloat(s.replace(/\./g, "").replace(",", "."));
+const parseCount = (t: string) => {
+  const [main, label] = t.split(/,(.+)/).map((x) => x?.trim());
+  const m = /([\d.,]+)\s*(?:→|->|ke)\s*([\d.,]+)\s*(.*)/.exec(main) ?? /([\d.,]+)\s*(.*)/.exec(main);
+  if (!m) return null;
+  if (m.length === 4) return { from: parseNumber(m[1]), to: parseNumber(m[2]), unit: m[3]?.trim() ?? "", label };
+  return { from: 0, to: parseNumber(m[1]), unit: (m as RegExpExecArray)[2]?.trim() ?? "", label };
+};
+const splitDash = (t: string) => {
+  const m = /\s+[—–-]\s+/.exec(t);
+  return m ? [t.slice(0, m.index).trim(), t.slice(m.index + m[0].length).trim()] : [t.trim(), ""];
+};
+
+// ------------------------------------------------------------------ timing
+export type LineTime = { a: number; b: number; words?: { w: string; t: number }[] };
+const WPS = 2.55;
+const paceLines = (story: RawStory): LineTime[][] => {
+  let t = 0.5;
+  return story.scenes.map((sc, si) => {
+    if (si > 0) t += 0.35;
+    const isMap = sc.kind === "PETA" || sc.kind === "RUTE";
+    const start = t;
+    const out = sc.lines.map((l) => {
+      const n = l.words.length;
+      const d = Math.max(1.05, n / WPS + 0.12);
+      const a = t, b = t + d;
+      t = b + (/[.?!]$/.test(l.text) ? 0.42 : 0.18);
+      return { a, b };
+    });
+    if (sc.kind === "PENUTUP") t += 0.2;
+    // map scenes need time to travel
+    const min = sc.kind === "RUTE" ? 4.4 : isMap ? 3.0 : 0;
+    if (t - start < min) t = start + min;
+    return out;
+  });
+};
+
+/** The naskah's [SET] blocks, validated: era from the film's year unless the set says, a seed per film (from its id).
+ *  Returns the specs and each set's place names. */
+export const resolveSets = (story: RawStory, year: number | null, id: string, warnings: string[]) => {
+  // built sets: validated once, era from the film's year unless the set says; every film its own seed
+  const idSeed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
+  for (const e of story.setErrors) warnings.push(e);
+  const builtSets: Record<string, SetSpec> = {};
+  const builtPlaces: Record<string, string[]> = {};
+  Object.entries(story.sets).forEach(([sid, raw], k) => {
+    const sp = { ...(raw as SetSpec) };
+    if (!["jalan", "gang", "lapangan", "halaman", "tepi-air", "ruangan"].includes(sp.layout)) { warnings.push(`[SET ${sid}] layout "${sp.layout}" tidak dikenal (jalan | gang | lapangan | halaman | tepi-air | ruangan)`); return; }
+    sp.era = sp.era ?? eraOfYear(year);
+    sp.seed = sp.seed ?? idSeed + k * 17;
+    for (const b of sp.buildings ?? []) {
+      if (!BTYPES.includes(b.type)) warnings.push(`[SET ${sid}] bangunan "${b.id}": tipe "${b.type}" tidak dikenal`);
+      else { const e = eraType(b.type, sp.era); if (e.swapped) warnings.push(`[SET ${sid}] "${b.id}": ${b.type} tidak ada di era ${sp.era} → digambar sebagai ${e.type}`); }
+    }
+    if (sp.era !== "modern") for (const f of sp.room?.furniture ?? []) {
+      const to = f.kind in FURN_PERIOD ? FURN_PERIOD[f.kind] : f.kind;
+      if (to !== f.kind) warnings.push(`[SET ${sid}] perabot "${f.kind}" tidak ada di era ${sp.era} → ${to ? "digambar sebagai " + to : "dihilangkan"}`);
+    }
+    builtSets[sid] = sp;
+    try { builtPlaces[sid] = Object.keys(buildSet(sp).meta.spots); } catch (e) { warnings.push(`[SET ${sid}] gagal dibangun: ${(e as Error).message}`); delete builtSets[sid]; }
+  });
+  return { builtSets, builtPlaces, idSeed };
+};
+
+// ------------------------------------------------------------------ main
+export const planStory = (src: string, opts: { id: string; times?: LineTime[][]; audio?: string } = { id: "story" }): Plan => {
+  const story = parseNaskah(src);
+  const warnings: string[] = [];
+  const times = opts.times ?? paceLines(story);
+  const allText = story.scenes.map((s) => s.lines.map((l) => l.text).join(" ") + " " + s.tags.map((t) => t.text).join(" ")).join(" ");
+  const yearM = /\b(1[0-9]{3}|20[0-9]{2})\b/.exec(allText);
+  // "abad ke-14" counts as a year too (mid-century) when no year is written
+  const abadM = /abad\s+ke-?\s*(\d{1,2})\b/i.exec(allText);
+  const year = yearM ? parseInt(yearM[1], 10) : null;
+  // (only the built sets' era reads the century: costumes and ready sets stay exactly as before)
+  const setYear = year ?? (abadM ? (parseInt(abadM[1], 10) - 1) * 100 + 50 : null);
+  const era = year ?? 1800;
+  const { builtSets, builtPlaces, idSeed } = resolveSets(story, setYear, opts.id, warnings);
+  const autoBuilt: Record<string, SetSpec> = {};
+  warnings.push(...story.notes);
+
+  // scene boundaries: from just before the first line to just before the next scene's first line
+  const firstA = (i: number) => times[i]?.[0]?.a;
+  const scenes: PlanScene[] = [];
+  const words: Word[] = [];
+  const sources: string[] = [];
+  let prevB = 0;
+  story.scenes.forEach((sc, i) => {
+    const lt = times[i];
+    const lineStart = lt[0]?.a ?? prevB + 0.2;
+    const a = i === 0 ? 0 : prevB;
+    let nextA = Infinity;
+    for (let j = i + 1; j < story.scenes.length; j++) { const f = firstA(j); if (f !== undefined) { nextA = f; break; } }
+    const lastB = lt.length ? lt[lt.length - 1].b : lineStart + 1;
+    let b = Number.isFinite(nextA) ? Math.max(lastB + 0.15, nextA - 0.3) : lastB + 0.8;
+    if (sc.kind === "PENUTUP") b = Math.max(b, a + 4.2);
+    const minDur = sc.kind === "RUTE" ? 4.4 : sc.kind === "PETA" ? 3.0 : 1.6;
+    if (b - a < minDur && !opts.times) b = a + minDur;
+    prevB = b;
+
+    // captions
+    sc.lines.forEach((l, li) => {
+      const T = lt[li];
+      if (T.words && T.words.length === l.words.length) l.words.forEach((w, k) => words.push({ w: w.w, t: T.words![k].t, key: w.key }));
+      else {
+        const tot = l.words.reduce((s, w) => s + 0.6 + w.w.length * 0.08, 0);
+        let acc = 0;
+        l.words.forEach((w) => { words.push({ w: w.w, t: T.a + ((T.b - T.a) * acc) / tot, key: w.key }); acc += 0.6 + w.w.length * 0.08; });
+      }
+    });
+
+    // overlays
+    const overlays: Overlay[] = [];
+    const lineA = (k: number) => (lt[Math.min(k, lt.length - 1)]?.a ?? a + 0.3);
+    for (const tg of sc.tags) {
+      const at = tg.line === 0 ? a + 0.25 : lineA(tg.line) - 0.1;
+      if (tg.kind === "TANGGAL") {
+        const [top, big] = tg.text.includes("/") ? tg.text.split("/").map((x) => x.trim()) : ["", tg.text.trim()];
+        overlays.push({ kind: "date", a: at, b: Math.min(at + 3.4, b - 0.1), top: top.toUpperCase(), big: big.toUpperCase() });
+      } else if (tg.kind === "NAMA") {
+        const [name, role] = splitDash(tg.text);
+        overlays.push({ kind: "name", a: at + 0.15, b: Math.min(at + 3.8, b - 0.1), name, role: role || undefined });
+      } else if (tg.kind === "ANGKA") {
+        const c = parseCount(tg.text);
+        if (c) overlays.push({ kind: "count", a: at, b: b - 0.1, from: c.from, to: c.to, roll: [at + 0.3, at + 1.7], unit: c.unit, label: c.label });
+        else warnings.push(`ANGKA tidak terbaca: "${tg.text}"`);
+      } else if (tg.kind === "SUMBER") {
+        const [text, src] = splitDash(tg.text);
+        if (sc.kind === "PENUTUP") sources.push(...tg.text.split(/;\s*/).map((x) => x.trim()).filter(Boolean));
+        else {
+          overlays.push({ kind: "cite", a: at + 0.2, b: b - 0.15, text: src ? text : "", src: src || text });
+          if (src) sources.push(src);
+        }
+      }
+    }
+
+    const text = sc.lines.map((l) => l.text).join(" ");
+    if (sc.kind === "PENUTUP") {
+      // the closing card lists the sources written under [PENUTUP]; without them, every cited source in the film
+      const own = sc.tags.filter((tg) => tg.kind === "SUMBER").flatMap((tg) => tg.text.split(/;\s*/).map((x) => x.trim()).filter(Boolean));
+      scenes.push({ a, b, kind: "end", overlays: [...overlays.filter((o) => o.kind !== "cite"), { kind: "end", a: a + 0.2, b, title: sc.spec, sources: own.length ? own : [...new Set(sources)] }] });
+      return;
+    }
+    let kind = sc.kind;
+    if (kind === "AUTO") {
+      // untagged paragraph: a place named in it → map, otherwise a location from its words
+      const pl = findPlaces(text).filter((p) => p.kind !== "sea");
+      kind = pl.length && !SET_RULES.some(([re]) => re.test(text.toLowerCase())) ? "PETA" : "TEMPAT";
+      if (kind === "TEMPAT") sc.spec = text;
+    }
+    if (kind === "PETA" || kind === "RUTE") {
+      let places: Place[] = findPlaces(sc.spec);
+      if (!places.length) places = findPlaces(text);
+      if (!places.length) warnings.push(`Peta tanpa nama tempat yang dikenal: "${sc.spec}"`);
+      const route = kind === "RUTE" || /→|->/.test(sc.spec);
+      const points: MapPoint[] = places.map((p) => ({ name: p.name, lon: p.lon, lat: p.lat, volcano: p.kind === "volcano" }));
+      scenes.push({
+        a, b, kind: "map", overlays,
+        map: { points, route, rings: /cincin|gelombang|dentum/.test(sc.spec.toLowerCase()), erupt: /meletus|letusan/.test(sc.spec.toLowerCase()), mode: route ? "route" : points.length > 1 ? "fit" : "close" },
+      });
+      return;
+    }
+    const sm = /set\s*:\s*([\w-]+)/i.exec(sc.spec);
+    const am = /@([\w-]+)/.exec(sc.spec);
+    let built: { id: string; spec: SetSpec; at?: string } | undefined;
+    if (sm) {
+      const sid = sm[1].toLowerCase();
+      if (builtSets[sid]) {
+        const at = am?.[1].toLowerCase();
+        if (at && !builtPlaces[sid].includes(at)) warnings.push(`set:${sid} tidak punya tempat "@${at}" — pilih: ${builtPlaces[sid].join(", ")}`);
+        built = { id: sid, spec: builtSets[sid], at: at && builtPlaces[sid].includes(at) ? at : undefined };
+      } else warnings.push(`set:${sid} tidak ada — tulis dulu [SET ${sid}] { … } di naskah (dipakai set siap pakai)`);
+    }
+    let ready: SetId | undefined;
+    if (!built) {
+      const pick = pickPlace(sc.spec, text);
+      if ("ready" in pick) ready = pick.ready;
+      else {
+        // the same kind of place in one film is the same place: one spec (and seed) per kind
+        const A = pick.auto, aid = `auto-${A.id}`;
+        if (!autoBuilt[aid]) {
+          const e0 = eraOfYear(setYear), e: Era = A.id === "gereja" && e0 === "kuno" ? "kolonial" : e0;
+          autoBuilt[aid] = { ...A.spec(e), era: e, seed: idSeed + 101 + AUTO_SETS.indexOf(A) * 17 };
+        }
+        built = { id: aid, spec: autoBuilt[aid] };
+        if (pick.warn) warnings.push(`${sc.kind === "AUTO" ? "Paragraf tanpa tag" : "Adegan [TEMPAT]"} "${(sc.spec || text).slice(0, 60)}": tempatnya tidak dikenali → dibangun ${A.what} (set:${aid}, ${autoBuilt[aid].layout}/${autoBuilt[aid].era}), BUKAN tempat yang disebut naskah. Tulis [SET nama] { … } untuk tempat itu lalu "[TEMPAT] set:nama …" (KIT.md › Set builder), atau pakai kata kunci set`);
+      }
+    }
+    const pl = resolvePlace(sc, ready, built && { spec: built.spec, auto: built.id.startsWith("auto-") && !builtSets[built.id] });
+    const groups = sc.tokoh ? parseCast(sc.tokoh, era) : [];
+    if (built) {
+      const lead = groups.find((g) => g.lead);
+      const B = buildSet(built.spec);
+      const st = stageSet(B.plan, B.meta, built.at, { leadMoves: lead?.action === "run" || lead?.action === "walk", movers: groups.some((g) => g.action === "run" || g.action === "walk"), seated: lead?.action === "sit" || lead?.action === "write" });
+      if (st.noPath) warnings.push(`set:${built.id} @${st.at}: tidak ada jalur lurus untuk tokoh yang berjalan/berlari — mereka berdiri (pilih @tempat lain)`);
+    }
+    if (!sc.lines.length) warnings.push(`Adegan [TEMPAT] "${sc.spec.slice(0, 40)}" tanpa kalimat narasi (cuma ${(b - a).toFixed(1)} dtk): tag adegan berikutnya ([PETA]/[RUTE]/[TEMPAT]/[PENUTUP]) langsung memulai adegan baru — taruh kalimatnya di bawah [TEMPAT] ini, [PENUTUP] sesudahnya`);
+    if (!groups.length) warnings.push(`Adegan tanpa TOKOH (dipakai figuran otomatis): "${sc.spec.slice(0, 40)}"`);
+    // camera beats: one per line, merged when lines are short
+    const solo = groups.length > 0 && groups.every((g) => g.count === 1);
+    const cycle: Shot[] = solo ? ["wide", "medium", "close", "low", "medium"] : ["wide", "medium", "group", "close", "wide"];
+    const beats: Beat[] = [];
+    lt.forEach((T, k) => {
+      const ba = k === 0 ? a : T.a - 0.15;
+      if (beats.length && ba - beats[beats.length - 1].a < 1.7) return;
+      if (beats.length) beats[beats.length - 1].b = ba;
+      beats.push({ a: ba, b, shot: cycle[beats.length % cycle.length] });
+    });
+    if (!beats.length) beats.push({ a, b, shot: "wide" });
+    // a counter needs the top of the frame clear: keep that beat wide
+    for (const o of overlays) if (o.kind === "count") { const bt = beats.find((x) => o.a >= x.a && o.a < x.b); if (bt) bt.shot = "wide"; }
+    scenes.push({ a, b, kind: "place", overlays, place: { ...pl, groups, beats, seed: i + 1, ...(built ? { built } : {}) } });
+  });
+
+  // relief regions: each map scene gets its own (fine coastlines even when a film's places are far apart), and one
+  // region spans every map point for the end card
+  const regionFor = (pts: MapPoint[], key: string, minW: number, minH: number, padW: number, padH: number): Region => {
+    let lon0 = Math.min(...pts.map((p) => p.lon)), lon1 = Math.max(...pts.map((p) => p.lon));
+    let lat0 = Math.min(...pts.map((p) => p.lat)), lat1 = Math.max(...pts.map((p) => p.lat));
+    const cx = (lon0 + lon1) / 2, cy = (lat0 + lat1) / 2;
+    const w = Math.max(minW, lon1 - lon0 + padW), h = Math.max(minH, lat1 - lat0 + padH);
+    lon0 = Math.max(86.5, cx - w / 2); lon1 = Math.min(159.5, cx + w / 2);
+    lat0 = Math.max(-47, cy - h / 2); lat1 = Math.min(47, cy + h / 2);
+    const area = (lon1 - lon0) * 43.24 * (lat1 - lat0) * 44;
+    const cell = Math.max(0.6, Math.sqrt(area / 1.3e6));
+    return { lon0, lon1, lat0, lat1, cell: Math.round(cell * 100) / 100, key: `${opts.id}-${key}-${lon0.toFixed(1)}-${lat1.toFixed(1)}` };
+  };
+  scenes.forEach((s, i) => { if (s.map && s.map.points.length) s.map.region = regionFor(s.map.points, `m${i}`, 18, 12, 12, 9); });
+  const pts = scenes.flatMap((s) => s.map?.points ?? []);
+  const region: Region | null = pts.length ? regionFor(pts, "all", 24, 16, 16, 12) : null;
+  const duration = Math.ceil((scenes[scenes.length - 1]?.b ?? 5) * 10) / 10;
+  return { id: opts.id, title: story.title, series: story.series, look: story.look === "klasik" ? "klasik" : undefined, duration, year, region, scenes, words, audio: opts.audio, warnings };
+};
+
+==== 12067 project/src/film/stage.ts
+// Stager: turns planned groups into actors with a pose / position / facing for every moment, using the set's anchors.
+// Also the camera grammar: one shot per beat (wide, group, medium, close, low), framed on the lead or the pack.
+
+import { POSES, gait, idle, type Pose } from "../kits/chronicle/Figure.tsx";
+import type { Anchors, V3 } from "./sets.tsx";
+import type { Group, Shot } from "../director/types.ts";
+import type { CamKey } from "../kits/chronicle/cam.ts";
+
+export type ActorState = { pos: V3; rotY: number; pose: Pose };
+export type Actor = { id: number; group: number; lead: boolean; color: string | null; gain?: number; costume: Group["costume"]; seated: boolean; moving: boolean; at: (t: number) => ActorState };
+
+const hsh = (n: number) => {
+  const x = Math.sin(n * 91.3458 + 47.123) * 43758.5453;
+  return x - Math.floor(x);
+};
+const face = (from: V3, to: V3) => Math.atan2(to[0] - from[0], to[2] - from[2]);
+const armed = (g: Group) => g.costume.itemR === "musket" || g.costume.itemR === "spear" || g.costume.itemL === "musket";
+
+const staticPose = (g: Group, t: number, seed: number, seatKind?: "chair" | "floor"): Pose => {
+  switch (g.action) {
+    case "akimbo": return idle(POSES.akimbo(), t, seed);
+    case "point": return idle(POSES.point("R", 0.1), t, seed, 0.6);
+    case "telescope": return idle(POSES.telescope(), t, seed, 0.4);
+    case "pray": return idle(POSES.pray(), t, seed, 0.5);
+    case "kneel": return idle(POSES.kneel(0), t, seed, 0.5);
+    case "bow": return idle(POSES.kneel(0.85), t, seed, 0.3);
+    case "sit": return idle(seatKind === "chair" ? POSES.sitChair() : POSES.sitCross(), t, seed, 0.6);
+    case "write": return idle(POSES.write(t + seed), t, seed, 0.3);
+    case "guard": case "march": return idle(armed(g) ? POSES.shoulderArms() : POSES.stand(), t, seed, 0.5);
+    case "raise": return idle(POSES.raiseFist(), t, seed, 0.8);
+    case "talk": return idle(POSES.talk(t + seed), t, seed);
+    case "look": return idle({ ...POSES.stand(), head: [0.3, 0] }, t, seed);
+    case "carry": return idle(POSES.carryHead(), t, seed);
+    default: return idle(POSES.stand(), t, seed);
+  }
+};
+
+export const stageCast = (groups: Group[], A: Anchors, dur: number, seed: number, dark: boolean): Actor[] => {
+  const actors: Actor[] = [];
+  let id = 1;
+  const leadG = groups.find((g) => g.lead);
+  const leadMoving = leadG && (leadG.action === "run" || leadG.action === "walk");
+  const second = groups.find((g) => !g.lead && g.count === 1);
+  const seatFor = (g: Group) => (g.action === "sit" || g.action === "write") && A.seat ? A.seat : undefined;
+  const leadPos: V3 = leadG && seatFor(leadG) ? A.seat!.pos : A.lead;
+  const pathDir = [A.path[1][0] - A.path[0][0], A.path[1][2] - A.path[0][2]];
+  const pathLen = Math.hypot(pathDir[0], pathDir[1]);
+  const ux = pathDir[0] / pathLen, uz = pathDir[1] / pathLen;
+  const pathYaw = Math.atan2(ux, uz);
+  let guardSlot = 0;
+  let moverSlot = 0;
+  const totalMovers = groups.filter((g) => g.action === "run" || g.action === "walk").reduce((s, g) => s + g.count, 0);
+  const leadSlot = Math.floor(totalMovers / 2);
+  // a standing figure is kept out of the movers' corridor (lanes ±1.1 m + two bodies): a runner never passes through it
+  const clearOfPath = (p: V3): V3 => {
+    if (!totalMovers) return p;
+    const lat = (p[0] - A.path[0][0]) * -uz + (p[2] - A.path[0][2]) * ux;
+    const need = 2.0 - Math.abs(lat);
+    if (need <= 0) return p;
+    const s = lat < 0 ? -1 : 1;
+    return [p[0] - uz * s * need, p[1], p[2] + ux * s * need];
+  };
+
+  groups.forEach((g, gi) => {
+    const dim = !g.color && dark ? { color: "#b4a58c", gain: 0.55 } : null;
+    const color = g.color ?? dim?.color ?? null;
+    const gain = g.color ? 1.5 : dim?.gain;
+    for (let k = 0; k < g.count; k++) {
+      const sd = seed * 31 + gi * 7 + k;
+      const mover = g.action === "run" || g.action === "walk";
+      if (mover) {
+        // stream along the path so the pack fills the shot for the whole scene; the lead runs mid-pack
+        const slot = g.lead ? Math.floor(totalMovers / 2) : moverSlot++ + (leadMoving && moverSlot > totalMovers / 2 ? 1 : 0);
+        const run = g.action === "run" ? 0.75 + 0.25 * hsh(sd) : 0.05;
+        const speed = Math.min(g.action === "run" ? 3.0 + hsh(sd + 1) * 0.6 : 1.3 + hsh(sd + 1) * 0.3, (pathLen * 0.75) / Math.max(1, dur));
+        // everyone crosses the middle of the path during the scene; stagger by slot
+        const mid = pathLen * 0.5;
+        const t0 = dur * 0.5 - mid / speed + (slot - totalMovers / 2) * (1.1 / speed) + (hsh(sd + 2) - 0.5) * 0.25;
+        // three lanes; the lead alone in the middle one, its pack neighbours (slot ±1, ±2) to the sides — a lane is
+        // shared only 3 slots apart (≈ 3.3 m), so speed spread and start jitter never close a gap (was tembus)
+        const lane = (((slot - leadSlot) % 3) + 3) % 3;
+        const off = g.lead ? 0 : [0, 0.9, -0.9][lane] + (hsh(sd + 3) - 0.5) * 0.4;
+        const sc = g.costume.scale ?? 1;
+        actors.push({
+          id: id++, group: gi, lead: g.lead, color, gain, costume: g.costume, seated: false, moving: true,
+          at: (t) => {
+            const d = (t - t0) * speed;
+            const x = A.path[0][0] + ux * d - uz * off, z = A.path[0][2] + uz * d + ux * off;
+            const stride = (g.action === "run" ? 1.1 : 0.72) * sc;
+            let pose = gait((d / stride) * Math.PI, run);
+            if (g.costume.load === "head") pose = { ...pose, armL: { fwd: 0.35, out: 1.25, elbow: 2.1, twist: -0.4 } };
+            return { pos: [x, 0, z], rotY: pathYaw, pose };
+          },
+        });
+        continue;
+      }
+      let pos: V3;
+      let seated = false;
+      const seat = seatFor(g);
+      if (g.lead) { pos = leadPos; seated = !!seat; }
+      else if (g === second) pos = A.second;
+      else if (g.action === "pray" || g.action === "kneel" || g.action === "bow") {
+        // a loose arc in front of the target
+        const n = g.count, a = (k - (n - 1) / 2) * 0.5;
+        const r = 2.2 + (k % 2) * 0.9;
+        pos = [A.target[0] + Math.sin(a) * r, 0, A.target[2] + Math.cos(a) * r];
+        // in a built set the target is a facade: step back toward the camera until the spot is clear ground (not in
+        // the building, on a crate or on another kneeler), never into the camera's line behind the lead
+        if (A.free) {
+          const x0 = pos[0], z0 = pos[2];
+          const ok = (x: number, z: number) => A.free!(x, z) && Math.hypot(x - leadPos[0], z - leadPos[2]) > 1.0 && !(z > leadPos[2] - 0.4 && Math.abs(x - leadPos[0]) < 1.6)
+            && actors.every((o) => { if (o.group !== gi || o.moving) return true; const q = o.at(0).pos; return Math.hypot(q[0] - x, q[2] - z) > 0.85; });
+          search: for (let s = 0; s < 22; s++) for (const dx of s ? [0, 0.5, -0.5, 1.0, -1.0] : [0]) {
+            const x = x0 + dx * (x0 < leadPos[0] ? -1 : 1), z = z0 + s * 0.4;
+            if (ok(x, z)) { pos = [x, 0, z]; break search; }
+          }
+        }
+      } else if (g.count > 6 || g.action === "march") {
+        const [x0, x1, z0, z1] = A.rows;
+        const cols = Math.max(1, Math.min(g.count, Math.round((x1 - x0) / 1.0)));
+        const row = Math.floor(k / cols), col = k % cols;
+        const rowsN = Math.ceil(g.count / cols);
+        pos = [x0 + ((col + 0.5) / cols) * (x1 - x0) + (row % 2) * 0.4 + (hsh(sd) - 0.5) * 0.25, 0, z1 - (row / Math.max(1, rowsN - 1 || 1)) * (z1 - z0) * (rowsN > 1 ? 1 : 0) - (hsh(sd + 1) - 0.5) * 0.3];
+      } else {
+        const gp = A.guards[guardSlot++ % A.guards.length];
+        const extra = Math.floor((guardSlot - 1) / A.guards.length);
+        pos = clearOfPath([gp[0] + extra * 0.7, 0, gp[2] - extra * 0.6]);
+      }
+      // who looks where
+      let rotY: number;
+      if (seat && g.lead) rotY = seat.rotY;
+      else if (g.lead) rotY = second ? face(pos, A.second) : g.action === "point" || g.action === "akimbo" ? face(pos, A.target) + 0.5 : face(pos, A.target);
+      else if (g === second) rotY = face(pos, leadPos);
+      else if (g.count > 6 || g.action === "march") rotY = leadG ? face(pos, leadPos) : Math.PI;
+      else rotY = leadG ? face(pos, leadPos) : face(pos, A.target);
+      const p = pos;
+      const ry = rotY;
+      actors.push({
+        id: id++, group: gi, lead: g.lead, color, gain, costume: g.costume, seated: seated || g.action === "sit" || g.action === "kneel" || g.action === "pray" || g.action === "bow", moving: false,
+        at: (t) => ({ pos: p, rotY: ry, pose: staticPose(g, t, sd, seat?.kind) }),
+      });
+    }
+  });
+  return actors;
+};
+
+// ------------------------------------------------------------------ camera grammar
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+/** Camera moves of the place shots. v1.17: the move is picked per beat from a rotation (`n` = beat number), so
+ *  neighbouring shots never move alike: push in, slide sideways, crane up, pull back. A moving lead keeps the push
+ *  (the pack is followed), a room never pulls back past its wall; klasik passes no `n` and keeps the plain push. */
+const ROTATION = ["push", "slide", "rise", "pull", "slide-", "push", "rise"];
+export const placeMove = (n: number | undefined, A: Anchors, moving: boolean): string => {
+  if (n === undefined || moving) return "push";
+  const L = A.camMaxZ !== undefined ? ROTATION.filter((m) => m !== "pull") : ROTATION;
+  return L[((n % L.length) + L.length) % L.length];
+};
+
+export const shotKeys = (shot0: Shot, a: number, b: number, focusAt0: (t: number) => V3, groupAt: (t: number) => V3, A: Anchors, seated: boolean, side: number, moving = false, n?: number): CamKey[] => {
+  const lowY = seated ? -0.5 : 0;
+  // a running lead leaves any tight frame: stay wide on the pack
+  const shot: Shot = moving && shot0 !== "wide" ? "group" : shot0;
+  const focusAt = moving ? groupAt : focusAt0;
+  const mk = (t: number, push: number, lat = 0, up = 0): CamKey => {
+    const F = focusAt(t);
+    const C = groupAt(t);
+    let pos: V3, target: V3, fov: number;
+    const sx = side;
+    switch (shot) {
+      // lateral offsets stay small: a 9:16 frame is only ~22° wide
+      case "wide": pos = add(F, [0.9 * sx, 1.7, 10.5 - push * 1.2]); target = add(F, [-0.25 * sx, 1.9, -22]); fov = 46; break;
+      case "group": pos = add(C, [-0.9 * sx, 1.7, 9.0 - push]); target = add(C, [0.2 * sx, 1.3, -14]); fov = 46; break;
+      case "medium": pos = add(F, [0.5 * sx, 1.35 + lowY, 4.6 - push * 0.5]); target = add(F, [-0.12 * sx, 1.15 + lowY, -10]); fov = 40; break;
+      case "close": pos = add(F, [0.3 * sx, 1.45 + lowY, 2.5 - push * 0.3]); target = add(F, [-0.05 * sx, 1.4 + lowY * 1.2, -8]); fov = 38; break;
+      default: pos = add(F, [0.45 * sx, 0.35, 3.0 - push * 0.3]); target = add(F, [-0.1 * sx, 2.5 + lowY, -8]); fov = 44; break;
+    }
+    // sideways (the aim follows a little, so the depth slides past) and up (the aim rises a third as much)
+    if (lat) { pos = add(pos, [lat, 0, 0]); target = add(target, [lat * 0.4, 0, 0]); }
+    if (up) { pos = add(pos, [0, up, 0]); target = add(target, [0, up * 0.3, 0]); }
+    if (A.camMaxZ !== undefined && pos[2] > A.camMaxZ) {
+      // inside a room: stay inside, widen instead
+      const over = pos[2] - A.camMaxZ;
+      pos = [pos[0] * 0.8, pos[1], A.camMaxZ];
+      fov = Math.min(58, fov + over * 2.2);
+    }
+    pos[1] = Math.max(pos[1], 0.3);
+    return { t, pos, target, fov };
+  };
+  const move = placeMove(n, A, moving);
+  // inside a room the slide stays half as wide (walls)
+  const L = (({ wide: 1.2, group: 1.0, medium: 0.45, close: 0.25 } as Record<string, number>)[shot] ?? 0.3) * (A.camMaxZ !== undefined ? 0.5 : 1);
+  const U = ({ wide: 0.9, group: 0.8, medium: 0.35, close: 0.2 } as Record<string, number>)[shot] ?? 0.25;
+  if (move === "pull") return [mk(a, 1), mk(b, 0)];
+  if (move === "slide" || move === "slide-") { const sg = (move === "slide" ? 1 : -1) * side; return [mk(a, 0.25, -L * sg), mk(b, 0.75, L * sg)]; }
+  if (move === "rise") return [mk(a, 0.15, 0, -U * 0.4), mk(b, 0.65, 0, U)];
+  return [mk(a, 0), mk(b, 1)];
+};
+
+==== 21147 project/src/kits/chronicle/Figure.tsx
+// Figure — a posable 3D person rendered as a flat black silhouette (optionally with a coloured contour, see
+// outline.ts). Built from simple solids on a joint hierarchy; because it is pure black, overlaps inside the body
+// never show — only the outer shape reads, so the costume and the pose carry the character:
+//   hats  : peci, destar (pointed head-cloth), caping (wide cone), shako, bicorne, turban, bun (hair), none
+//   wear  : sarong / kain (cloth that follows the legs), robe (ankle-long), coat (short flare), pants
+//   items : musket, spear, telescope, torch (lit flame), keris, flag, bundle (back / head), paddle
+// Units are metres; the root is at the feet, facing +z. Everything is a pure function of the props.
+
+import React, { useLayoutEffect, useMemo } from "react";
+import {
+  BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, LatheGeometry, MeshBasicMaterial, SphereGeometry, Vector2, ConeGeometry, BoxGeometry, TorusGeometry,
+} from "three";
+import { noise1 } from "./cam.ts";
+import type { SilTag } from "./outline.ts";
+
+// ------------------------------------------------------------------ shared geometry + material
+const INK = new MeshBasicMaterial({ color: new Color("#040506"), fog: true, side: DoubleSide });
+export const inkMaterial = INK;
+const FLAME = new MeshBasicMaterial({ color: new Color("#ffb04a").multiplyScalar(4), toneMapped: false, fog: false });
+const FLAME_CORE = new MeshBasicMaterial({ color: new Color("#fff1c4").multiplyScalar(6), toneMapped: false, fog: false });
+
+const G = {
+  sphere: new SphereGeometry(1, 20, 14),
+  dome: new SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  cyl: new CylinderGeometry(1, 1, 1, 14, 1),
+  cone: new ConeGeometry(1, 1, 18, 1),
+  tri: new CylinderGeometry(1, 1, 1, 3, 1),
+  box: new BoxGeometry(1, 1, 1),
+  torus: new TorusGeometry(1, 0.32, 8, 20),
+  limb: (r0: number, r1: number) => new CylinderGeometry(r1, r0, 1, 12, 1),
+};
+const limbCache = new Map<string, CylinderGeometry>();
+const limb = (rTop: number, rBot: number) => {
+  const k = `${rTop.toFixed(3)}|${rBot.toFixed(3)}`;
+  let g = limbCache.get(k);
+  if (!g) { g = G.limb(rBot, rTop); limbCache.set(k, g); }
+  return g;
+};
+const latheCache = new Map<string, LatheGeometry>();
+const torsoGeo = (kind: "m" | "f") => {
+  let g = latheCache.get(kind);
+  if (!g) {
+    const pts = kind === "m"
+      ? [[0.0, -0.02], [0.13, -0.01], [0.15, 0.06], [0.135, 0.18], [0.15, 0.3], [0.18, 0.39], [0.175, 0.45], [0.12, 0.49], [0.05, 0.505], [0.0, 0.505]]
+      : [[0.0, -0.02], [0.15, -0.01], [0.155, 0.06], [0.115, 0.18], [0.135, 0.29], [0.145, 0.37], [0.14, 0.44], [0.1, 0.48], [0.045, 0.495], [0.0, 0.495]];
+    g = new LatheGeometry(pts.map(([r, y]) => new Vector2(r, y)), 20);
+    latheCache.set(kind, g);
+  }
+  return g;
+};
+
+// ------------------------------------------------------------------ types
+export type Arm = { fwd?: number; out?: number; elbow?: number; twist?: number };
+export type Leg = { fwd?: number; out?: number; knee?: number; ankle?: number };
+export type Pose = {
+  hipY?: number; // pelvis height (m) at scale 1; default 0.93
+  lean?: number; // whole-body forward lean at the pelvis (rad)
+  yaw?: number; // pelvis yaw
+  spine?: number; // forward bend of the chest
+  side?: number; // side bend
+  twist?: number; // chest yaw
+  head?: [number, number]; // [look up, look left]
+  armL?: Arm; armR?: Arm; legL?: Leg; legR?: Leg;
+};
+export type Hat = "none" | "peci" | "destar" | "caping" | "shako" | "bicorne" | "tricorne" | "turban" | "bun" | "hair" | "blangkon" | "morion";
+export type Wear = "pants" | "sarong" | "kain" | "robe" | "coat";
+export type Item = "musket" | "spear" | "telescope" | "torch" | "keris" | "flag" | "paddle" | "none";
+export type Costume = {
+  body?: "m" | "f";
+  hat?: Hat;
+  wear?: Wear;
+  itemR?: Item;
+  itemL?: Item;
+  load?: "back" | "head" | "none";
+  keris?: boolean;
+  scale?: number; // 1 = 1.68 m adult
+  build?: number; // width multiplier
+  headScale?: number;
+};
+
+// ------------------------------------------------------------------ poses
+const A = (fwd = 0, out = 0.08, elbow = 0.12, twist = 0): Arm => ({ fwd, out, elbow, twist });
+
+export const POSES = {
+  stand: (): Pose => ({ armL: A(0.02, 0.09, 0.14), armR: A(0.02, 0.09, 0.14), legL: { fwd: 0.02, out: 0.04, knee: 0.03 }, legR: { fwd: -0.02, out: 0.04, knee: 0.03 } }),
+  /** feet apart, hands on hips — the "hero on deck" stance */
+  akimbo: (): Pose => ({ armL: A(-0.25, 0.62, 1.9, -1.25), armR: A(-0.25, 0.62, 1.9, 1.25), legL: { fwd: 0.05, out: 0.14, knee: 0.04 }, legR: { fwd: -0.08, out: 0.12, knee: 0.06 }, head: [0.12, 0] }),
+  /** soldier at attention, weapon held upright at the right side */
+  shoulderArms: (): Pose => ({ armL: A(0, 0.06, 0.1), armR: A(0.04, 0.12, 0.45, 0.2), legL: { out: 0.03 }, legR: { out: 0.03 } }),
+  point: (side: "L" | "R" = "R", up = 0.15): Pose => {
+    const p: Pose = { ...POSES.stand(), head: [up * 0.6, 0] };
+    const arm = A(1.45 + up, 0.12, 0.06, 0);
+    if (side === "R") p.armR = arm; else p.armL = arm;
+    return p;
+  },
+  telescope: (): Pose => ({ armR: A(1.25, -0.42, 1.75, 0.3), armL: A(1.05, -0.32, 1.25, -0.3), head: [0.06, 0], legL: { fwd: 0.12, out: 0.06, knee: 0.08 }, legR: { fwd: -0.12, out: 0.06 } }),
+  raiseFist: (): Pose => ({ ...POSES.stand(), armR: A(2.6, 0.25, 0.35, 0), head: [0.25, 0] }),
+  /** both arms up to steady a load on the head */
+  carryHead: (): Pose => ({ ...POSES.stand(), armL: A(0.35, 1.25, 2.1, -0.4), armR: A(0.1, 0.12, 0.2) }),
+  /** kneeling, sitting back on the heels */
+  kneel: (bow = 0): Pose => ({
+    hipY: 0.5, lean: 0.05 + bow * 0.9, spine: bow * 0.6,
+    legL: { fwd: 1.45, out: 0.12, knee: 2.75, ankle: -0.4 }, legR: { fwd: 1.45, out: 0.12, knee: 2.75, ankle: -0.4 },
+    armL: A(0.55 + bow * 0.9, 0.1, 0.9 - bow * 0.6), armR: A(0.55 + bow * 0.9, 0.1, 0.9 - bow * 0.6), head: [-0.15 - bow * 0.3, 0],
+  }),
+  lookUp: (): Pose => ({ ...POSES.stand(), head: [0.55, 0], spine: -0.08 }),
+  /** sitting cross-legged on the floor (bersila) */
+  sitCross: (): Pose => ({
+    hipY: 0.17, spine: 0.04,
+    legL: { fwd: 1.42, out: 0.75, knee: 2.55, ankle: 0.2 }, legR: { fwd: 1.42, out: 0.75, knee: 2.55, ankle: 0.2 },
+    armL: A(0.55, 0.2, 0.75, -0.2), armR: A(0.55, 0.2, 0.75, 0.2), head: [-0.05, 0],
+  }),
+  /** sitting on a chair / bench, seat ≈ 0.46 m */
+  sitChair: (): Pose => ({
+    hipY: 0.5, spine: 0.05,
+    legL: { fwd: 1.5, out: 0.08, knee: 1.5, ankle: 0.0 }, legR: { fwd: 1.5, out: 0.08, knee: 1.45, ankle: 0.0 },
+    armL: A(0.55, 0.1, 0.9), armR: A(0.55, 0.1, 0.9), head: [0, 0],
+  }),
+  /** seated at a desk, writing (t drives the pen hand) */
+  write: (t: number): Pose => ({
+    ...POSES.sitChair(), spine: 0.32, head: [-0.42, 0],
+    armR: A(0.95 + 0.05 * Math.sin(t * 5), 0.05 + 0.03 * Math.sin(t * 3.1), 1.15, 0.1),
+    armL: A(0.85, 0.12, 1.35, -0.1),
+  }),
+  /** kneeling with both palms raised in front (berdoa) */
+  pray: (): Pose => ({
+    ...POSES.kneel(0), lean: 0.06, head: [-0.28, 0],
+    armL: A(0.42, 0.14, 1.55, -0.35), armR: A(0.42, 0.14, 1.55, 0.35),
+  }),
+  /** standing, talking with the right hand */
+  talk: (t: number): Pose => ({ ...POSES.stand(), armR: A(0.55 + 0.18 * Math.sin(t * 2.2), 0.15, 1.0 + 0.2 * Math.sin(t * 1.7), 0.2), head: [0.05, 0.08 * Math.sin(t * 0.9)] }),
+};
+
+/** Breathing + weight shift + small head moves layered on any pose so held silhouettes never freeze. */
+export const idle = (p: Pose, t: number, seed = 0, amt = 1): Pose => {
+  const b = Math.sin(t * 1.45 + seed * 2.1);
+  const w = Math.sin(t * 0.37 + seed * 1.3);
+  const h = Math.sin(t * 0.53 + seed * 0.7);
+  const arm = (a: Arm | undefined, k: number): Arm | undefined => (a ? { ...a, fwd: (a.fwd ?? 0) + 0.025 * amt * Math.sin(t * 0.8 + seed + k), out: (a.out ?? 0) + 0.012 * amt * b } : a);
+  return {
+    ...p,
+    spine: (p.spine ?? 0) + 0.018 * amt * b,
+    side: (p.side ?? 0) + 0.02 * amt * w,
+    yaw: (p.yaw ?? 0) + 0.03 * amt * w,
+    head: [(p.head?.[0] ?? 0) + 0.03 * amt * h, (p.head?.[1] ?? 0) + 0.06 * amt * Math.sin(t * 0.29 + seed)],
+    armL: arm(p.armL, 0), armR: arm(p.armR, 2),
+  };
+};
+
+/** Walk / run cycle. `phase` advances by π per step; `run` 0…1 blends walk → run. */
+export const gait = (phase: number, run = 0, base: Pose = {}): Pose => {
+  const amp = 0.42 + 0.32 * run;
+  const leg = (p: number): Leg => {
+    const s = Math.sin(p), c = Math.cos(p);
+    return { fwd: amp * s + 0.05 * run, out: 0.03, knee: 0.08 + (0.75 + 0.85 * run) * Math.pow(Math.max(0, c), 1.4) + 0.1 * run, ankle: -0.2 * Math.max(0, -s) };
+  };
+  const arm = (p: number, side: number): Arm => ({ fwd: -(0.35 + 0.5 * run) * Math.sin(p) + 0.1 * run, out: 0.1, elbow: 0.2 + 1.0 * run, twist: side * 0.1 });
+  return {
+    ...base,
+    hipY: 0.93 - 0.025 - 0.05 * run + (0.025 + 0.03 * run) * Math.abs(Math.cos(phase)),
+    lean: 0.04 + 0.26 * run + (base.lean ?? 0),
+    spine: base.spine ?? 0.02 * run,
+    yaw: 0.08 * Math.sin(phase),
+    twist: -0.12 * Math.sin(phase),
+    legL: leg(phase), legR: leg(phase + Math.PI),
+    armL: base.armL ?? arm(phase + Math.PI, 1), armR: base.armR ?? arm(phase, -1),
+  };
+};
+
+// ------------------------------------------------------------------ kinematics used by the cloth
+const legFK = (hx: number, l: Leg) => {
+  const f = l.fwd ?? 0, k = l.knee ?? 0;
+  const knee = [hx + Math.sin(l.out ?? 0) * 0.42 * Math.sign(hx), -0.02 - 0.42 * Math.cos(f), 0.42 * Math.sin(f)];
+  const a = f - k;
+  const ankle = [knee[0], knee[1] - 0.41 * Math.cos(a), knee[2] + 0.41 * Math.sin(a)];
+  return { knee, ankle };
+};
+
+/** Cloth tube from the waist ring to a bottom ring that follows the knees/shins (sarong, kain, robe, coat flare). */
+const Skirt: React.FC<{ pose: Pose; len: number; top: number; bottom: number; tag: SilTag; front?: number }> = ({ pose, len, top, bottom, tag, front = 1 }) => {
+  const SEG = 22, RINGS = 7;
+  const geo = useMemo(() => {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array((SEG + 1) * RINGS * 3), 3));
+    const idx: number[] = [];
+    for (let r = 0; r < RINGS - 1; r++) for (let s = 0; s < SEG; s++) {
+      const a = r * (SEG + 1) + s, b = a + SEG + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+    g.setIndex(idx);
+    return g;
+  }, []);
+  useLayoutEffect(() => () => geo.dispose(), [geo]);
+  const L = legFK(0.09, pose.legL ?? {}), R = legFK(-0.09, pose.legR ?? {});
+  const pos = geo.attributes.position as BufferAttribute;
+  for (let r = 0; r < RINGS; r++) {
+    const t = r / (RINGS - 1);
+    const y = 0.06 - t * len;
+    // where the legs are at this height (interpolate hip → knee → ankle by drop)
+    const at = (fk: ReturnType<typeof legFK>, hx: number) => {
+      const drop = -y + 0.02;
+      if (drop <= 0.42) { const u = drop / 0.42; return [hx + (fk.knee[0] - hx) * u, fk.knee[2] * u]; }
+      const u = Math.min(1, (drop - 0.42) / 0.41);
+      return [fk.knee[0] + (fk.ankle[0] - fk.knee[0]) * u, fk.knee[2] + (fk.ankle[2] - fk.knee[2]) * u];
+    };
+    const l = at(L, 0.09), rr = at(R, -0.09);
+    const cz = (l[1] + rr[1]) / 2, cx = (l[0] + rr[0]) / 2;
+    const spreadZ = Math.abs(l[1] - rr[1]) / 2;
+    const rx = top + (bottom - top) * t;
+    const rz = rx * 0.78 + spreadZ * Math.min(1, t * 1.6) * 0.95;
+    for (let s = 0; s <= SEG; s++) {
+      const a = (s / SEG) * Math.PI * 2;
+      const sx = Math.cos(a), sz = Math.sin(a);
+      const k = sz > 0 ? front : 1;
+      pos.setXYZ(r * (SEG + 1) + s, cx * t + sx * rx, y, cz * Math.min(1, t * 1.3) + sz * rz * k);
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
+  return <mesh geometry={geo} material={INK} userData={{ sil: tag }} />;
+};
+
+// ------------------------------------------------------------------ parts
+type PartProps = { tag: SilTag };
+const P: React.FC<PartProps & { geo: BufferGeometry; p?: [number, number, number]; s?: [number, number, number]; r?: [number, number, number] }> = ({ tag, geo, p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0] }) => (
+  <mesh geometry={geo} material={INK} position={p} scale={s} rotation={r} userData={{ sil: tag }} />
+);
+
+const HatMesh: React.FC<PartProps & { hat: Hat; t: number }> = ({ hat, tag, t }) => {
+  switch (hat) {
+    case "peci": return <P tag={tag} geo={G.cyl} p={[0, 0.085, -0.005]} s={[0.1, 0.085, 0.112]} />;
+    case "destar": return (
+      <>
+        <P tag={tag} geo={G.sphere} p={[0, 0.05, -0.01]} s={[0.112, 0.07, 0.122]} />
+        {/* the stiff pointed end of the head-cloth, tipped back and up */}
+        <P tag={tag} geo={G.cone} p={[0.0, 0.14, -0.07]} s={[0.035, 0.16, 0.06]} r={[-0.75, 0, 0.12]} />
+      </>
+    );
+    case "caping": return <P tag={tag} geo={G.cone} p={[0, 0.1, 0]} s={[0.3, 0.15, 0.3]} />;
+    case "shako": return (
+      <>
+        <P tag={tag} geo={G.cyl} p={[0, 0.13, 0]} s={[0.104, 0.2, 0.11]} />
+        <P tag={tag} geo={G.box} p={[0, 0.04, 0.1]} s={[0.17, 0.012, 0.09]} r={[0.25, 0, 0]} />
+        <P tag={tag} geo={G.cyl} p={[0, 0.27 + 0.004 * Math.sin(t * 9), 0.06]} s={[0.018, 0.12, 0.018]} />
+      </>
+    );
+    case "bicorne": return <P tag={tag} geo={G.dome} p={[0, 0.1, 0]} s={[0.25, 0.14, 0.055]} />;
+    case "tricorne": return (
+      <>
+        <P tag={tag} geo={G.dome} p={[0, 0.07, 0]} s={[0.1, 0.1, 0.11]} />
+        <P tag={tag} geo={G.tri} p={[0, 0.085, 0.0]} s={[0.2, 0.035, 0.2]} r={[0.0, Math.PI, 0]} />
+      </>
+    );
+    case "blangkon": return (
+      <>
+        <P tag={tag} geo={G.sphere} p={[0, 0.035, 0]} s={[0.1, 0.085, 0.116]} />
+        <P tag={tag} geo={G.sphere} p={[0, 0.0, -0.11]} s={[0.05, 0.045, 0.045]} />
+      </>
+    );
+    case "morion": return (
+      // 16th-century comb morion (Portuguese / Spanish soldiers and captains of the 1500s): round crown, a tall comb
+      // front to back, a brim that sweeps up into points at the front and the back
+      <>
+        <P tag={tag} geo={G.dome} p={[0, 0.045, 0]} s={[0.108, 0.12, 0.118]} />
+        <P tag={tag} geo={G.box} p={[0, 0.15, 0]} s={[0.012, 0.075, 0.17]} />
+        <P tag={tag} geo={G.sphere} p={[0, 0.05, 0]} s={[0.135, 0.012, 0.15]} />
+        {[1, -1].map((z) => <P key={z} tag={tag} geo={G.cone} p={[0, 0.075, z * 0.165]} s={[0.03, 0.09, 0.016]} r={[z * -1.15, 0, 0]} />)}
+      </>
+    );
+    case "turban": return <P tag={tag} geo={G.sphere} p={[0, 0.06, 0]} s={[0.13, 0.095, 0.135]} />;
+    case "bun": return <P tag={tag} geo={G.sphere} p={[0, 0.0, -0.12]} s={[0.065, 0.06, 0.06]} />;
+    case "hair": return <P tag={tag} geo={G.sphere} p={[0, -0.06, -0.06]} s={[0.1, 0.17, 0.07]} />;
+    default: return null;
+  }
+};
+
+/** Item held in a hand (hand frame: the arm hangs along −y, palm facing in). */
+const ItemMesh: React.FC<PartProps & { item: Item; t: number; side: number }> = ({ item, tag, t, side }) => {
+  switch (item) {
+    case "musket": return (
+      <group position={[0, 0.3, 0.03]}>
+        <P tag={tag} geo={G.cyl} s={[0.014, 1.42, 0.014]} />
+        <P tag={tag} geo={G.box} p={[0, -0.6, 0]} s={[0.035, 0.28, 0.07]} />
+        <P tag={tag} geo={G.cone} p={[0, 0.88, 0]} s={[0.008, 0.36, 0.008]} />
+      </group>
+    );
+    case "spear": return (
+      <group position={[0, 0.45, 0.03]}>
+        <P tag={tag} geo={G.cyl} s={[0.013, 2.1, 0.013]} />
+        <P tag={tag} geo={G.cone} p={[0, 1.17, 0]} s={[0.028, 0.24, 0.012]} />
+      </group>
+    );
+    case "telescope": return <P tag={tag} geo={limb(0.02, 0.03)} p={[0, -0.08, 0.2]} s={[1, 0.46, 1]} r={[Math.PI / 2, 0, 0]} />;
+    case "keris": return <P tag={tag} geo={G.cone} p={[0, -0.2, 0]} s={[0.014, 0.34, 0.03]} r={[Math.PI, 0, 0]} />;
+    case "paddle": return (
+      <group position={[0, -0.05, 0.03]}>
+        <P tag={tag} geo={G.cyl} s={[0.015, 1.5, 0.015]} />
+        <P tag={tag} geo={G.sphere} p={[0, -0.75, 0]} s={[0.07, 0.24, 0.015]} />
+      </group>
+    );
+    case "flag": {
+      const w = Math.sin(t * 4.1) * 0.12;
+      return (
+        <group position={[0, 0.6, 0.03]}>
+          <P tag={tag} geo={G.cyl} s={[0.013, 2.2, 0.013]} />
+          <P tag={tag} geo={G.box} p={[side * 0.28, 0.85, w * 0.5]} s={[0.55, 0.36, 0.01]} r={[0, w, 0]} />
+        </group>
+      );
+    }
+    case "torch": {
+      const f = 1 + 0.18 * noise1(t * 9, 3);
+      return (
+        <group position={[0, 0.12, 0.04]}>
+          <P tag={tag} geo={G.cyl} s={[0.017, 0.5, 0.017]} />
+          <mesh geometry={G.sphere} material={FLAME} position={[0, 0.3 + 0.03 * f, 0]} scale={[0.05, 0.11 * f, 0.05]} userData={{ noMask: true }} />
+          <mesh geometry={G.sphere} material={FLAME_CORE} position={[0, 0.28, 0]} scale={[0.026, 0.05 * f, 0.026]} userData={{ noMask: true }} />
+        </group>
+      );
+    }
+    default: return null;
+  }
+};
+
+const ArmChain: React.FC<PartProps & { arm: Arm; x: number; side: number; item: Item; t: number }> = ({ arm, x, side, item, tag, t }) => (
+  <group position={[x, 0.425, 0]} rotation={[-(arm.fwd ?? 0), arm.twist ?? 0, side * (arm.out ?? 0), "XZY"]}>
+    <P tag={tag} geo={G.sphere} s={[0.055, 0.055, 0.055]} />
+    <P tag={tag} geo={limb(0.048, 0.037)} p={[0, -0.14, 0]} s={[1, 0.28, 1]} />
+    <group position={[0, -0.28, 0]} rotation={[-(arm.elbow ?? 0), 0, 0]}>
+      <P tag={tag} geo={G.sphere} s={[0.038, 0.038, 0.038]} />
+      <P tag={tag} geo={limb(0.036, 0.027)} p={[0, -0.125, 0]} s={[1, 0.25, 1]} />
+      <group position={[0, -0.25, 0]}>
+        <P tag={tag} geo={G.sphere} p={[0, -0.055, 0.005]} s={[0.03, 0.07, 0.042]} />
+        <ItemMesh item={item} tag={tag} t={t} side={side} />
+      </group>
+    </group>
+  </group>
+);
+
+const LegChain: React.FC<PartProps & { leg: Leg; x: number; side: number; boot?: boolean }> = ({ leg, x, side, tag, boot }) => (
+  <group position={[x, -0.02, 0]} rotation={[-(leg.fwd ?? 0), 0, side * (leg.out ?? 0)]}>
+    <P tag={tag} geo={limb(0.078, 0.056)} p={[0, -0.21, 0]} s={[1, 0.42, 1]} />
+    <group position={[0, -0.42, 0]} rotation={[leg.knee ?? 0, 0, 0]}>
+      <P tag={tag} geo={G.sphere} s={[0.055, 0.055, 0.055]} />
+      <P tag={tag} geo={limb(boot ? 0.052 : 0.05, boot ? 0.046 : 0.034)} p={[0, -0.205, 0]} s={[1, 0.41, 1]} />
+      <group position={[0, -0.41, 0]} rotation={[leg.ankle ?? 0, 0, 0]}>
+        <P tag={tag} geo={G.sphere} p={[0, -0.035, 0.045]} s={[0.045, 0.035, 0.12]} />
+      </group>
+    </group>
+  </group>
+);
+
+export type FigureProps = {
+  id: number;
+  /** contour colour (null = plain black) */
+  outline?: string | null;
+  gain?: number;
+  pos: [number, number, number];
+  rotY?: number;
+  pose: Pose;
+  look?: Costume;
+  t?: number;
+};
+
+export const Figure: React.FC<FigureProps> = ({ id, outline = null, gain, pos, rotY = 0, pose, look = {}, t = 0 }) => {
+  const tag: SilTag = { id, color: outline, gain };
+  const sc = look.scale ?? 1;
+  const b = look.build ?? 1;
+  const kind = look.body ?? "m";
+  const wear = look.wear ?? "pants";
+  const sx = kind === "f" ? 0.155 : 0.18;
+  const hipY = pose.hipY ?? 0.93;
+  return (
+    <group position={pos} rotation={[0, rotY, 0]} scale={[sc * b, sc, sc * b]}>
+      <group position={[0, hipY, 0]} rotation={[pose.lean ?? 0, pose.yaw ?? 0, 0]}>
+        {/* pelvis */}
+        <P tag={tag} geo={G.sphere} p={[0, 0.0, 0]} s={[kind === "f" ? 0.16 : 0.145, 0.11, 0.11]} />
+        <LegChain tag={tag} leg={pose.legL ?? {}} x={0.09} side={1} boot={wear === "coat"} />
+        <LegChain tag={tag} leg={pose.legR ?? {}} x={-0.09} side={-1} boot={wear === "coat"} />
+        {wear === "sarong" && <Skirt tag={tag} pose={pose} len={0.44} top={0.165} bottom={0.185} />}
+        {wear === "kain" && <Skirt tag={tag} pose={pose} len={0.86} top={0.165} bottom={0.15} />}
+        {wear === "robe" && <Skirt tag={tag} pose={pose} len={0.88} top={0.17} bottom={0.25} />}
+        {wear === "coat" && <Skirt tag={tag} pose={pose} len={0.3} top={0.16} bottom={0.2} front={0.85} />}
+        <group rotation={[pose.spine ?? 0, pose.twist ?? 0, pose.side ?? 0]}>
+          <P tag={tag} geo={torsoGeo(kind)} s={[1, 1, 0.66]} />
+          {look.load === "back" && <P tag={tag} geo={G.sphere} p={[0, 0.3, -0.2]} s={[0.2, 0.24, 0.14]} />}
+          {look.keris && <P tag={tag} geo={G.cone} p={[-0.06, 0.12, -0.1]} s={[0.022, 0.3, 0.03]} r={[-0.3, 0, 0.5]} />}
+          <ArmChain tag={tag} arm={pose.armL ?? {}} x={sx} side={1} item={look.itemL ?? "none"} t={t} />
+          <ArmChain tag={tag} arm={pose.armR ?? {}} x={-sx} side={-1} item={look.itemR ?? "none"} t={t} />
+          {/* neck + head */}
+          <P tag={tag} geo={limb(0.045, 0.05)} p={[0, 0.53, 0.0]} s={[1, 0.1, 1]} />
+          <group position={[0, 0.585, 0.01]} rotation={[-(pose.head?.[0] ?? 0), pose.head?.[1] ?? 0, 0]} scale={look.headScale ?? 1}>
+            <P tag={tag} geo={G.sphere} p={[0, 0.045, 0]} s={[0.084, 0.112, 0.1]} />
+            {/* nose + chin give the profile its read */}
+            <P tag={tag} geo={G.sphere} p={[0, 0.03, 0.1]} s={[0.018, 0.03, 0.03]} />
+            <P tag={tag} geo={G.sphere} p={[0, -0.035, 0.055]} s={[0.045, 0.036, 0.045]} />
+            <HatMesh tag={tag} hat={look.hat ?? "none"} t={t} />
+            {look.load === "head" && <P tag={tag} geo={G.sphere} p={[0, 0.2, 0]} s={[0.2, 0.09, 0.18]} />}
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+};
+
+==== 13832 project/src/kits/chronicle/fx.tsx
+// CHRONICLE effects — all deterministic functions of time `t` (seconds):
+//   <AshColumn>  billowing eruption / smoke column (instanced camera-facing puffs, lit from below by the vent)
+//   <Embers>     glowing sparks rising / drifting (round soft points)
+//   <Bolt>       volcanic lightning (jagged emissive segments) for short windows
+//   <Birds>      a flock of black birds bursting away (flapping V shapes, silhouette-tagged, no contour)
+//   <Smoke>      low lazy smoke for fires / chimneys (AshColumn preset)
+
+import React, { useLayoutEffect, useMemo } from "react";
+import {
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry,
+  MeshBasicMaterial, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3, CylinderGeometry,
+} from "three";
+import { noise1 } from "./cam.ts";
+
+const hash = (n: number) => {
+  const x = Math.sin(n * 91.3458 + 47.123) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+// ------------------------------------------------------------------ AshColumn
+const PuffShader = {
+  vertexShader: /* glsl */ `
+    attribute vec3 aPos; attribute float aSize; attribute float aSeed; attribute float aAlpha; attribute float aHeat; attribute float aRot;
+    varying vec2 vUv; varying float vSeed; varying float vAlpha; varying float vHeat;
+    #include <fog_pars_vertex>
+    void main(){
+      vUv = uv; vSeed = aSeed; vAlpha = aAlpha; vHeat = aHeat;
+      vec4 mv = modelViewMatrix * vec4(aPos, 1.0);
+      float c = cos(aRot), s = sin(aRot);
+      vec2 p = mat2(c, -s, s, c) * position.xy;
+      mv.xy += p * aSize;
+      gl_Position = projectionMatrix * mv;
+      vec4 mvPosition = mv;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uDark; uniform vec3 uLit; uniform vec3 uHot; uniform float uFlash; uniform vec3 uFlashCol; uniform float uDensity;
+    varying vec2 vUv; varying float vSeed; varying float vAlpha; varying float vHeat;
+    #include <fog_pars_fragment>
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+    void main(){
+      vec2 q = vUv - 0.5;
+      float r = length(q) * 2.0;
+      float f = fbm(vUv * 3.2 + vSeed * 17.0);
+      float m = smoothstep(1.0, 0.35, r + (f - 0.5) * 0.9);
+      if (m < 0.01) discard;
+      // lit from below: the underside of each puff catches the vent glow
+      float under = smoothstep(0.35, -0.45, q.y + (f - 0.5) * 0.4);
+      vec3 col = mix(uDark, uLit, under * vHeat);
+      col = mix(col, uHot, pow(vHeat, 3.0) * under * 0.85);
+      col *= 0.75 + 0.5 * f;
+      col += uFlashCol * uFlash * (0.4 + 0.6 * f);
+      gl_FragColor = vec4(col, m * vAlpha * uDensity);
+      #include <fog_fragment>
+    }`,
+};
+
+export type AshProps = {
+  t: number;
+  base: [number, number, number];
+  height: number;
+  width: number;
+  count?: number;
+  life?: number;
+  wind?: [number, number];
+  dark?: string; lit?: string; hot?: string;
+  flash?: number; flashColor?: string;
+  density?: number;
+  seed?: number;
+  /** 0…1 intensity ramp (eruption start) */
+  amount?: number;
+};
+
+export const AshColumn: React.FC<AshProps> = (p) => {
+  const N = p.count ?? 140;
+  const { geo, mat } = useMemo(() => {
+    const g = new InstancedBufferGeometry();
+    const pl = new PlaneGeometry(1, 1);
+    g.index = pl.index;
+    g.setAttribute("position", pl.getAttribute("position"));
+    g.setAttribute("uv", pl.getAttribute("uv"));
+    g.setAttribute("aPos", new InstancedBufferAttribute(new Float32Array(N * 3), 3));
+    for (const k of ["aSize", "aSeed", "aAlpha", "aHeat", "aRot"]) g.setAttribute(k, new InstancedBufferAttribute(new Float32Array(N), 1));
+    g.instanceCount = N;
+    const m = new ShaderMaterial({
+      ...PuffShader,
+      uniforms: {
+        uDark: { value: new Color() }, uLit: { value: new Color() }, uHot: { value: new Color() }, uFlash: { value: 0 }, uFlashCol: { value: new Color() }, uDensity: { value: 1 },
+        fogColor: { value: new Color() }, fogNear: { value: 1 }, fogFar: { value: 1000 }, fogDensity: { value: 0.001 },
+      },
+      transparent: true, depthWrite: false, fog: true, blending: NormalBlending, side: DoubleSide,
+    });
+    return { geo: g, mat: m };
+  }, [N]);
+  useLayoutEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
+
+  const L = p.life ?? 7;
+  const amt = p.amount ?? 1;
+  const seed = p.seed ?? 1;
+  const aPos = geo.getAttribute("aPos") as InstancedBufferAttribute;
+  const aSize = geo.getAttribute("aSize") as InstancedBufferAttribute;
+  const aSeed = geo.getAttribute("aSeed") as InstancedBufferAttribute;
+  const aAlpha = geo.getAttribute("aAlpha") as InstancedBufferAttribute;
+  const aHeat = geo.getAttribute("aHeat") as InstancedBufferAttribute;
+  const aRot = geo.getAttribute("aRot") as InstancedBufferAttribute;
+  const wind = p.wind ?? [0, 0];
+  for (let i = 0; i < N; i++) {
+    const r0 = hash(i * 3.1 + seed), r1 = hash(i * 7.7 + seed), r2 = hash(i * 1.3 + seed * 2);
+    const age = (((p.t + r0 * L) % L) + L) % L;
+    const k = age / L;
+    const rise = Math.pow(k, 0.75);
+    const spread = p.width * (0.18 + 0.82 * Math.pow(k, 0.9));
+    const ang = r1 * Math.PI * 2 + p.t * 0.15 * (r2 - 0.5);
+    const rad = Math.sqrt(r2) * spread * 0.5;
+    const y = p.base[1] + p.height * rise;
+    const x = p.base[0] + Math.cos(ang) * rad + wind[0] * k * p.height + noise1(p.t * 0.3 + i, seed) * spread * 0.08;
+    const z = p.base[2] + Math.sin(ang) * rad * 0.7 + wind[1] * k * p.height;
+    aPos.setXYZ(i, x, y, z);
+    aSize.setX(i, p.width * (0.32 + 0.75 * k) * (0.8 + 0.4 * r0));
+    aSeed.setX(i, r1 * 10);
+    const fadeIn = Math.min(1, age / 0.8), fadeOut = Math.min(1, (L - age) / 2.0);
+    // born only after the eruption has started (amount ramps the column up)
+    const born = Math.min(1, Math.max(0, (amt * 1.3 - k) * 3));
+    aAlpha.setX(i, fadeIn * fadeOut * born * (0.55 + 0.45 * r2));
+    aHeat.setX(i, Math.max(0, 1 - k * 1.6));
+    aRot.setX(i, r0 * 6.28 + p.t * 0.08 * (r1 - 0.5));
+  }
+  for (const a of [aPos, aSize, aSeed, aAlpha, aHeat, aRot]) a.needsUpdate = true;
+  const u = mat.uniforms;
+  u.uDark.value.set(p.dark ?? "#3b3433");
+  u.uLit.value.set(p.lit ?? "#b4502a");
+  u.uHot.value.set(p.hot ?? "#ffb15a");
+  u.uFlash.value = p.flash ?? 0;
+  u.uFlashCol.value.set(p.flashColor ?? "#b9a0ff");
+  u.uDensity.value = p.density ?? 0.9;
+  return <mesh geometry={geo} material={mat} frustumCulled={false} renderOrder={5} userData={{ noMask: true }} />;
+};
+
+// ------------------------------------------------------------------ Embers
+const EmberShader = {
+  vertexShader: /* glsl */ `
+    attribute float aSize; attribute float aGlow; varying float vGlow; uniform float uScale;
+    void main(){ vGlow = aGlow; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uCol; varying float vGlow;
+    void main(){ vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0; float a = smoothstep(1.0, 0.0, r); a *= a;
+      gl_FragColor = vec4(uCol * (0.6 + 1.8 * vGlow) * a, a * vGlow); }`,
+};
+
+export const Embers: React.FC<{ t: number; count?: number; box: [number, number, number, number, number, number]; rise?: number; size?: number; color?: string; seed?: number; scale?: number }> = ({
+  t, count = 260, box, rise = 1.2, size = 0.12, color = "#ff9a3c", seed = 3, scale = 900,
+}) => {
+  const { geo, mat } = useMemo(() => {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(count * 3), 3));
+    g.setAttribute("aSize", new BufferAttribute(new Float32Array(count), 1));
+    g.setAttribute("aGlow", new BufferAttribute(new Float32Array(count), 1));
+    const m = new ShaderMaterial({ ...EmberShader, uniforms: { uCol: { value: new Color() }, uScale: { value: 900 } }, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+    return { geo: g, mat: m };
+  }, [count]);
+  useLayoutEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
+  const [x0, y0, z0, x1, y1, z1] = box;
+  const P = geo.getAttribute("position") as BufferAttribute;
+  const S = geo.getAttribute("aSize") as BufferAttribute;
+  const Gl = geo.getAttribute("aGlow") as BufferAttribute;
+  const H = y1 - y0;
+  for (let i = 0; i < count; i++) {
+    const r = [hash(i + seed), hash(i * 2.3 + seed), hash(i * 5.1 + seed), hash(i * 9.7 + seed)];
+    const span = H / Math.abs(rise);
+    const k = (((t + r[0] * span) % span) + span) % span / span;
+    const y = rise >= 0 ? y0 + k * H : y1 - k * H;
+    const x = x0 + r[1] * (x1 - x0) + noise1(t * 0.7 + i * 0.37, seed) * 0.8;
+    const z = z0 + r[2] * (z1 - z0) + noise1(t * 0.6 + i * 0.51, seed + 4) * 0.6;
+    P.setXYZ(i, x, y, z);
+    S.setX(i, size * (0.5 + r[3]));
+    const tw = 0.6 + 0.4 * Math.sin(t * (6 + r[3] * 9) + i);
+    Gl.setX(i, tw * Math.min(1, k * 6) * Math.min(1, (1 - k) * 4));
+  }
+  P.needsUpdate = S.needsUpdate = Gl.needsUpdate = true;
+  mat.uniforms.uCol.value.set(color);
+  mat.uniforms.uScale.value = scale;
+  return <points geometry={geo} material={mat} frustumCulled={false} renderOrder={6} />;
+};
+
+// ------------------------------------------------------------------ Bolt
+const boltGeo = new CylinderGeometry(1, 1, 1, 5, 1);
+const boltMat = new MeshBasicMaterial({ color: new Color("#e6dcff").multiplyScalar(5), toneMapped: false, fog: false });
+const boltGlow = new MeshBasicMaterial({ color: new Color("#9a6bff").multiplyScalar(2), toneMapped: false, fog: false, transparent: true, opacity: 0.35, depthWrite: false, blending: AdditiveBlending });
+
+/** A jagged bolt from `a` to `b`, visible while `on` > 0. Shape is fixed by `seed` (re-seed for a new strike). */
+export const Bolt: React.FC<{ a: [number, number, number]; b: [number, number, number]; seed: number; on: number; width: number }> = ({ a, b, seed, on, width }) => {
+  const segs = useMemo(() => {
+    let pts = [new Vector3(...a), new Vector3(...b)];
+    const len = pts[0].distanceTo(pts[1]);
+    let amp = len * 0.18;
+    for (let lvl = 0; lvl < 5; lvl++) {
+      const next: Vector3[] = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const m = pts[i].clone().add(pts[i + 1]).multiplyScalar(0.5);
+        m.x += (hash(seed * 13 + lvl * 7 + i) - 0.5) * amp;
+        m.y += (hash(seed * 17 + lvl * 3 + i) - 0.5) * amp * 0.4;
+        m.z += (hash(seed * 19 + lvl * 5 + i) - 0.5) * amp * 0.3;
+        next.push(m, pts[i + 1]);
+      }
+      pts = next;
+      amp *= 0.55;
+    }
+    return pts;
+  }, [a, b, seed]);
+  if (on <= 0.01) return null;
+  return (
+    <group userData={{ noMask: true }}>
+      {segs.slice(0, -1).map((p, i) => {
+        const q = segs[i + 1];
+        const mid = p.clone().add(q).multiplyScalar(0.5);
+        const d = q.clone().sub(p);
+        const l = d.length();
+        const up = new Vector3(0, 1, 0);
+        const quat = new Vector3().copy(d).normalize();
+        const axis = up.clone().cross(quat);
+        const ang = Math.acos(Math.min(1, Math.max(-1, up.dot(quat))));
+        const ax = axis.lengthSq() < 1e-8 ? new Vector3(1, 0, 0) : axis.normalize();
+        return (
+          <group key={i} position={mid} quaternion={[ax.x * Math.sin(ang / 2), ax.y * Math.sin(ang / 2), ax.z * Math.sin(ang / 2), Math.cos(ang / 2)]}>
+            <mesh geometry={boltGeo} material={boltMat} scale={[width * on, l, width * on]} userData={{ noMask: true }} />
+            <mesh geometry={boltGeo} material={boltGlow} scale={[width * 5 * on, l, width * 5 * on]} userData={{ noMask: true }} />
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ Birds
+const wingGeo = (() => {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 0.12, 0, 0, -0.1, 1, 0, -0.02]), 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const birdMat = new MeshBasicMaterial({ color: "#050506", side: DoubleSide, fog: true });
+
+export const Birds: React.FC<{ t: number; start: number; origin: [number, number, number]; dir: [number, number, number]; count?: number; speed?: number; size?: number; seed?: number }> = ({
+  t, start, origin, dir, count = 14, speed = 6, size = 0.28, seed = 5,
+}) => {
+  const a = t - start;
+  if (a < 0) return null;
+  const d = new Vector3(...dir).normalize();
+  const yaw = Math.atan2(d.x, d.z);
+  return (
+    <group>
+      {Array.from({ length: count }, (_, i) => {
+        const r = [hash(i + seed), hash(i * 3.3 + seed), hash(i * 7.1 + seed), hash(i * 1.9 + seed)];
+        const delay = r[0] * 0.5;
+        const k = Math.max(0, a - delay);
+        if (k <= 0) return null;
+        const sp = speed * (0.75 + 0.5 * r[1]);
+        const dist = sp * k * Math.min(1, 0.4 + k);
+        const px = origin[0] + d.x * dist + (r[2] - 0.5) * (1.5 + k * 2.5);
+        const py = origin[1] + d.y * dist + (r[3] - 0.5) * 1.2 + k * 1.4 * r[1] + noise1(k * 1.5 + i, seed) * 0.4;
+        const pz = origin[2] + d.z * dist + (r[1] - 0.5) * (1.5 + k * 2.5);
+        const flap = Math.sin(k * (14 + r[3] * 6) + i) * 0.7;
+        const s = size * (0.8 + 0.4 * r[2]);
+        return (
+          <group key={i} position={[px, py, pz]} rotation={[0, yaw, 0]} scale={s} userData={{ noMask: true }}>
+            <mesh geometry={wingGeo} material={birdMat} rotation={[0, 0, flap]} />
+            <mesh geometry={wingGeo} material={birdMat} rotation={[0, Math.PI, flap]} />
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+==== 17089 project/src/kits/chronicle/hd.tsx
+// CHRONICLE HD layer — set detail that removes the "low-poly game" tells without changing the style's grammar
+// (black cut-out people, warm sets lit from behind). Everything is procedural and deterministic.
+//   HdCtx        on in the HD looks (Stage provides it); sets read it with useHD() and pick the old or the HD piece
+//   LeafCrown    tree crowns as dense leaf cards around a dark core (ragged, light-through edges) instead of
+//                faceted icosahedron blobs
+//   GrassBlades  instanced curved blades instead of 4-sided cone spikes
+//   groundDetail fine soil / grass-litter colour + normal maps (world-scaled) and large patches for <Ground>
+//   Ridges       two smooth hazy mountain ranges far behind the stage, coloured from the look's fog / sky each frame
+//                (aerial perspective: the feet sink into the haze, the near range is darker) — kills the hard
+//                ground-meets-sky line
+//   plasterMat   mottled lime plaster (colour + normal) for the interiors' walls and pillars
+
+import React, { useLayoutEffect, useMemo } from "react";
+import {
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, InstancedMesh, MeshStandardMaterial, Object3D,
+  RepeatWrapping, SRGBColorSpace, ShaderMaterial, SphereGeometry, Texture, LinearSRGBColorSpace,
+} from "three";
+
+export const HdCtx = React.createContext(false);
+export const useHD = () => React.useContext(HdCtx);
+
+type V3 = [number, number, number];
+const hsh = (n: number) => {
+  const x = Math.sin(n * 91.3458 + 47.123) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const canvas = (w: number, h: number) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return { c, g: c.getContext("2d")! };
+};
+const tex = (c: HTMLCanvasElement, srgb = true, rep: [number, number] = [1, 1]) => {
+  const t = new CanvasTexture(c);
+  t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(...rep);
+  t.anisotropy = 8;
+  return t;
+};
+
+// ------------------------------------------------------------------ leaf cards
+let leafTex: Texture | null = null;
+/** One twig with ~20 leaves, white with alpha (tinted by the material / instance colour). */
+const leafTexture = () => {
+  if (leafTex) return leafTex;
+  const S = 256;
+  const { c, g } = canvas(S, S);
+  g.clearRect(0, 0, S, S);
+  g.fillStyle = "#fff";
+  g.strokeStyle = "#fff";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(S * 0.5, S * 0.98);
+  g.quadraticCurveTo(S * 0.46, S * 0.5, S * 0.52, S * 0.08);
+  g.stroke();
+  for (let i = 0; i < 22; i++) {
+    const k = i / 21;
+    const side = i % 2 ? 1 : -1;
+    const x = S * (0.5 - 0.03 * k) + side * 4;
+    const y = S * (0.92 - 0.82 * k);
+    const len = S * (0.2 + 0.12 * Math.sin(Math.PI * k)) * (0.85 + 0.3 * hsh(i));
+    const ang = side * (0.75 + 0.35 * hsh(i + 7)) - 0.15;
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.beginPath();
+    g.ellipse(0, -len / 2, len * 0.2, len / 2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  leafTex = tex(c);
+  leafTex.anisotropy = 4;
+  return leafTex;
+};
+
+const leafMats = new Map<string, MeshStandardMaterial>();
+const leafMat = (color: string) => {
+  let m = leafMats.get(color);
+  if (!m) {
+    m = new MeshStandardMaterial({ color, map: leafTexture(), alphaTest: 0.45, alphaToCoverage: true, side: DoubleSide, roughness: 0.85 });
+    leafMats.set(color, m);
+  }
+  return m;
+};
+const coreMats = new Map<string, MeshStandardMaterial>();
+const coreMat = (color: string) => {
+  let m = coreMats.get(color);
+  if (!m) {
+    m = new MeshStandardMaterial({ color: new Color(color).multiplyScalar(0.4), roughness: 1 });
+    coreMats.set(color, m);
+  }
+  return m;
+};
+const coreGeo = new SphereGeometry(1, 28, 18);
+const cardGeo = (() => {
+  const g = new BufferGeometry();
+  // a card bent once along its length (reads less flat when seen edge-on)
+  const p = [-0.5, 0, 0, 0.5, 0, 0, -0.5, 0.5, 0.08, 0.5, 0.5, 0.08, -0.5, 1, 0, 0.5, 1, 0];
+  const uv = [0, 0, 1, 0, 0, 0.5, 1, 0.5, 0, 1, 1, 1];
+  g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
+  g.translate(0, -0.5, 0);
+  g.computeVertexNormals();
+  return g;
+})();
+
+export type Lobe = { p: V3; s: V3 };
+/**
+ * A crown made of lobes (ellipsoids, local to the tree): each lobe gets a dark smooth core (70 % size) and leaf cards
+ * scattered over its surface, facing outward-ish with random roll. `density` = cards per m² of lobe surface.
+ */
+export const LeafCrown: React.FC<{ lobes: Lobe[]; color: string; seed: number; card?: number; density?: number; shadow?: boolean }> = ({ lobes, color, seed, card = 1.1, density = 2.2, shadow = true }) => {
+  const mesh = useMemo(() => {
+    const items: { p: V3; n: V3; s: number; v: number }[] = [];
+    lobes.forEach((L, li) => {
+      const [a, b, c] = L.s;
+      const area = 4 * Math.PI * Math.pow((Math.pow(a * b, 1.6) + Math.pow(a * c, 1.6) + Math.pow(b * c, 1.6)) / 3, 1 / 1.6);
+      const n = Math.max(24, Math.round(area * density));
+      for (let i = 0; i < n; i++) {
+        const k = seed * 131 + li * 977 + i * 7;
+        // uniform-ish direction, biased to the top and the sides (few cards under the crown)
+        const u = hsh(k) * 2 - 1, ph = hsh(k + 1) * Math.PI * 2;
+        let y = u < -0.55 ? -0.55 + (u + 0.55) * 0.4 : u;
+        const r = Math.sqrt(Math.max(0, 1 - y * y));
+        const d: V3 = [r * Math.cos(ph), y, r * Math.sin(ph)];
+        const depth = 0.62 + 0.44 * Math.sqrt(hsh(k + 2));
+        items.push({ p: [L.p[0] + d[0] * a * depth, L.p[1] + d[1] * b * depth, L.p[2] + d[2] * c * depth], n: d, s: card * (0.75 + 0.55 * hsh(k + 3)), v: 0.75 + 0.45 * hsh(k + 4) });
+        y = 0;
+      }
+    });
+    const m = new InstancedMesh(cardGeo, leafMat(color), items.length);
+    const o = new Object3D();
+    const col = new Color();
+    items.forEach((it, i) => {
+      o.position.set(...it.p);
+      o.lookAt(it.p[0] + it.n[0], it.p[1] + it.n[1], it.p[2] + it.n[2]);
+      o.rotateZ(hsh(seed + i * 3.1) * Math.PI * 2);
+      o.rotateX(-0.6 + hsh(seed + i * 1.7) * 0.5);
+      o.scale.setScalar(it.s);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, col.setScalar(it.v));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    m.castShadow = shadow;
+    m.computeBoundingSphere();
+    return m;
+  }, [lobes, color, seed, card, density, shadow]);
+  useLayoutEffect(() => () => mesh.dispose(), [mesh]);
+  return (
+    <group>
+      {lobes.map((L, i) => (
+        <mesh key={i} geometry={coreGeo} material={coreMat(color)} position={L.p} scale={[L.s[0] * 0.6, L.s[1] * 0.6, L.s[2] * 0.6]} castShadow={shadow} />
+      ))}
+      <primitive object={mesh} />
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ grass
+const bladeGeo = (() => {
+  const g = new BufferGeometry();
+  const N = 5;
+  const p: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= N; i++) {
+    const k = i / N;
+    const w = 0.5 * (1 - k) * (1 - k * 0.15);
+    const bend = k * k * 0.35;
+    p.push(-w, k, bend, w, k, bend);
+    if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+  }
+  g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+})();
+const bladeMats = new Map<string, MeshStandardMaterial>();
+const bladeMat = (color: string) => {
+  let m = bladeMats.get(color);
+  if (!m) { m = new MeshStandardMaterial({ color, side: DoubleSide, roughness: 0.9 }); bladeMats.set(color, m); }
+  return m;
+};
+/** Clumps of curved blades over a rectangle (x0..x1, z0..z1); `n` clumps of ~14 blades, height ~h. */
+export const GrassBlades: React.FC<{ x0: number; x1: number; z0: number; z1: number; n: number; seed: number; h?: number; color?: string }> = ({ x0, x1, z0, z1, n, seed, h = 0.7, color = "#161a12" }) => {
+  const mesh = useMemo(() => {
+    const per = 14;
+    const m = new InstancedMesh(bladeGeo, bladeMat(color), n * per);
+    const o = new Object3D();
+    const col = new Color();
+    let q = 0;
+    for (let i = 0; i < n; i++) {
+      const cx = x0 + hsh(seed + i) * (x1 - x0), cz = z0 + hsh(seed * 3 + i) * (z1 - z0);
+      for (let j = 0; j < per; j++, q++) {
+        const k = seed * 17 + i * 31 + j;
+        const a = hsh(k) * Math.PI * 2, rr = Math.sqrt(hsh(k + 1)) * 0.22;
+        o.position.set(cx + Math.cos(a) * rr, 0, cz + Math.sin(a) * rr);
+        o.rotation.set(0, hsh(k + 2) * Math.PI * 2, 0);
+        o.rotateX((hsh(k + 3) - 0.3) * 0.7);
+        const hh = h * (0.45 + 0.75 * hsh(k + 4));
+        o.scale.set(0.028 + 0.02 * hsh(k + 5), hh, hh);
+        o.updateMatrix();
+        m.setMatrixAt(q, o.matrix);
+        m.setColorAt(q, col.setScalar(0.8 + 0.4 * hsh(k + 6)));
+      }
+    }
+    m.instanceMatrix.needsUpdate = true;
+    m.computeBoundingSphere();
+    m.userData.noMask = true;
+    return m;
+  }, [x0, x1, z0, z1, n, seed, h, color]);
+  useLayoutEffect(() => () => mesh.dispose(), [mesh]);
+  return <primitive object={mesh} />;
+};
+
+// ------------------------------------------------------------------ ground / plaster detail
+/** Tileable smooth value-noise fbm (periodic lattice) + optional raised pebbles. 0..1-ish around 0.5. */
+const heightField = (S: number, seed: number, base: number, octaves: number, pebbles = 0, pr: [number, number] = [1.5, 4]) => {
+  const f = new Float32Array(S * S);
+  let amp = 0.5, cells = base, norm = 0;
+  for (let o = 0; o < octaves; o++) {
+    const lat = new Float32Array(cells * cells);
+    for (let i = 0; i < lat.length; i++) lat[i] = hsh(seed * 13 + o * 977 + i * 1.618);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const gx = (x / S) * cells, gy = (y / S) * cells;
+      const ix = Math.floor(gx), iy = Math.floor(gy);
+      let tx = gx - ix, ty = gy - iy;
+      tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+      const L = (a: number, b: number) => lat[((b % cells) * cells) + (a % cells)];
+      const v = (L(ix, iy) * (1 - tx) + L(ix + 1, iy) * tx) * (1 - ty) + (L(ix, iy + 1) * (1 - tx) + L(ix + 1, iy + 1) * tx) * ty;
+      f[y * S + x] += v * amp;
+    }
+    norm += amp; amp *= 0.5; cells *= 2;
+  }
+  for (let i = 0; i < f.length; i++) f[i] /= norm;
+  for (let i = 0; i < pebbles; i++) {
+    const cx = hsh(seed + i) * S, cy = hsh(seed + i * 3.3) * S;
+    const r = pr[0] + (pr[1] - pr[0]) * hsh(seed + i * 7.1);
+    const a = 0.06 + 0.1 * hsh(seed + i * 1.9);
+    const R = Math.ceil(r);
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+      const d = Math.hypot(x, y) / r;
+      if (d >= 1) continue;
+      const px = (Math.floor(cx + x) + S) % S, py = (Math.floor(cy + y) + S) % S;
+      f[py * S + px] += a * Math.sqrt(1 - d * d);
+    }
+  }
+  return f;
+};
+const normalCanvas = (f: Float32Array, S: number, k: number) => {
+  const { c, g } = canvas(S, S);
+  const img = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const h = (xx: number, yy: number) => f[((yy + S) % S) * S + ((xx + S) % S)];
+    const dx = (h(x + 1, y) - h(x - 1, y)) * k, dy = (h(x, y + 1) - h(x, y - 1)) * k;
+    const l = Math.hypot(dx, dy, 1);
+    const o = (y * S + x) * 4;
+    img.data[o] = Math.round(((-dx / l) * 0.5 + 0.5) * 255);
+    img.data[o + 1] = Math.round(((dy / l) * 0.5 + 0.5) * 255);
+    img.data[o + 2] = Math.round(((1 / l) * 0.5 + 0.5) * 255);
+    img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+};
+
+let groundSet: { map: Texture; normal: Texture } | null = null;
+/** Soil with grass litter: a 512² tile (≈ 4 m) of mottled colour and a matching normal map (≈ 1.6 m). */
+export const groundDetail = () => {
+  if (groundSet) return groundSet;
+  const S = 512;
+  const f = heightField(S, 11, 8, 6, 900, [1.2, 3.5]);
+  const { c, g } = canvas(S, S);
+  const img = g.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const h = f[i];
+    // brighter on bumps, darker in hollows; around 1.0 so the material colour still rules
+    const v = Math.min(1.25, Math.max(0.6, 0.35 + h * 1.25 + (hsh(i * 0.37) - 0.5) * 0.12));
+    img.data[i * 4] = Math.round(200 * v);
+    img.data[i * 4 + 1] = Math.round(200 * v * (0.98 + (h - 0.5) * 0.12));
+    img.data[i * 4 + 2] = Math.round(200 * v * 0.94);
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // blades of dry grass / twigs: thin strokes
+  for (let i = 0; i < 1400; i++) {
+    const x = hsh(i * 1.3) * S, y = hsh(i * 2.9) * S, a = hsh(i * 4.1) * Math.PI, l = 4 + hsh(i * 5.7) * 12;
+    g.strokeStyle = hsh(i * 6.1) > 0.5 ? "rgba(255,240,200,0.18)" : "rgba(0,0,0,0.22)";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  groundSet = { map: tex(c), normal: tex(normalCanvas(f, S, 14), false) };
+  return groundSet;
+};
+
+let plasterSet: { map: Texture; normal: Texture } | null = null;
+/** Old lime plaster: blotchy tone, hairline cracks, a little relief. Used with world-ish UVs on box walls. */
+export const plasterDetail = () => {
+  if (plasterSet) return plasterSet;
+  const S = 512;
+  const f = heightField(S, 23, 4, 6);
+  const { c, g } = canvas(S, S);
+  const img = g.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const v = Math.min(1.15, Math.max(0.72, 0.42 + f[i] * 1.1 + (hsh(i * 0.71) - 0.5) * 0.04));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = Math.round(220 * v);
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = "rgba(40,30,20,0.35)";
+  g.lineWidth = 1;
+  for (let i = 0; i < 18; i++) {
+    let x = hsh(i * 3.7) * S, y = hsh(i * 8.1) * S;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 9; k++) { x += (hsh(i * 13 + k) - 0.5) * 30; y += 6 + hsh(i * 17 + k) * 14; g.lineTo(x, y); }
+    g.stroke();
+  }
+  plasterSet = { map: tex(c), normal: tex(normalCanvas(f, S, 10), false) };
+  return plasterSet;
+};
+
+// ------------------------------------------------------------------ far ranges
+const RidgeShader = {
+  uniforms: { uTop: { value: new Color() }, uBase: { value: new Color() } },
+  vertexShader: /* glsl */ `attribute float aK; varying float vK; void main(){ vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `uniform vec3 uTop; uniform vec3 uBase; varying float vK;
+    void main(){ gl_FragColor = vec4(mix(uBase, uTop, smoothstep(0.0, 1.0, vK)), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+};
+const ridgeGeo = (R: number, hMin: number, hMax: number, seed: number, arc: number) => {
+  const N = 360;
+  const p: number[] = [], k: number[] = [], idx: number[] = [];
+  const fb = (x: number) => {
+    let s = 0, a = 0.5, f = 1;
+    for (let o = 0; o < 5; o++) { const i = Math.floor(x * f), t = x * f - i, u = t * t * (3 - 2 * t); s += a * (hsh(i + seed * 37 + o * 101) * (1 - u) + hsh(i + 1 + seed * 37 + o * 101) * u); a *= 0.5; f *= 2.1; }
+    return s;
+  };
+  for (let i = 0; i <= N; i++) {
+    const a = -arc / 2 + (arc * i) / N; // around −z
+    const x = Math.sin(a) * R, z = -Math.cos(a) * R;
+    const h = hMin + (hMax - hMin) * Math.pow(fb(i / 26 + seed), 1.6) * 1.4;
+    p.push(x, -R * 0.06, z, x, h, z);
+    k.push(0, 1);
+    if (i < N) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute("aK", new BufferAttribute(new Float32Array(k), 1));
+  g.setIndex(idx);
+  return g;
+};
+/**
+ * Two ranges behind the stage. `sea`: only a low far coast. Colours: near = fog × 0.5 (darker, closer),
+ * far = between fog and horizon × 0.82; both fade into the fog colour at their feet.
+ */
+export const Ridges: React.FC<{ fog: string; horizon: string; sea?: boolean; dark?: number }> = ({ fog, horizon, sea = false, dark = 1 }) => {
+  const objs = useMemo(() => {
+    const layer = (R: number, h0: number, h1: number, seed: number, arc: number) => {
+      const m = new ShaderMaterial({ ...RidgeShader, uniforms: { uTop: { value: new Color() }, uBase: { value: new Color() } }, depthWrite: true, fog: false });
+      return { g: ridgeGeo(R, h0, h1, seed, arc), m };
+    };
+    return sea ? [layer(1700, 4, 46, 7, 2.6)] : [layer(1650, 30, 150, 7, 2.8), layer(950, 10, 70, 3, 2.8)];
+  }, [sea]);
+  useLayoutEffect(() => () => objs.forEach((o) => { o.g.dispose(); o.m.dispose(); }), [objs]);
+  const F = new Color(fog), H = new Color(horizon);
+  objs.forEach((o, i) => {
+    const far = i === 0;
+    const top = far ? F.clone().lerp(H, 0.45).multiplyScalar(0.8 * dark + (1 - dark)) : F.clone().multiplyScalar(0.52 * dark + (1 - dark) * 0.9);
+    o.m.uniforms.uTop.value.copy(top);
+    o.m.uniforms.uBase.value.copy(F);
+  });
+  return <>{objs.map((o, i) => <mesh key={i} geometry={o.g} material={o.m} frustumCulled={false} renderOrder={-5} userData={{ noMask: true }} />)}</>;
+};
+
+==== 12446 project/src/kits/chronicle/Overlay.tsx
+// CHRONICLE 2D layer, laid out on a 1080 × 1920 frame (or 1920 × 1080 for 16:9) and scaled to the render size.
+//   <Captions>  word-by-word VO captions; *starred* words are the keywords (bold, warm ivory)
+//   <DateStamp> big condensed date that lands with a small rise + crimson rule under it
+//   <NameTag>   NAME in condensed caps + role in italic serif (characters, kingdoms, places)
+//   <Counter>   a number that rolls from → to (people, metres, years), with a unit and a label
+//   <Cite>      top-of-frame source line ("Sumber: …") for a claim on screen
+//   <MapPin> / <MapLabel> / <RouteLine>  map annotations placed from projected 3D points
+
+import React from "react";
+import { F_CAPTION, F_CITE, F_LABEL, F_STAMP } from "./fonts.ts";
+
+export const IVORY = "#f4ead8";
+export const DIM = "rgba(244,234,216,0.62)";
+export const CRIMSON = "#d8432f";
+export const AMBER = "#ffb547";
+
+const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const lin = (s: number, a: number, b: number) => c01((s - a) / (b - a));
+const out3 = (x: number) => 1 - Math.pow(1 - c01(x), 3);
+/** fade in over [a, a+i], out over [b-o, b] */
+const window_ = (s: number, a: number, b: number, i = 0.3, o = 0.3) => Math.min(lin(s, a, a + i), 1 - lin(s, b - o, b));
+
+/** Layout canvas: 1080 × 1920 for vertical films, 1920 × 1080 for 16:9 (the overlay is laid out on it and scaled). */
+export type Canvas = { W: number; H: number; land: boolean };
+export const canvasFor = (width: number, height: number): Canvas => {
+  const land = width > height;
+  const W = land ? 1920 : 1080;
+  return { W, H: Math.round((W * height) / width), land };
+};
+/** 16:9 only (portrait unchanged): small labels sit on the wider sky / sun haze of a landscape frame and need a shadow. */
+const LABEL_SHADOW = "0 2px 10px rgba(0,0,0,0.75), 0 0 2px rgba(0,0,0,0.6)";
+export const CanvasCtx = React.createContext<Canvas>({ W: 1080, H: 1920, land: false });
+export const useCanvas = () => React.useContext(CanvasCtx);
+
+export const Frame: React.FC<{ width: number; height: number; children: React.ReactNode }> = ({ width, height, children }) => {
+  const c = canvasFor(width, height);
+  return (
+    <CanvasCtx.Provider value={c}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: c.W, height: c.H, transform: `scale(${width / c.W})`, transformOrigin: "0 0", pointerEvents: "none" }}>{children}</div>
+    </CanvasCtx.Provider>
+  );
+};
+
+// ------------------------------------------------------------------ captions
+export type Word = { w: string; t: number; key?: boolean };
+/** Parse "Kata *kunci* lain" with a start/end time into evenly paced words (until real VO timings exist). */
+export const pace = (text: string, t0: number, t1: number): Word[] => {
+  const raw = text.split(/\s+/).filter(Boolean);
+  const weights = raw.map((w) => 0.6 + w.replace(/[*,.]/g, "").length * 0.08 + (/[,.]$/.test(w) ? 0.35 : 0));
+  const tot = weights.reduce((a, b) => a + b, 0);
+  let acc = 0;
+  return raw.map((w, i) => {
+    const t = t0 + ((t1 - t0) * acc) / tot;
+    acc += weights[i];
+    return { w: w.replace(/\*/g, ""), t, key: /^\*.*\*[,.!?]?$/.test(w) };
+  });
+};
+
+/** Chunks of ≤ `max` words, breaking after punctuation; each chunk stays until the next starts. */
+export const Captions: React.FC<{ s: number; words: Word[]; max?: number; y?: number; end?: number }> = ({ s, words, max: maxIn, y: yIn, end }) => {
+  const C = useCanvas();
+  const max = maxIn ?? (C.land ? 6 : 4);
+  const y = yIn ?? (C.land ? C.H - 150 : 1430);
+  const chunks: Word[][] = [];
+  let cur: Word[] = [];
+  for (const w of words) {
+    cur.push(w);
+    if (cur.length >= max || /[,.!?]$/.test(w.w)) { chunks.push(cur); cur = []; }
+  }
+  if (cur.length) chunks.push(cur);
+  let ci = -1;
+  for (let i = 0; i < chunks.length; i++) if (s >= chunks[i][0].t) ci = i;
+  if (ci < 0) return null;
+  const chunk = chunks[ci];
+  const nextT = chunks[ci + 1]?.[0].t ?? (end ?? chunk[chunk.length - 1].t + 1.2);
+  if (s > nextT + 0.05 && !chunks[ci + 1]) return null;
+  return (
+    <div style={{ position: "absolute", left: C.land ? 260 : 70, right: C.land ? 260 : 70, top: y, textAlign: "center", fontFamily: F_CAPTION, fontSize: 52, lineHeight: 1.25, letterSpacing: 0.2, textShadow: "0 2px 14px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.7)" }}>
+      {chunk.map((w, i) => {
+        const a = lin(s, w.t - 0.04, w.t + 0.12);
+        return (
+          <span key={i} style={{ opacity: 0.18 + 0.82 * a, color: w.key ? IVORY : "rgba(244,234,216,0.9)", fontWeight: w.key ? 800 : 500, display: "inline-block", transform: `translateY(${(1 - out3(a)) * 6}px)`, marginRight: 14 }}>
+            {w.w}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ date stamp
+export const DateStamp: React.FC<{ s: number; a: number; b: number; top: string; big: string; y?: number; size?: number }> = ({ s, a, b, top, big, y: yIn, size: sizeIn }) => {
+  const C = useCanvas();
+  const y = yIn ?? (C.land ? 80 : 250), size = sizeIn ?? (C.land ? 128 : 150);
+  const v = window_(s, a, b, 0.35, 0.35);
+  if (v <= 0) return null;
+  const rule = out3(lin(s, a + 0.15, a + 0.75));
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: y, textAlign: "center", opacity: v }}>
+      <div style={{ fontFamily: F_LABEL, fontWeight: 800, fontSize: 40, letterSpacing: 9, color: IVORY, opacity: 0.85, textShadow: C.land ? LABEL_SHADOW : undefined, transform: `translateY(${(1 - out3(lin(s, a, a + 0.5))) * 16}px)` }}>{top}</div>
+      <div style={{ fontFamily: F_STAMP, fontSize: size, lineHeight: 1.0, color: IVORY, letterSpacing: 2, textShadow: "0 6px 30px rgba(0,0,0,0.45)", transform: `translateY(${(1 - out3(lin(s, a + 0.05, a + 0.6))) * 26}px)` }}>{big}</div>
+      <div style={{ margin: "14px auto 0", width: 220 * rule, height: 7, background: CRIMSON }} />
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ name tag
+export const NameTag: React.FC<{ s: number; a: number; b: number; name: string; role?: string; x?: number; y: number; align?: "center" | "left" }> = ({ s, a, b, name, role, x: xIn, y, align = "center" }) => {
+  const C = useCanvas();
+  const x = xIn ?? C.W / 2;
+  const v = window_(s, a, b, 0.3, 0.3);
+  if (v <= 0) return null;
+  const reveal = out3(lin(s, a, a + 0.55));
+  return (
+    <div style={{ position: "absolute", left: align === "center" ? x - 450 : x, width: 900, top: y, textAlign: align, opacity: v }}>
+      <div style={{ fontFamily: F_LABEL, fontWeight: 800, fontSize: 58, letterSpacing: 4, color: IVORY, textTransform: "uppercase", clipPath: `inset(0 ${(1 - reveal) * 100}% 0 0)`, textShadow: "0 2px 16px rgba(0,0,0,0.6)" }}>{name}</div>
+      {role && <div style={{ fontFamily: F_CITE, fontStyle: "italic", fontSize: 38, color: DIM, marginTop: -2, opacity: lin(s, a + 0.3, a + 0.7), textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>{role}</div>}
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ counter
+const fmt = (n: number) => Math.round(n).toLocaleString("id-ID");
+export const Counter: React.FC<{ s: number; a: number; b: number; from: number; to: number; roll: [number, number]; unit?: string; label?: string; y?: number; color?: string }> = ({
+  s, a, b, from, to, roll, unit = "", label, y: yIn, color = IVORY,
+}) => {
+  const C = useCanvas();
+  const y = yIn ?? (C.land ? 80 : 260);
+  const v = window_(s, a, b, 0.3, 0.35);
+  if (v <= 0) return null;
+  const k = out3(lin(s, roll[0], roll[1]));
+  const n = from + (to - from) * k;
+  const done = lin(s, roll[1], roll[1] + 0.25);
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: y, textAlign: "center", opacity: v }}>
+      <div style={{ fontFamily: F_STAMP, fontSize: 168, lineHeight: 1, color, letterSpacing: 2, textShadow: "0 6px 30px rgba(0,0,0,0.5)", transform: `scale(${1 + 0.05 * Math.sin(Math.PI * done)})` }}>
+        {fmt(n)}
+        <span style={{ fontSize: 84, marginLeft: 12 }}>{unit}</span>
+      </div>
+      {label && <div style={{ fontFamily: F_LABEL, fontWeight: 600, fontSize: 40, letterSpacing: 6, color: DIM, marginTop: 6, textTransform: "uppercase", textShadow: C.land ? LABEL_SHADOW : undefined }}>{label}</div>}
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ citation
+export const Cite: React.FC<{ s: number; a: number; b: number; text: string; src: string; y?: number; quote?: boolean }> = ({ s, a, b, text, src, y: yIn, quote = false }) => {
+  const C = useCanvas();
+  const y = yIn ?? (C.land ? 64 : 170);
+  const v = window_(s, a, b, 0.4, 0.4);
+  if (v <= 0) return null;
+  return (
+    <div style={{ position: "absolute", left: C.land ? 200 : 110, right: C.land ? 200 : 110, top: y, textAlign: "center", opacity: v }}>
+      <div style={{ fontFamily: F_CITE, fontStyle: "italic", fontSize: 44, lineHeight: 1.2, color: IVORY, textShadow: "0 2px 14px rgba(0,0,0,0.6)" }}>{quote ? `“${text}”` : text}</div>
+      <div style={{ fontFamily: F_LABEL, fontWeight: 600, fontSize: 28, letterSpacing: 3, color: DIM, marginTop: 10, textTransform: "uppercase", textShadow: C.land ? LABEL_SHADOW : undefined }}>{src}</div>
+    </div>
+  );
+};
+
+// ------------------------------------------------------------------ map annotations (positions in 0..1 screen space)
+export const MapPin: React.FC<{ s: number; a: number; x: number; y: number; name: string; sub?: string; color?: string; side?: "r" | "l"; pulse?: number }> = ({
+  s, a, x, y, name, sub, color = AMBER, side = "r", pulse = 0,
+}) => {
+  const C = useCanvas();
+  const v = out3(lin(s, a, a + 0.4));
+  if (v <= 0) return null;
+  const X = x * C.W, Y = y * C.H;
+  const pr = ((s - a) * 0.9) % 1;
+  return (
+    <div style={{ position: "absolute", left: X, top: Y, opacity: v }}>
+      <div style={{ position: "absolute", left: -11, top: -11, width: 22, height: 22, borderRadius: 11, background: color, boxShadow: "0 0 0 4px rgba(0,0,0,0.35)" }} />
+      {pulse > 0 && <div style={{ position: "absolute", left: -11 - pr * 40, top: -11 - pr * 40, width: 22 + pr * 80, height: 22 + pr * 80, borderRadius: 200, border: `3px solid ${color}`, opacity: (1 - pr) * pulse }} />}
+      <div style={{ position: "absolute", top: -34, [side === "r" ? "left" : "right"]: 26, whiteSpace: "nowrap", textAlign: side === "r" ? "left" : "right" } as React.CSSProperties}>
+        <div style={{ fontFamily: F_LABEL, fontWeight: 800, fontSize: 44, letterSpacing: 2, color: IVORY, textShadow: "0 2px 10px rgba(0,0,0,0.7)", clipPath: `inset(0 ${(1 - v) * 100}% 0 0)` }}>{name}</div>
+        {sub && <div style={{ fontFamily: F_CITE, fontStyle: "italic", fontSize: 32, color: DIM, marginTop: -4, textShadow: "0 2px 10px rgba(0,0,0,0.7)" }}>{sub}</div>}
+      </div>
+    </div>
+  );
+};
+
+/** Screen-space polyline (0..1 points) drawn progressively with a bright head. */
+export const RouteLine: React.FC<{ pts: { x: number; y: number }[]; progress: number; color?: string; dash?: boolean; width?: number; opacity?: number }> = ({
+  pts, progress, color = AMBER, dash = false, width = 6, opacity = 1,
+}) => {
+  const C = useCanvas();
+  if (pts.length < 2 || progress <= 0) return null;
+  const P = pts.map((p) => [p.x * C.W, p.y * C.H]);
+  const seg: number[] = [];
+  let tot = 0;
+  for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push(l); tot += l; }
+  const want = tot * c01(progress);
+  const out: number[][] = [P[0]];
+  let acc = 0;
+  for (let i = 1; i < P.length; i++) {
+    if (acc + seg[i - 1] >= want) {
+      const u = (want - acc) / seg[i - 1];
+      out.push([P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u]);
+      break;
+    }
+    out.push(P[i]);
+    acc += seg[i - 1];
+  }
+  const d = out.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+  const head = out[out.length - 1];
+  return (
+    <svg width={C.W} height={C.H} style={{ position: "absolute", left: 0, top: 0, opacity }}>
+      <path d={d} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={width + 6} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash ? `${width * 2.4} ${width * 2.2}` : undefined} />
+      {progress < 1 && <circle cx={head[0]} cy={head[1]} r={width * 1.6} fill={IVORY} />}
+    </svg>
+  );
+};
+
+==== 22127 project/src/kits/chronicle/props.tsx
+// CHRONICLE set pieces — simple, low-detail solids whose job is to read as dark shapes against a lit sky and to
+// catch a rim of the key light. All procedural (no downloaded models), deterministic, metres.
+//   <Water>  dusk/fire sea with fresnel sky + glitter path toward the light
+//   <Rampart> stone parapet with embrasures; <Cannon>; <Lantern>; <Flag>
+//   <Ship>   three-masted sailing ship with furled sails and rigging
+//   <Stilthouse> rumah panggung; <Palm> coconut palm; <Volcano> stratovolcano with glowing lava runs
+
+import React, { useLayoutEffect, useMemo } from "react";
+import {
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, LatheGeometry, MeshStandardMaterial, PlaneGeometry,
+  QuadraticBezierCurve3, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, ShaderMaterial, TubeGeometry, Vector2, Vector3, BoxGeometry, MeshBasicMaterial,
+} from "three";
+import { noise1 } from "./cam.ts";
+import { fbm } from "./relief.ts";
+import { groundDetail, useHD } from "./hd.tsx";
+
+const hash = (n: number) => {
+  const x = Math.sin(n * 91.3458 + 47.123) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+// ------------------------------------------------------------------ materials
+const canvasTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, repeat: [number, number] = [1, 1]) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  paint(c.getContext("2d")!);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(...repeat);
+  t.anisotropy = 8;
+  return t;
+};
+
+let stoneMat: MeshStandardMaterial | null = null;
+export const stone = () => {
+  if (stoneMat) return stoneMat;
+  const map = canvasTex(512, 512, (g) => {
+    g.fillStyle = "#6d6258";
+    g.fillRect(0, 0, 512, 512);
+    const rows = 8;
+    for (let r = 0; r < rows; r++) {
+      const h = 512 / rows;
+      let x = r % 2 ? -40 : 0;
+      let i = 0;
+      while (x < 512) {
+        const w = 70 + hash(r * 31 + i) * 60;
+        const v = 0.78 + hash(r * 17 + i * 3) * 0.32;
+        g.fillStyle = `rgb(${Math.round(110 * v)},${Math.round(99 * v)},${Math.round(88 * v)})`;
+        g.fillRect(x + 3, r * h + 3, w - 6, h - 6);
+        for (let k = 0; k < 40; k++) {
+          g.fillStyle = `rgba(0,0,0,${0.05 + hash(k + r * 7 + i) * 0.08})`;
+          g.fillRect(x + hash(k * 3 + i) * w, r * h + hash(k * 5 + r) * h, 3 + hash(k) * 8, 2 + hash(k * 2) * 5);
+        }
+        x += w;
+        i++;
+      }
+    }
+  }, [1, 1]);
+  stoneMat = new MeshStandardMaterial({ map, roughness: 0.95, color: "#d8cfc4" });
+  return stoneMat;
+};
+const woodMat = new MeshStandardMaterial({ color: "#3a2b22", roughness: 0.9 });
+const darkWood = new MeshStandardMaterial({ color: "#211915", roughness: 0.95 });
+const ironMat = new MeshStandardMaterial({ color: "#1a1a1c", roughness: 0.5, metalness: 0.6 });
+const thatchMat = new MeshStandardMaterial({ color: "#3b2a1d", roughness: 1 });
+const leafMat = new MeshStandardMaterial({ color: "#121410", roughness: 1, side: DoubleSide });
+const sailMat = new MeshStandardMaterial({ color: "#5a5048", roughness: 1, side: DoubleSide });
+
+// ------------------------------------------------------------------ water
+const WaterShader = {
+  vertexShader: /* glsl */ `
+    varying vec3 vW;
+    #include <fog_pars_vertex>
+    void main(){
+      vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+      vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uSun; uniform vec3 uSunDir; uniform float uTime; uniform float uGlitter;
+    varying vec3 vW;
+    #include <fog_pars_fragment>
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    float waves(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + uTime * 0.35; a *= 0.5; } return s; }
+    void main(){
+      vec2 p = vW.xz * vec2(0.22, 0.6);
+      float e = 0.05;
+      float hx = waves(p + vec2(e, 0.0)) - waves(p - vec2(e, 0.0));
+      float hz = waves(p + vec2(0.0, e)) - waves(p - vec2(0.0, e));
+      vec3 nrm = normalize(vec3(-hx * 1.6, 1.0, -hz * 1.6));
+      vec3 v = normalize(cameraPosition - vW);
+      float fr = pow(1.0 - max(dot(v, nrm), 0.0), 4.0);
+      vec3 r = reflect(-v, nrm);
+      vec3 col = mix(uDeep, uSky, clamp(0.15 + fr * 1.2, 0.0, 1.0));
+      float g = pow(max(dot(r, normalize(uSunDir)), 0.0), 220.0) * uGlitter;
+      float g2 = pow(max(dot(r, normalize(uSunDir)), 0.0), 18.0) * 0.18 * uGlitter;
+      col += uSun * (g * 3.0 + g2);
+      gl_FragColor = vec4(col, 1.0);
+      #include <fog_fragment>
+    }`,
+};
+export const Water: React.FC<{ y: number; size?: number; t: number; deep: string; sky: string; sun: string; sunDir: [number, number, number]; glitter?: number }> = ({ y, size = 4000, t, deep, sky, sun, sunDir, glitter = 1 }) => {
+  const mat = useMemo(
+    () =>
+      new ShaderMaterial({
+        ...WaterShader,
+        uniforms: {
+          uDeep: { value: new Color() }, uSky: { value: new Color() }, uSun: { value: new Color() }, uSunDir: { value: new Vector3() }, uTime: { value: 0 }, uGlitter: { value: 1 },
+          fogColor: { value: new Color() }, fogNear: { value: 1 }, fogFar: { value: 1000 }, fogDensity: { value: 0.001 },
+        },
+        fog: true,
+      }),
+    [],
+  );
+  useLayoutEffect(() => () => mat.dispose(), [mat]);
+  mat.uniforms.uDeep.value.set(deep);
+  mat.uniforms.uSky.value.set(sky);
+  mat.uniforms.uSun.value.set(sun);
+  mat.uniforms.uSunDir.value.set(...sunDir);
+  mat.uniforms.uTime.value = t;
+  mat.uniforms.uGlitter.value = glitter;
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y, 0]} material={mat}>
+      <planeGeometry args={[size, size, 1, 1]} />
+    </mesh>
+  );
+};
+
+// ------------------------------------------------------------------ fort pieces
+/** Parapet running along x at z = 0 (outer face toward −z), walkway top at y = 0. Embrasures at `gaps` (x). */
+export const Rampart: React.FC<{ x0: number; x1: number; gaps: number[]; h?: number; drop?: number }> = ({ x0, x1, gaps, h = 1.2, drop = 8 }) => {
+  const mat = stone();
+  const parts: React.ReactNode[] = [];
+  const pts = [x0, ...gaps.flatMap((g) => [g - 0.55, g + 0.55]), x1];
+  for (let i = 0; i < pts.length; i += 2) {
+    const a = pts[i], b = pts[i + 1];
+    parts.push(
+      <mesh key={`m${i}`} material={mat} position={[(a + b) / 2, h / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[b - a, h, 0.9]} />
+      </mesh>,
+    );
+  }
+  gaps.forEach((g, i) =>
+    parts.push(
+      <mesh key={`s${i}`} material={mat} position={[g, 0.25, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.1, 0.5, 0.9]} />
+      </mesh>,
+    ),
+  );
+  return (
+    <group>
+      {parts}
+      {/* walkway + outer wall dropping to the water */}
+      <mesh material={mat} position={[(x0 + x1) / 2, -0.15, 6]} receiveShadow>
+        <boxGeometry args={[x1 - x0, 0.3, 12]} />
+      </mesh>
+      <mesh material={mat} position={[(x0 + x1) / 2, -drop / 2, -0.25]} receiveShadow>
+        <boxGeometry args={[x1 - x0, drop, 0.5]} />
+      </mesh>
+    </group>
+  );
+};
+
+export const Cannon: React.FC<{ pos: [number, number, number]; rotY?: number }> = ({ pos, rotY = 0 }) => (
+  <group position={pos} rotation={[0, rotY, 0]}>
+    <mesh material={darkWood} position={[0, 0.32, 0.3]} castShadow>
+      <boxGeometry args={[0.6, 0.35, 1.2]} />
+    </mesh>
+    {[-0.34, 0.34].map((x) => [0.0, 0.75].map((z) => (
+      <mesh key={`${x}${z}`} material={darkWood} position={[x, 0.2, z]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.2, 0.2, 0.09, 14]} />
+      </mesh>
+    )))}
+    <mesh material={ironMat} position={[0, 0.62, -0.25]} rotation={[Math.PI / 2 + 0.05, 0, 0]} castShadow>
+      <cylinderGeometry args={[0.11, 0.17, 1.9, 16]} />
+    </mesh>
+    <mesh material={ironMat} position={[0, 0.6, -1.15]} rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.135, 0.135, 0.1, 16]} />
+    </mesh>
+  </group>
+);
+
+const lampCore = new MeshBasicMaterial({ color: new Color("#ffc874").multiplyScalar(4), toneMapped: false });
+export const Lantern: React.FC<{ pos: [number, number, number]; t: number; seed?: number; light?: boolean }> = ({ pos, t, seed = 1, light = true }) => {
+  const f = 1 + 0.12 * noise1(t * 7, seed);
+  return (
+    <group position={pos}>
+      <mesh material={darkWood} position={[0, 1.1, 0]} castShadow>
+        <cylinderGeometry args={[0.05, 0.06, 2.2, 8]} />
+      </mesh>
+      <mesh material={ironMat} position={[0, 2.35, 0]}>
+        <boxGeometry args={[0.28, 0.36, 0.28]} />
+      </mesh>
+      <mesh material={lampCore} position={[0, 2.35, 0]} scale={[0.17 * f, 0.26 * f, 0.17 * f]} userData={{ noMask: true }}>
+        <boxGeometry args={[1, 1, 1]} />
+      </mesh>
+      {light && <pointLight position={[0, 2.35, 0.4]} color="#ffb860" intensity={30 * f} distance={16} decay={1.4} />}
+    </group>
+  );
+};
+
+export const Flag: React.FC<{ pos: [number, number, number]; t: number; h?: number; w?: number; color?: string; bands?: string[] }> = ({ pos, t, h = 9, w = 2.4, color = "#1c1716", bands }) => {
+  const geo = useMemo(() => new PlaneGeometry(w, w * 0.62, 16, 6), [w]);
+  useLayoutEffect(() => () => geo.dispose(), [geo]);
+  const mat = useMemo(() => new MeshStandardMaterial({ color, side: DoubleSide, roughness: 1 }), [color]);
+  const p = geo.attributes.position as BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const u = (i % 17) / 16;
+    const x = -w / 2 + u * w;
+    const yy = (Math.floor(i / 17) / 6 - 0.5) * w * 0.62;
+    const z = Math.sin(u * 5 - t * 6.5) * 0.18 * u + Math.sin(u * 9 - t * 9 + yy) * 0.05 * u;
+    p.setXYZ(i, x + w / 2, yy - z * 0.2, z);
+  }
+  p.needsUpdate = true;
+  geo.computeVertexNormals();
+  void bands;
+  return (
+    <group position={pos}>
+      <mesh material={darkWood} position={[0, h / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.06, 0.09, h, 8]} />
+      </mesh>
+      <mesh geometry={geo} material={mat} position={[0.06, h - w * 0.36, 0]} castShadow />
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ ship
+const hullGeo = (() => {
+  const s = new Shape();
+  // top view: stern at −x, bow at +x
+  s.moveTo(-14, -3.2);
+  s.lineTo(6, -3.4);
+  s.quadraticCurveTo(13, -2.6, 17, 0);
+  s.quadraticCurveTo(13, 2.6, 6, 3.4);
+  s.lineTo(-14, 3.2);
+  s.quadraticCurveTo(-15.5, 0, -14, -3.2);
+  const g = new ExtrudeGeometry(s, { depth: 4.2, bevelEnabled: false, curveSegments: 10 });
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, -2.0, 0);
+  return g;
+})();
+const shipMat = new MeshStandardMaterial({ color: "#2a211d", roughness: 0.9 });
+const ropeGeo = new CylinderGeometry(1, 1, 1, 4, 1);
+
+const Rope: React.FC<{ a: [number, number, number]; b: [number, number, number]; r?: number }> = ({ a, b, r = 0.035 }) => {
+  const A = new Vector3(...a), B = new Vector3(...b);
+  const mid = A.clone().add(B).multiplyScalar(0.5);
+  const d = B.clone().sub(A);
+  const l = d.length();
+  const up = new Vector3(0, 1, 0);
+  const n = d.clone().normalize();
+  const axis = up.clone().cross(n);
+  const ang = Math.acos(Math.min(1, Math.max(-1, up.dot(n))));
+  const ax = axis.lengthSq() < 1e-9 ? new Vector3(1, 0, 0) : axis.normalize();
+  const sn = Math.sin(ang / 2);
+  return <mesh geometry={ropeGeo} material={shipMat} position={mid} quaternion={[ax.x * sn, ax.y * sn, ax.z * sn, Math.cos(ang / 2)]} scale={[r, l, r]} />;
+};
+
+export const Ship: React.FC<{ pos: [number, number, number]; rotY?: number; t: number; scale?: number; lights?: boolean; seed?: number }> = ({ pos, rotY = 0, t, scale = 1, lights = true, seed = 1 }) => {
+  const roll = Math.sin(t * 0.7 + seed) * 0.025, pitch = Math.sin(t * 0.55 + seed * 2) * 0.012;
+  const masts: [number, number][] = [[-8, 22], [1, 26], [9, 21]];
+  return (
+    <group position={pos} rotation={[pitch, rotY, roll]} scale={scale}>
+      <mesh geometry={hullGeo} material={shipMat} castShadow />
+      {/* stern castle + bowsprit */}
+      <mesh material={shipMat} position={[-11.5, 3.0, 0]}><boxGeometry args={[5, 2.2, 6]} /></mesh>
+      <Rope a={[15, 2.2, 0]} b={[24, 6.5, 0]} r={0.18} />
+      {masts.map(([x, h], i) => (
+        <group key={i}>
+          <mesh material={shipMat} position={[x, 2 + h / 2, 0]}><cylinderGeometry args={[0.16, 0.3, h, 8]} /></mesh>
+          {[0.42, 0.66, 0.86].map((k, j) => {
+            const y = 2 + h * k, w = (1.15 - k) * 13;
+            return (
+              <group key={j}>
+                <mesh material={shipMat} position={[x, y, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.1, 0.1, w, 6]} /></mesh>
+                <mesh material={sailMat} position={[x + 0.05, y - 0.35, 0]}><boxGeometry args={[0.45, 0.7, w * 0.92]} /></mesh>
+              </group>
+            );
+          })}
+          <Rope a={[x, 2 + h, 0]} b={[x - 6, 2.2, 3.1]} />
+          <Rope a={[x, 2 + h, 0]} b={[x - 6, 2.2, -3.1]} />
+          <Rope a={[x, 2 + h * 0.86, 0]} b={[x + 7, 2.4, 0]} />
+        </group>
+      ))}
+      <Rope a={[-8, 24, 0]} b={[1, 28, 0]} />
+      <Rope a={[1, 28, 0]} b={[24, 6.5, 0]} />
+      {lights && (
+        <mesh material={lampCore} position={[-13.2, 4.6, 0]} scale={0.32} userData={{ noMask: true }}>
+          <sphereGeometry args={[1, 8, 6]} />
+        </mesh>
+      )}
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ village pieces
+const roofGeo = (() => {
+  const s = new Shape();
+  s.moveTo(-3.6, 0);
+  s.lineTo(0, 2.6);
+  s.lineTo(3.6, 0);
+  s.lineTo(3.2, 0);
+  s.lineTo(0, 2.25);
+  s.lineTo(-3.2, 0);
+  s.closePath();
+  const g = new ExtrudeGeometry(s, { depth: 7.5, bevelEnabled: false });
+  g.translate(0, 0, -3.75);
+  return g;
+})();
+const gableGeo = (() => {
+  const s = new Shape();
+  s.moveTo(-3.0, 0);
+  s.lineTo(0, 2.1);
+  s.lineTo(3.0, 0);
+  s.closePath();
+  return new ShapeGeometry(s);
+})();
+
+export const Stilthouse: React.FC<{ pos: [number, number, number]; rotY?: number; scale?: number }> = ({ pos, rotY = 0, scale = 1 }) => (
+  <group position={pos} rotation={[0, rotY, 0]} scale={scale}>
+    {[-2.4, 0, 2.4].flatMap((x) => [-2.6, 0, 2.6].map((z) => (
+      <mesh key={`${x}${z}`} material={darkWood} position={[x, 1.1, z]} castShadow><cylinderGeometry args={[0.1, 0.12, 2.2, 6]} /></mesh>
+    )))}
+    <mesh material={woodMat} position={[0, 2.3, 0]} castShadow receiveShadow><boxGeometry args={[5.8, 0.25, 6.6]} /></mesh>
+    <mesh material={woodMat} position={[0, 3.4, 0]} castShadow receiveShadow><boxGeometry args={[5.2, 2.0, 6.0]} /></mesh>
+    <mesh geometry={roofGeo} material={thatchMat} position={[0, 4.35, 0]} castShadow />
+    <mesh geometry={gableGeo} material={woodMat} position={[0, 4.4, 3.0]} />
+    <mesh geometry={gableGeo} material={woodMat} position={[0, 4.4, -3.0]} rotation={[0, Math.PI, 0]} />
+    {/* ladder */}
+    <mesh material={darkWood} position={[1.2, 1.15, 3.7]} rotation={[0.45, 0, 0]}><boxGeometry args={[0.7, 0.08, 2.6]} /></mesh>
+  </group>
+);
+
+const frondGeo = (() => {
+  const L = 4.2;
+  const s = new Shape();
+  const N = 22;
+  const w = (x: number) => Math.pow(Math.sin(Math.PI * Math.min(1, x / L)), 0.6) * 0.85;
+  s.moveTo(0, 0.04);
+  for (let i = 0; i < N; i++) {
+    const x = (i / N) * L;
+    s.lineTo(x + 0.25, w(x));
+    s.lineTo(x + 0.12, 0.04);
+  }
+  s.lineTo(L, 0);
+  for (let i = N - 1; i >= 0; i--) {
+    const x = (i / N) * L;
+    s.lineTo(x + 0.12, -0.04);
+    s.lineTo(x + 0.25, -w(x));
+  }
+  s.lineTo(0, -0.04);
+  const g = new ShapeGeometry(s, 2);
+  const p = g.attributes.position as BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    const k = x / L;
+    // lay flat (y → z), arc up then droop, leaflets hang down from the rachis
+    p.setXYZ(i, x, 0.9 * Math.sin(k * 1.3) - 2.2 * k * k - Math.abs(y) * 0.45, y);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+
+export const Palm: React.FC<{ pos: [number, number, number]; h?: number; lean?: [number, number]; t: number; seed?: number }> = ({ pos, h = 9, lean = [1.6, 0.4], t, seed = 1 }) => {
+  const trunk = useMemo(() => {
+    const c = new QuadraticBezierCurve3(new Vector3(0, 0, 0), new Vector3(lean[0] * 0.2, h * 0.55, lean[1] * 0.2), new Vector3(lean[0], h, lean[1]));
+    return { geo: new TubeGeometry(c, 16, 0.17, 7, false), top: new Vector3(lean[0], h, lean[1]) };
+  }, [h, lean]);
+  useLayoutEffect(() => () => trunk.geo.dispose(), [trunk]);
+  const sway = noise1(t * 0.6, seed) * 0.06;
+  return (
+    <group position={pos}>
+      <mesh geometry={trunk.geo} material={darkWood} castShadow />
+      <group position={trunk.top} rotation={[sway, 0, sway * 0.6]}>
+        {Array.from({ length: 11 }, (_, i) => {
+          const a = (i / 11) * Math.PI * 2 + hash(seed + i) * 0.4;
+          const tilt = -0.15 + hash(seed * 3 + i) * 0.35;
+          const fl = Math.sin(t * 1.3 + i * 1.7 + seed) * 0.05;
+          return <mesh key={i} geometry={frondGeo} material={leafMat} rotation={[0, a, tilt + fl]} scale={0.9 + hash(i + seed * 7) * 0.3} castShadow />;
+        })}
+      </group>
+    </group>
+  );
+};
+
+// ------------------------------------------------------------------ volcano
+export const Volcano: React.FC<{ pos: [number, number, number]; radius: number; height: number; glow?: number; seed?: number }> = ({ pos, radius, height, glow = 1, seed = 2 }) => {
+  const { geo, mat } = useMemo(() => {
+    const pts: Vector2[] = [];
+    const N = 40;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N; // 0 = crater rim, 1 = base
+      const r = radius * (0.07 + 0.93 * u);
+      const y = height * Math.pow(1 - u, 1.6) - height * 0.02;
+      pts.push(new Vector2(r, y));
+    }
+    pts.unshift(new Vector2(radius * 0.02, height * 0.86));
+    const g = new LatheGeometry(pts, 96);
+    const p = g.attributes.position as BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const a = Math.atan2(z, x);
+      const n = fbm(Math.cos(a) * 3 + seed, y / height * 4, 4) - 0.5;
+      const ridge = Math.pow(Math.abs(Math.sin(a * 11 + n * 3)), 3) * 0.04;
+      const k = 1 + n * 0.12 - ridge;
+      p.setXYZ(i, x * k, y + n * height * 0.04, z * k);
+    }
+    g.computeVertexNormals();
+    const em = canvasTex(512, 512, (c) => {
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, 512, 512);
+      // lathe uv: u around, v along the profile (0 at the rim side → 1 at the base)
+      for (let s = 0; s < 7; s++) {
+        let x = 30 + hash(s * 5 + seed) * 452;
+        const len = 120 + hash(s * 7 + seed) * 220;
+        c.lineCap = "round";
+        for (let y = 0; y < len; y += 4) {
+          const k = y / len;
+          c.strokeStyle = `rgba(255,${Math.round(120 + 90 * (1 - k))},40,${(1 - k) * 0.9})`;
+          c.lineWidth = 7 * (1 - k * 0.6);
+          c.beginPath();
+          c.moveTo(x, y);
+          x += (hash(s * 13 + y) - 0.5) * 6;
+          c.lineTo(x, y + 4);
+          c.stroke();
+        }
+      }
+      c.fillStyle = "rgba(190,60,18,1)";
+      c.fillRect(0, 0, 512, 12);
+    });
+    em.wrapT = RepeatWrapping;
+    em.flipY = false;
+    const m = new MeshStandardMaterial({ color: "#1d1614", roughness: 1, emissive: new Color("#ff5a1a"), emissiveMap: em, emissiveIntensity: 2.5 });
+    return { geo: g, mat: m };
+  }, [radius, height, seed]);
+  useLayoutEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
+  mat.emissiveIntensity = 2.5 * glow;
+  return <mesh geometry={geo} material={mat} position={pos} receiveShadow />;
+};
+
+/** Gently rolling dark ground (village / fields). */
+export const Ground: React.FC<{ size?: number; color?: string; amp?: number; seed?: number }> = ({ size = 600, color = "#2b201b", amp = 1.2, seed = 4 }) => {
+  const hd = useHD();
+  // HD: soil + litter detail (colour ≈ 4 m tile, relief ≈ 1.6 m tile, mipmapped + anisotropic) and 20–40 m patches of
+  // darker / drier earth in the vertex colours, so the ground stops reading as one flat plastic sheet
+  const hdMat = useMemo(() => {
+    if (!hd) return null;
+    const d = groundDetail();
+    const map = d.map.clone(); map.repeat.set(size / 4, size / 4); map.needsUpdate = true;
+    const nrm = d.normal.clone(); nrm.repeat.set(size / 1.6, size / 1.6); nrm.needsUpdate = true;
+    const m = new MeshStandardMaterial({ color, map, normalMap: nrm, roughness: 0.96, vertexColors: true });
+    m.normalScale.set(0.45, 0.45);
+    return m;
+  }, [hd, size, color]);
+  useLayoutEffect(() => () => { hdMat?.map?.dispose(); hdMat?.normalMap?.dispose(); hdMat?.dispose(); }, [hdMat]);
+  const geo = useMemo(() => {
+    const g = new PlaneGeometry(size, size, 160, 160);
+    g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position as BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const d = Math.hypot(x, z);
+      const k = Math.min(1, Math.max(0, (d - 12) / 40));
+      p.setY(i, (fbm(x * 0.02 + seed, z * 0.02, 4) - 0.5) * amp * 2 * k + (fbm(x * 0.3, z * 0.3, 2) - 0.5) * 0.08);
+    }
+    g.computeVertexNormals();
+    const col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const v = 0.78 + 0.42 * fbm(x * 0.035 + seed * 3, z * 0.035, 4);
+      const dry = fbm(x * 0.06 + 9, z * 0.06 + seed, 3);
+      col[i * 3] = v * (0.96 + dry * 0.1); col[i * 3 + 1] = v; col[i * 3 + 2] = v * (0.98 - dry * 0.08);
+    }
+    g.setAttribute("color", new BufferAttribute(col, 3));
+    return g;
+  }, [size, amp, seed]);
+  useLayoutEffect(() => () => geo.dispose(), [geo]);
+  if (hdMat) return <mesh geometry={geo} material={hdMat} receiveShadow />;
+  return (
+    <mesh geometry={geo} receiveShadow>
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
+  );
+};
+void BoxGeometry;
+void BufferGeometry;
+
+==== 14297 project/src/kits/chronicle/relief.ts
+// Relief map — a real-coastline 3D terrain of a map region, built in the browser from the baked Natural Earth
+// paths (src/data/map-*.json, same format as the PETA kit: Mercator "map px", optional 10 m detail box).
+//
+// Pipeline (once per region, cached): rasterise land → several blurred copies (coastal shelf, inland distance,
+// massif) → height = plateau + ridged noise + listed volcano cones, × vertical exaggeration → one grid mesh with
+// vertex colours (lowland olive-grey → rock → pale peaks); plus a painted sea texture (deep → shelf, thin coast).
+// World units: 1 unit = 1 map px (≈ 2.6 km at the bundled scale); y up; north = −z.
+
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, SRGBColorSpace, LinearFilter } from "three";
+import MAP from "../../data/map-nusantara.json";
+
+export type GeoMap = {
+  w: number; h: number; bbox: number[];
+  land: string;
+  detail?: { rect: number[]; land: string };
+};
+export const NUSANTARA = MAP as unknown as GeoMap;
+
+const RAD = Math.PI / 180;
+const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2));
+export const projPx = (lon: number, lat: number, map: GeoMap = NUSANTARA): [number, number] => {
+  const k = map.w / ((map.bbox[1] - map.bbox[0]) * RAD);
+  return [(lon - map.bbox[0]) * RAD * k, (merc(map.bbox[3]) - merc(lat)) * k];
+};
+/** km per map px at a latitude (Mercator stretch). */
+export const kmPerPx = (lat: number, map: GeoMap = NUSANTARA) => ((map.bbox[1] - map.bbox[0]) * 111.32 * Math.cos(lat * RAD)) / map.w;
+
+export type Volcano = { lon: number; lat: number; km: number; r?: number; skip?: boolean };
+export type Region = {
+  key: string;
+  lon0: number; lon1: number; lat0: number; lat1: number;
+  /** grid cell in map px (smaller = finer, heavier) */
+  cell?: number;
+  /** vertical exaggeration */
+  vex?: number;
+  volcanoes?: Volcano[];
+  map?: GeoMap;
+};
+
+export type Relief = {
+  geo: BufferGeometry;
+  sea: CanvasTexture;
+  /** world size of the region (x, z) and the sea plane centre */
+  size: [number, number];
+  toWorld: (lon: number, lat: number) => [number, number];
+  /** terrain height (world y) under a lon/lat, sea = 0 */
+  heightAt: (lon: number, lat: number) => number;
+  /** terrain height (world y, may be < 0 under the sea) at a world x/z */
+  heightAtWorld: (x: number, z: number) => number;
+  /** world y per km of real height */
+  yPerKm: number;
+  color: (km: number, slope: number, n: number) => [number, number, number];
+};
+
+// ---------------------------------------------------------------- noise (gradient noise, rotated octaves)
+const grad = (ix: number, iy: number, x: number, y: number) => {
+  const h = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
+  const a = (h - Math.floor(h)) * Math.PI * 2;
+  return Math.cos(a) * (x - ix) + Math.sin(a) * (y - iy);
+};
+const q = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+/** Perlin-style gradient noise, roughly −0.7…0.7 → mapped to 0…1. */
+const gnoise = (x: number, y: number) => {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const u = q(x - xi), v = q(y - yi);
+  const a = grad(xi, yi, x, y), b = grad(xi + 1, yi, x, y), c = grad(xi, yi + 1, x, y), d = grad(xi + 1, yi + 1, x, y);
+  return 0.5 + 0.75 * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v);
+};
+const ROT = [0.8, 0.6];
+export const fbm = (x: number, y: number, oct = 5) => {
+  let s = 0, a = 0.5, f = 1, px = x, py = y;
+  for (let i = 0; i < oct; i++) {
+    s += a * gnoise(px * f, py * f);
+    const nx = px * ROT[0] - py * ROT[1], ny = px * ROT[1] + py * ROT[0];
+    px = nx + 17.3; py = ny - 9.1;
+    f *= 2.02; a *= 0.5;
+  }
+  return s;
+};
+export const ridged = (x: number, y: number, oct = 5) => {
+  let s = 0, a = 0.6, f = 1, px = x, py = y, w = 1;
+  for (let i = 0; i < oct; i++) {
+    let n = 1 - Math.abs(gnoise(px * f, py * f) * 2 - 1);
+    n = n * n * w;
+    s += a * n;
+    w = Math.min(1, n * 1.6);
+    const nx = px * ROT[0] - py * ROT[1], ny = px * ROT[1] + py * ROT[0];
+    px = nx + 5.7; py = ny + 3.3;
+    f *= 2.15; a *= 0.5;
+  }
+  return s;
+};
+
+// ---------------------------------------------------------------- palette
+const LAND_LOW = new Color("#626c5c"), LAND_MID = new Color("#7b7e70"), LAND_HIGH = new Color("#9c978a"), LAND_PEAK = new Color("#cbc4b5");
+const ROCK = new Color("#66645c");
+export const reliefColor = (km: number, slope: number, n: number): [number, number, number] => {
+  const c = new Color();
+  if (km < 0.6) c.copy(LAND_LOW).lerp(LAND_MID, km / 0.6);
+  else if (km < 1.8) c.copy(LAND_MID).lerp(LAND_HIGH, (km - 0.6) / 1.2);
+  else c.copy(LAND_HIGH).lerp(LAND_PEAK, Math.min(1, (km - 1.8) / 1.8));
+  c.lerp(ROCK, Math.min(0.55, Math.max(0, slope - 0.35) * 0.9));
+  c.multiplyScalar(0.88 + 0.24 * n);
+  return [c.r, c.g, c.b];
+};
+
+// ---------------------------------------------------------------- raster helpers
+// The rasters stay alive with the relief (heightAt reads them), four per region at 4 raster px per map px: kept as
+// the bytes they were read as (1 byte per pixel, not a 4-byte float: about 170 MB less for a two-region film).
+type Raster = { w: number; h: number; d: Uint8Array };
+const readRed = (g: CanvasRenderingContext2D, w: number, h: number): Raster => {
+  const img = g.getImageData(0, 0, w, h).data;
+  const d = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) d[i] = img[i * 4];
+  return { w, h, d };
+};
+const bilinear = (r: Raster, x: number, y: number) => {
+  const fx = Math.max(0, Math.min(r.w - 1.001, x)), fy = Math.max(0, Math.min(r.h - 1.001, y));
+  const xi = Math.floor(fx), yi = Math.floor(fy), u = fx - xi, v = fy - yi;
+  const i = yi * r.w + xi;
+  return (r.d[i] * (1 - u) * (1 - v) + r.d[i + 1] * u * (1 - v) + r.d[i + r.w] * (1 - u) * v + r.d[i + r.w + 1] * u * v) / 255;
+};
+
+const cache = new Map<string, Relief>();
+
+export const buildRelief = (R: Region): Relief => {
+  const hit = cache.get(R.key);
+  if (hit) return hit;
+  const map = R.map ?? NUSANTARA;
+  const [x0, y0] = projPx(R.lon0, R.lat1, map);
+  const [x1, y1] = projPx(R.lon1, R.lat0, map);
+  const W = x1 - x0, H = y1 - y0;
+  const cx = x0 + W / 2, cy = y0 + H / 2;
+  const S = 4; // raster px per map px
+  const rw = Math.ceil(W * S), rh = Math.ceil(H * S);
+  const cvs = document.createElement("canvas");
+  cvs.width = rw;
+  cvs.height = rh;
+  const g = cvs.getContext("2d", { willReadFrequently: true })!;
+  const drawLand = (ctx: CanvasRenderingContext2D, color: string) => {
+    ctx.save();
+    ctx.setTransform(S, 0, 0, S, -x0 * S, -y0 * S);
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(map.land));
+    if (map.detail) {
+      const [dx0, dy0, dx1, dy1] = map.detail.rect;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(dx0, dy0, dx1 - dx0, dy1 - dy0);
+      ctx.clip();
+      ctx.fillStyle = "#000";
+      ctx.fillRect(dx0, dy0, dx1 - dx0, dy1 - dy0);
+      ctx.fillStyle = color;
+      ctx.fill(new Path2D(map.detail.land));
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, rw, rh);
+  drawLand(g, "#fff");
+  const mask = readRed(g, rw, rh);
+  const blurOf = (px: number) => {
+    const c2 = document.createElement("canvas");
+    c2.width = rw;
+    c2.height = rh;
+    const g2 = c2.getContext("2d", { willReadFrequently: true })!;
+    g2.fillStyle = "#000";
+    g2.fillRect(0, 0, rw, rh);
+    g2.filter = `blur(${px * S}px)`;
+    g2.drawImage(cvs, 0, 0);
+    return readRed(g2, rw, rh);
+  };
+  const b1 = blurOf(1.2), b2 = blurOf(5), b3 = blurOf(14);
+
+  // land sinks into the sea along the region's border, so a cut coastline never shows as a straight edge: the
+  // sinking line wobbles (low-frequency noise), so a cut island ends in a ragged coast, not a ruler line
+  const mn = Math.min(W, H);
+  const edgeE = (px: number, pz: number) => {
+    const wob = (fbm((px / mn) * 7 + 3.1, (pz / mn) * 7 + 7.7, 3) - 0.44) * 0.16 * mn;
+    const t = (Math.min(px, W - px, pz, H - pz) - 0.02 * mn + wob) / (0.1 * mn);
+    return t >= 1 ? 1 : t <= 0 ? 0 : t * t * (3 - 2 * t);
+  };
+
+  // ---- sea texture (deep → shelf glow → thin pale coastline)
+  const sea = document.createElement("canvas");
+  const SW = 2048, SH = Math.round((2048 * H) / W);
+  sea.width = SW;
+  sea.height = SH;
+  const sg = sea.getContext("2d")!;
+  sg.fillStyle = "#183c48";
+  sg.fillRect(0, 0, SW, SH);
+  const k = SW / W;
+  const shelf = (blur: number, col: string, alpha: number) => {
+    sg.save();
+    sg.globalAlpha = alpha;
+    sg.filter = `blur(${blur * k}px)`;
+    sg.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+    sg.fillStyle = col;
+    sg.fill(new Path2D(map.land));
+    if (map.detail) sg.fill(new Path2D(map.detail.land));
+    sg.restore();
+  };
+  shelf(10, "#23525f", 0.8);
+  shelf(3, "#2f6570", 0.65);
+  sg.save();
+  sg.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  sg.strokeStyle = "rgba(196, 220, 212, 0.75)";
+  sg.lineWidth = 0.32;
+  sg.stroke(new Path2D(map.land));
+  sg.restore();
+  // the shelf glow and coastline of sunk land fade out with it (else they draw the region's border as a box)
+  {
+    const fw = 256, fh = Math.max(2, Math.round((256 * H) / W));
+    const fc = document.createElement("canvas");
+    fc.width = fw;
+    fc.height = fh;
+    const fg = fc.getContext("2d")!;
+    const im = fg.createImageData(fw, fh);
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+      const e = edgeE(((x + 0.5) / fw) * W, ((y + 0.5) / fh) * H);
+      const al = Math.min(1, Math.max(0, (0.92 - e) / 0.5));
+      const o = (y * fw + x) * 4;
+      im.data[o] = 0x18; im.data[o + 1] = 0x3c; im.data[o + 2] = 0x48; im.data[o + 3] = Math.round(al * 255);
+    }
+    fg.putImageData(im, 0, 0);
+    sg.imageSmoothingEnabled = true;
+    sg.drawImage(fc, 0, 0, SW, SH);
+  }
+  // faint graticule every 2°
+  sg.save();
+  sg.strokeStyle = "rgba(170, 205, 205, 0.07)";
+  sg.lineWidth = 1;
+  for (let lon = Math.ceil(R.lon0 / 2) * 2; lon <= R.lon1; lon += 2) { const [px] = projPx(lon, 0, map); sg.beginPath(); sg.moveTo((px - x0) * k, 0); sg.lineTo((px - x0) * k, SH); sg.stroke(); }
+  for (let lat = Math.ceil(R.lat0 / 2) * 2; lat <= R.lat1; lat += 2) { const [, py] = projPx(0, lat, map); sg.beginPath(); sg.moveTo(0, (py - y0) * k); sg.lineTo(SW, (py - y0) * k); sg.stroke(); }
+  sg.restore();
+  const seaTex = new CanvasTexture(sea);
+  seaTex.colorSpace = SRGBColorSpace;
+  seaTex.minFilter = LinearFilter;
+  seaTex.anisotropy = 8;
+
+  // ---- heights
+  const vex = R.vex ?? 5;
+  const yPerKm = (vex / kmPerPx((R.lat0 + R.lat1) / 2, map));
+  const vols = (R.volcanoes ?? []).map((v) => {
+    const [px, py] = projPx(v.lon, v.lat, map);
+    return { x: (px - x0) * S, y: (py - y0) * S, km: v.km, r: (v.r ?? 7) * S * 1.8, skip: v.skip };
+  });
+  const kmAtRaster = (rx: number, ry: number) => {
+    const m = bilinear(mask, rx, ry);
+    const c1 = bilinear(b1, rx, ry), c2 = bilinear(b2, rx, ry), c3 = bilinear(b3, rx, ry);
+    const land = Math.min(1, Math.max(0, (c1 - 0.3) / 0.4));
+    const mx = (rx / S + x0) * 0.06, my = (ry / S + y0) * 0.06;
+    let km = 0.02 + 0.12 * c2 + 0.45 * Math.pow(c3, 1.6);
+    const inland = Math.min(1, Math.max(0, (c2 - 0.5) / 0.4));
+    const hills = Math.min(1, Math.max(0, (fbm(mx * 0.22 + 3.1, my * 0.22 - 1.7, 3) - 0.42) / 0.22));
+    km += (0.08 + 0.9 * Math.pow(c2, 1.2)) * ridged(mx * 0.8, my * 0.8, 6) * inland * inland * hills;
+    km += 0.06 * (fbm(mx * 5, my * 5, 3) - 0.5) * c1;
+    for (const v of vols) {
+      if (v.skip) continue;
+      const dx = rx - v.x, dy = ry - v.y;
+      const u = Math.sqrt(dx * dx + dy * dy) / v.r;
+      if (u > 3) continue;
+      const ang = Math.atan2(dy, dx);
+      const gull = 1 - 0.07 * Math.pow(Math.abs(Math.sin(ang * 9 + fbm(u * 3, ang, 2) * 3)), 3) * Math.min(1, u * 2);
+      const prof = Math.exp(-Math.pow(u * 1.7, 1.5));
+      km = Math.max(km, v.km * prof * gull + km * 0.4);
+    }
+    const seaDepth = -0.9 * (1 - c1) - 0.1;
+    return land > 0 ? km * land + seaDepth * (1 - land) * (m < 0.5 ? 1 : 0) : seaDepth;
+  };
+
+  const cell = R.cell ?? 0.65;
+  const nx = Math.ceil(W / cell) + 1, nz = Math.ceil(H / cell) + 1;
+  const pos = new Float32Array(nx * nz * 3);
+  const col = new Float32Array(nx * nz * 3);
+  const kmGrid = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const px = Math.min(W, i * cell), pz = Math.min(H, j * cell);
+      const e = edgeE(px, pz);
+      const km = kmAtRaster(px * S, pz * S) * e - 0.6 * (1 - e);
+      const id = j * nx + i;
+      kmGrid[id] = km;
+      pos[id * 3] = px - W / 2;
+      pos[id * 3 + 1] = km * yPerKm;
+      pos[id * 3 + 2] = pz - H / 2;
+    }
+  }
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const id = j * nx + i;
+      const kx = kmGrid[j * nx + Math.min(nx - 1, i + 1)] - kmGrid[j * nx + Math.max(0, i - 1)];
+      const kz = kmGrid[Math.min(nz - 1, j + 1) * nx + i] - kmGrid[Math.max(0, j - 1) * nx + i];
+      const slope = (Math.sqrt(kx * kx + kz * kz) * yPerKm) / (2 * cell);
+      const n = fbm(i * 0.21, j * 0.21, 3);
+      const [r, gg, b] = kmGrid[id] <= 0 ? [0.06, 0.15, 0.17] : reliefColor(kmGrid[id], slope, n);
+      col[id * 3] = r; col[id * 3 + 1] = gg; col[id * 3 + 2] = b;
+    }
+  }
+  const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let p = 0;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(pos, 3));
+  geo.setAttribute("color", new BufferAttribute(col, 3));
+  geo.setIndex(new BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+
+  const toWorld = (lon: number, lat: number): [number, number] => {
+    const [px, py] = projPx(lon, lat, map);
+    return [px - cx, py - cy];
+  };
+  const heightAt = (lon: number, lat: number) => {
+    const [px, py] = projPx(lon, lat, map);
+    return Math.max(0, kmAtRaster((px - x0) * S, (py - y0) * S)) * yPerKm;
+  };
+  const heightAtWorld = (x: number, z: number) => kmAtRaster((x + W / 2) * S, (z + H / 2) * S) * yPerKm;
+  const out: Relief = { geo, sea: seaTex, size: [W, H], toWorld, heightAt, heightAtWorld, yPerKm, color: reliefColor };
+  cache.set(R.key, out);
+  return out;
+};

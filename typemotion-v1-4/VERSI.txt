@@ -1,0 +1,9 @@
+TypeMotion v1.4
+
+v1.0 - rilis pertama: 33 gaya + skill pemandu "typemotion".
+v1.1 - tambah 3D Toon.
+v1.2 - 5 gaya baru: Lukisan Bak Truk, Kertas Potong Berlapis, Kartun Retro 50an, Poster Sinematik, Peta Kuno Perkamen (total 38 gaya).
+v1.3 - 8 gaya baru: Balapan Grafik, Papan Tulis Tangan, Explainer Dokumen, Matematika Gelap, Desktop Jadul, Explainer Datar Kosmik, Kartun Sejarah Sederhana, Dunia Kotak 3D (total 46 gaya).
+v1.4 - gaya unggulan baru Kartun Cerita Aneh 3D (total 47 gaya).
+
+Update gaya baru dikirim ke email pembeli. Pasang ulang cukup dengan menjalankan installer versi baru.

@@ -1,0 +1,51 @@
+# Instruksi per gaya (hasil panen MCP)
+
+- diekspor: 45
+- dilewati (salah/gagal): 0
+- sumber: panen.json
+
+- [Infografis Bersih](infografis-bersih/INSTRUKSI.md) — Bersih & edukasi · 2264 byte
+- [Papan Kapur](papan-kapur/INSTRUKSI.md) — Bersih & edukasi · 2258 byte
+- [Swiss Minimal](swiss-minimal/INSTRUKSI.md) — Bersih & edukasi · 2260 byte
+- [Duotone](duotone/INSTRUKSI.md) — Bersih & edukasi · 2254 byte
+- [Papan Tulis Putih](papan-tulis-putih/INSTRUKSI.md) — Bersih & edukasi · 2264 byte
+- [Bedah 3D](bedah-3d/INSTRUKSI.md) — Bersih & edukasi · 2255 byte
+- [Geometrik](geometrik/INSTRUKSI.md) — Bersih & edukasi · 2256 byte
+- [Tengah Malam](tengah-malam/INSTRUKSI.md) — Sinematik & premium · 2259 byte
+- [Neon Kota](neon-kota/INSTRUKSI.md) — Sinematik & premium · 2256 byte
+- [Futuristik](futuristik/INSTRUKSI.md) — Sinematik & premium · 2257 byte
+- [Misteri Gelap](misteri-gelap/INSTRUKSI.md) — Sinematik & premium · 2260 byte
+- [Cerita](cerita/INSTRUKSI.md) — Sinematik & premium · 2253 byte
+- [Kinetik](kinetik/INSTRUKSI.md) — Ceria & kartun · 2254 byte
+- [Clay 3D](clay-3d/INSTRUKSI.md) — Ceria & kartun · 2254 byte
+- [Lembut, imut, warna permen](lembut-imut-warna-permen/INSTRUKSI.md) — Ceria & kartun · 2260 byte
+- [Meme](meme/INSTRUKSI.md) — Ceria & kartun · 2251 byte
+- [Stiker Pop](stiker-pop/INSTRUKSI.md) — Ceria & kartun · 2257 byte
+- [Doodle Warna](doodle-warna/INSTRUKSI.md) — Ceria & kartun · 2259 byte
+- [Cetak Biru](cetak-biru/INSTRUKSI.md) — Retro & unik · 2257 byte
+- [Game Piksel](game-piksel/INSTRUKSI.md) — Retro & unik · 2258 byte
+- [Koran Lama](koran-lama/INSTRUKSI.md) — Retro & unik · 2257 byte
+- [VHS 90-an](vhs-90-an/INSTRUKSI.md) — Retro & unik · 2256 byte
+- [Risograf](risograf/INSTRUKSI.md) — Retro & unik · 2255 byte
+- [Editorial Kertas](editorial-kertas/INSTRUKSI.md) — Bersih & edukasi · 2263 byte
+- [Buku Catatan](buku-catatan/INSTRUKSI.md) — Bersih & edukasi · 2259 byte
+- [Akademik](akademik/INSTRUKSI.md) — Bersih & edukasi · 2255 byte
+- [Mewah Emas](mewah-emas/INSTRUKSI.md) — Sinematik & premium · 2257 byte
+- [Noir](noir/INSTRUKSI.md) — Sinematik & premium · 2251 byte
+- [Angkasa](angkasa/INSTRUKSI.md) — Sinematik & premium · 2254 byte
+- [Pop Kartun](pop-kartun/INSTRUKSI.md) — Ceria & kartun · 2257 byte
+- [Kartun Anak](kartun-anak/INSTRUKSI.md) — Ceria & kartun · 2258 byte
+- [Manga Aksi](manga-aksi/INSTRUKSI.md) — Ceria & kartun · 2257 byte
+- [Korporat Modern](korporat-modern/INSTRUKSI.md) — Bersih & edukasi · 2262 byte
+- [Cerita Teknik 3D](cerita-teknik-3d/INSTRUKSI.md) — Bersih & edukasi · 2263 byte
+- [Pastel Lembut](pastel-lembut/INSTRUKSI.md) — Ceria & kartun · 2260 byte
+- [Kolase](kolase/INSTRUKSI.md) — Retro & unik · 2253 byte
+- [Synthwave](synthwave/INSTRUKSI.md) — Retro & unik · 2256 byte
+- [Art Deco](art-deco/INSTRUKSI.md) — Retro & unik · 2255 byte
+- [Sketsa Pensil](sketsa-pensil/INSTRUKSI.md) — Bersih & edukasi · 2260 byte
+- [Permen](permen/INSTRUKSI.md) — Ceria & kartun · 2253 byte
+- [Sinema](sinema/INSTRUKSI.md) — Sinematik & premium · 2253 byte
+- [Jam Emas](jam-emas/INSTRUKSI.md) — Sinematik & premium · 2255 byte
+- [Semesta](semesta/INSTRUKSI.md) — Sinematik & premium · 2254 byte
+- [Retro 70-an](retro-70-an/INSTRUKSI.md) — Retro & unik · 2258 byte
+- [Pop Art](pop-art/INSTRUKSI.md) — Retro & unik · 2254 byte

@@ -1,0 +1,20 @@
+{
+  "name": "free-shorts",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Turn a true story + a voice recording into a narrated 9:16 cartoon Short in the Stickman or Crackpot look. Free, local, no accounts.",
+  "scripts": {
+    "make": "node tools/make.mjs",
+    "check": "node tools/make.mjs --check-only",
+    "studio": "remotion studio src/index.js"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.290",
+    "@remotion/cli": "4.0.290",
+    "@remotion/renderer": "4.0.290",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.290"
+  }
+}

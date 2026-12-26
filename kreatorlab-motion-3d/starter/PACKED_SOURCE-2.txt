@@ -1,0 +1,2049 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 42 .gitignore
+node_modules
+out
+.gl-mode
+build
+.DS_Store
+
+==== 36931 scripts/hp.mjs
+#!/usr/bin/env node
+// Kreatorlab Motion 3D — MODE HP: the same films, made in a Claude chat (claude.ai on a phone or the web, with code
+// execution) instead of on the buyer's own computer. Node built-ins only; every project gets this file.
+//
+// A chat sandbox differs from a computer in four ways, and this file handles all four for every style:
+//   1. no GPU        → WebGL is drawn in software (swangle): from a third of a second a frame (a light style) to
+//      10+ s (a full 3D scene at 1080×1920 on one CPU), measured by the first part;
+//   2. no download of Remotion's own Chrome (a network set to "package managers only") → the sandbox's
+//      preinstalled Chromium is linked where Remotion looks, or, when it has none, a Chromium that arrives
+//      through the npm registry like any package (@sparticuz/chromium, Linux x64, with SwiftShader);
+//   3. every shell command is stopped after about three minutes → a final is rendered in parts kept on disk, each
+//      sized from the measured speed to end inside the command (gambarBertahap); when the time runs out the command
+//      prints NOT FINISHED and exits 2, and the SAME command run again continues where it stopped;
+//   4. a small machine (1–2 CPUs, about 3 GB) → a film longer than a minute is drawn at 30 fps (its style's own
+//      30 fps timing, the one its preview uses), half the frames. Shorter films keep 60 fps.
+// Nothing here changes anything on a computer (Claude Code, Codex, …): every branch starts with isChat().
+//
+//   node scripts/hp.mjs pasang            after `npm ci` (runs by itself as the project's postinstall): in a chat it
+//                                         links the browser, sets software WebGL (.gl-mode) and puts the
+//                                         part-by-part renderer in front of `npx remotion render`. Elsewhere: nothing.
+//   node scripts/hp.mjs jalan -- <cmd…>   runs one step (e.g. `node scripts/make.mjs kopi --final`) with the
+//                                         command's clock started, so the renderer knows how much time is left; exit 0
+//                                         copies the new final MP4 to the chat's outputs (DELIVER: line), exit 2 =
+//                                         NOT FINISHED → run the same line again.
+//   node scripts/hp.mjs kirim <file.mp4>  copies a finished file to the chat's outputs
+//   node scripts/hp.mjs status            what this sandbox is (mode, browser, budget)
+// Overrides: KREATORLAB_MODE=chat|local, KREATORLAB_BUDGET=<seconds per command, 0 = no limit>,
+//            KREATORLAB_HP_CHUNK=<most frames per part> (default: as many as fit the time left),
+//            KREATORLAB_HP_FPS=60 (a long film keeps 60 fps in a chat) or 30 (any film at 30 fps),
+//            KREATORLAB_BROWSER=<path to a Chromium to use>.
+import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
+
+// where a chat shows files to the buyer (KREATORLAB_OUTPUTS only for testing on a computer)
+export const CHAT_OUTPUTS = process.env.KREATORLAB_OUTPUTS || "/mnt/user-data/outputs";
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+
+/** A Claude chat sandbox (claude.ai with code execution): /mnt/user-data/outputs exists. */
+export function isChat() {
+  const m = String(process.env.KREATORLAB_MODE ?? "").toLowerCase();
+  if (m === "chat") return true;
+  if (m === "local") return false;
+  return fs.existsSync(CHAT_OUTPUTS);
+}
+
+// ------------------------------------------------------------------ the command's clock
+// The sandbox counts from the moment the whole shell command started, not from this process. `jalan` passes that
+// moment down as KREATORLAB_T0; without it, the oldest node/npm/shell ancestor's start time is used (Linux /proc).
+function procStart(pid) {
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const ppid = Number(f[1]), ticks = Number(f[19]);
+    const comm = stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")"));
+    const up = Number(fs.readFileSync("/proc/uptime", "utf8").split(" ")[0]);
+    return { ppid, comm, start: Date.now() / 1000 - up + ticks / 100 };
+  } catch {
+    return null;
+  }
+}
+function commandStart() {
+  const t = Number(process.env.KREATORLAB_T0);
+  if (Number.isFinite(t) && t > 0) return t;
+  let start = Date.now() / 1000 - process.uptime();
+  if (process.platform !== "linux") return start;
+  // an ancestor older than one command's whole budget is a shell that stays open between commands: stop there
+  const oldest = Date.now() / 1000 - (budget() || 180) - 15;
+  let pid = process.ppid;
+  for (let i = 0; i < 12 && pid > 1; i++) {
+    const p = procStart(pid);
+    if (!p || !/^(node|npm|npx|npm exec|sh|bash|dash|timeout|env)$/.test(p.comm) || p.start < oldest) break;
+    start = Math.min(start, p.start);
+    pid = p.ppid;
+  }
+  return start;
+}
+const T0 = commandStart();
+
+/** Seconds one command may run: about three minutes in a chat (165 s, a margin below the sandbox's stop), else 0 = no limit. */
+export function budget() {
+  const raw = process.env.KREATORLAB_BUDGET;
+  const b = Number(raw);
+  if (raw !== undefined && raw !== "" && Number.isFinite(b) && b >= 0) return b;
+  return isChat() ? 165 : 0;
+}
+/** Seconds left in this command (Infinity without a budget). */
+export const sisa = () => (budget() > 0 ? budget() - (Date.now() / 1000 - T0) : Infinity);
+export const elapsed = () => Date.now() / 1000 - T0;
+
+/** Exit 2 with the line the skill teaches: the same command again continues. */
+export function belumSelesai(apa) {
+  console.log(`\nNOT FINISHED (${apa}; ${Math.round(elapsed())} s used). Run the SAME command again to continue — finished parts are kept.`);
+  process.exit(2);
+}
+
+// ------------------------------------------------------------------ parts sized to the time left
+// One frame takes from a third of a second (a light style) to 10+ s (a full 3D scene at 1080×1920 on one CPU), so a
+// fixed part size either wastes commands or never ends inside one. Each part is drawn by one renderMedia call, kept as
+// <dir>/hp_<first>_<last>.<ext>, and sized from what this sandbox measured (laju.json: seconds a frame, seconds before
+// the first frame) so it ends before the command is stopped. The finished parts join from f0 on without a gap.
+const namaPart = (dir, a, b, ext) => path.join(dir, `hp_${String(a).padStart(6, "0")}_${String(b).padStart(6, "0")}.${ext}`);
+function rantai(dir, f0, ext) {
+  const ada = new Map();
+  for (const n of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const m = n.match(/^hp_(\d+)_(\d+)\.(\w+)$/);
+    if (m && m[3] === ext && Number(m[2]) > (ada.get(Number(m[1])) ?? -1)) ada.set(Number(m[1]), Number(m[2]));
+  }
+  const parts = [];
+  let a = f0;
+  while (ada.has(a)) { parts.push([a, ada.get(a)]); a = ada.get(a) + 1; }
+  return { parts, next: a };
+}
+/** True when `dir` holds parts drawn by gambarBertahap (a render that was started and can be continued). */
+export const adaPart = (dir) => fs.existsSync(dir) && fs.readdirSync(dir).some((n) => /^hp_\d+_\d+\.\w+$/.test(n));
+
+/**
+ * Draws frames f0..f1 into `dir` part by part. `draw({ frameRange, outputLocation, onProgress })` renders one part
+ * (pass all three to renderMedia). With a command budget (a chat) every part fits the time left and the command stops
+ * with NOT FINISHED when the next one would not; without one, parts of `chunk` frames. Returns { files, made } once
+ * every frame is drawn (files in order, for ffmpeg's concat).
+ */
+export async function gambarBertahap({ dir, f0, f1, ext = "mp4", label = "render", draw, chunk = 60 }) {
+  fs.mkdirSync(dir, { recursive: true });
+  const lajuPath = path.join(dir, "laju.json");
+  let st = {};
+  try { st = JSON.parse(fs.readFileSync(lajuPath, "utf8")); } catch {}
+  const simpan = () => fs.writeFileSync(lajuPath, JSON.stringify(st));
+  const timed = budget() > 0;
+  const besar = Math.max(1, Number(process.env.KREATORLAB_HP_CHUNK) || (timed ? 900 : chunk));
+  const total = f1 - f0 + 1;
+  // a part cut off by the sandbox's stop leaves its .tmp file: it is drawn again, possibly with another size
+  for (const n of fs.readdirSync(dir)) if (/^hp_\d+_\d+\.tmp\.\w+$/.test(n)) fs.rmSync(path.join(dir, n), { force: true });
+  let { parts, next } = rantai(dir, f0, ext);
+  // a heavier scene ahead (a cut to a fuller set) may draw slower than the parts so far: 30 % room, and a first guess
+  // of 15 s a frame before anything is measured (measured on one CPU, NEKAT 1080×1920: 5–9 s a frame, 40–60 s start)
+  const per = () => (st.sPerFrame ? st.sPerFrame * 1.3 : 15);
+  const awal = () => st.startS ?? 45;
+  const muat = () => Math.floor((sisa() - 15 - awal()) / per());
+  const pct = () => Math.round(((next - f0) / total) * 100);
+  const sisaInfo = () => {
+    if (!st.sPerFrame) return "";
+    const left = f1 - next + 1;
+    const perRun = Math.max(1, Math.floor((budget() - 30 - awal()) / per()));
+    return `, about ${Math.ceil((left * st.sPerFrame) / 60)} min of drawing left, about ${Math.ceil(left / perRun)} more runs`;
+  };
+  const laju = () => (st.sPerFrame ? ` · ${st.sPerFrame < 1 ? st.sPerFrame.toFixed(2) : st.sPerFrame.toFixed(1)} s a frame in this sandbox` : "");
+  console.log(`MODE HP ${label}: ${pct()}% drawn (${next - f0}/${total} frames)${laju()}`);
+  let made = 0;
+  while (next <= f1) {
+    let n = timed ? muat() : besar;
+    if (n < 1 && made === 0) {
+      // the steps before the drawing used up this command: stop cleanly; after two such runs in a row, draw one
+      // frame anyway, so a long preparation can never stop the film forever
+      if ((st.kosong ?? 0) < 2) { st.kosong = (st.kosong ?? 0) + 1; simpan(); belumSelesai(`${label} ${pct()}%: the steps before the drawing took this command's time`); }
+      n = 1;
+    } else if (n < 1) {
+      belumSelesai(`${label} ${pct()}%${sisaInfo()}`);
+    }
+    const a = next, b = Math.min(f1, a + Math.min(n, besar) - 1);
+    const file = namaPart(dir, a, b, ext);
+    const tmp = file.replace(/\.(\w+)$/, ".tmp.$1");
+    const t = Date.now();
+    let tFirst = 0, tLast = 0;
+    await draw({
+      frameRange: [a, b], outputLocation: tmp,
+      onProgress: ({ renderedFrames }) => {
+        if (renderedFrames >= 1 && !tFirst) tFirst = Date.now();
+        if (renderedFrames >= b - a + 1 && !tLast) tLast = Date.now();
+      },
+    });
+    fs.renameSync(tmp, file);
+    made++;
+    // seconds a frame from the frames' own times; what is left (opening the page, encoding) is the start-up
+    const dur = (Date.now() - t) / 1000, k = b - a + 1;
+    const f = k > 1 && tFirst && tLast > tFirst ? (tLast - tFirst) / 1000 / (k - 1) : Math.max(0.05, (dur - (st.startS ?? 0)) / k);
+    const s0 = Math.max(0, dur - f * k);
+    // a slower measurement counts at once, a faster one halfway (the scenes ahead may be heavy again)
+    st.sPerFrame = st.sPerFrame ? Math.max(f, (st.sPerFrame + f) / 2) : f;
+    if (k > 1 || st.startS === undefined) st.startS = st.startS === undefined ? s0 : Math.max(s0, (st.startS + s0) / 2);
+    st.kosong = 0;
+    simpan();
+    next = b + 1;
+    parts.push([a, b]);
+    console.log(`  frames ${a}-${b} in ${dur.toFixed(0)} s (${pct()}%)`);
+  }
+  return { files: parts.map(([a, b]) => namaPart(dir, a, b, ext)), made };
+}
+
+// ------------------------------------------------------------------ project fingerprint + bundle cache
+function hashTree(dir, h, contents) {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (name === ".DS_Store" || name === "node_modules") continue;
+    const p = path.join(dir, name);
+    const st = fs.statSync(p);
+    if (st.isDirectory()) hashTree(p, h, contents);
+    else h.update(`${path.relative(ROOT, p)}|${st.size}|${contents ? fs.readFileSync(p).toString("base64") : isiFile(p, st)}\n`);
+  }
+}
+// public/ by content, not by time: a make script rewrites the same sound mix (public/stories/<id>/mix.wav) on every
+// run, and a key that followed its time started the render from nothing on every "lanjut" (v2.4.3). Files over
+// 64 MB keep size + time (reading them on every command would cost more than it saves).
+const isiMemo = new Map();
+function isiFile(p, st) {
+  if (st.size > 64 * 1024 * 1024) return `t${st.mtimeMs}`;
+  const k = `${p}|${st.size}|${st.mtimeMs}`;
+  if (!isiMemo.has(k)) isiMemo.set(k, crypto.createHash("sha1").update(fs.readFileSync(p)).digest("hex"));
+  return isiMemo.get(k);
+}
+/** Everything that changes the picture or the sound: src/ and public/ (contents), remotion.config.ts. */
+export function kunciProyek() {
+  const h = crypto.createHash("sha1");
+  hashTree(path.join(ROOT, "src"), h, true);
+  hashTree(path.join(ROOT, "public"), h, false);
+  const cfg = path.join(ROOT, "remotion.config.ts");
+  if (fs.existsSync(cfg)) h.update(fs.readFileSync(cfg));
+  return h.digest("hex").slice(0, 16);
+}
+
+/** Bundle once; reuse out/hp/bundle while the project is unchanged (a chat re-runs the same step many times). */
+export async function bundleTersimpan(entry = "src/index.ts") {
+  const key = crypto.createHash("sha1").update(kunciProyek() + "|" + path.resolve(ROOT, entry)).digest("hex").slice(0, 16);
+  const dir = path.join(ROOT, "out", "hp", "bundle");
+  const stamp = path.join(dir, ".kreatorlab-key");
+  if (fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === key) return dir;
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  const { bundle } = await import("@remotion/bundler");
+  const t = Date.now();
+  const pub = path.join(ROOT, "public");
+  const url = await bundle({ entryPoint: path.resolve(ROOT, entry), outDir: dir, ...(fs.existsSync(pub) ? { publicDir: pub } : {}), onProgress: () => {} });
+  fs.writeFileSync(path.join(url, ".kreatorlab-key"), key);
+  console.log(`(bundled in ${((Date.now() - t) / 1000).toFixed(0)} s, kept for the next runs)`);
+  return url;
+}
+
+// ------------------------------------------------------------------ the sandbox's browser
+/** A Chromium already on this machine (chat sandboxes ship one for Playwright), or null. */
+export function findBrowser() {
+  const forced = process.env.KREATORLAB_BROWSER;
+  if (forced) return fs.existsSync(forced) ? forced : null;
+  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, "/opt/pw-browsers", path.join(os.homedir(), ".cache", "ms-playwright")];
+  const layouts = [
+    ["chromium_headless_shell-", ["chrome-headless-shell-linux64/chrome-headless-shell", "chrome-linux/headless_shell"]],
+    ["chromium-", ["chrome-linux64/chrome", "chrome-linux/chrome"]],
+  ];
+  for (const root of roots) {
+    if (!root || !fs.existsSync(root)) continue;
+    let entries = [];
+    try { entries = fs.readdirSync(root).sort().reverse(); } catch { continue; }
+    for (const [prefix, subs] of layouts)
+      for (const d of entries.filter((e) => e.startsWith(prefix)))
+        for (const s of subs) if (fs.existsSync(path.join(root, d, s))) return path.join(root, d, s);
+  }
+  if (process.platform === "linux")
+    for (const name of ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"]) {
+      const r = spawnSync("which", [name], { encoding: "utf8" });
+      const p = r.status === 0 ? r.stdout.trim() : "";
+      if (p && fs.existsSync(p)) return p;
+    }
+  return null;
+}
+
+// ------------------------------------------------------------------ a Chromium through the npm registry (v2.4.3)
+// A chat whose network is "package managers only" reaches registry.npmjs.org (npm ci works) but not remotion.media
+// (Remotion's own Chrome) nor Google's CDN, and a sandbox may have no Chromium of its own. @sparticuz/chromium is a
+// chrome-headless-shell build for Linux x64 shipped INSIDE its npm package (brotli), with SwiftShader for software
+// WebGL and the NSS/expat libraries a bare Linux lacks, so it arrives like any package: ≈ 75 MB once per chat
+// sandbox, kept in ~/.cache/kreatorlab-chromium and shared by every project of that chat.
+const NPM_BROWSER = "@sparticuz/chromium@158.0.0";
+function npmBrowserDir() {
+  const v = NPM_BROWSER.split("@").pop();
+  for (const base of [path.join(os.homedir(), ".cache"), path.join(ROOT, ".kreatorlab-cache")]) {
+    const d = path.join(base, "kreatorlab-chromium", v);
+    try {
+      fs.mkdirSync(d, { recursive: true });
+      fs.accessSync(d, fs.constants.W_OK);
+      return d;
+    } catch {}
+  }
+  return null;
+}
+const brotliKe = (src, dst) => fs.writeFileSync(dst, zlib.brotliDecompressSync(fs.readFileSync(src)));
+function untarBr(src, dir) {
+  const tmp = path.join(dir, `.${path.basename(src)}.tar`);
+  brotliKe(src, tmp);
+  const r = spawnSync("tar", ["-xf", tmp, "-C", dir], { encoding: "utf8" });
+  fs.rmSync(tmp, { force: true });
+  if (r.status !== 0) throw new Error(`tar ${path.basename(src)}: ${(r.stderr || "").trim()}`);
+}
+/** Shared libraries `exe` needs and this machine lacks (ldd), [] when ldd itself is missing. */
+function libsHilang(exe, extraLib) {
+  const env = extraLib ? { ...process.env, LD_LIBRARY_PATH: [extraLib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":") } : process.env;
+  const r = spawnSync("ldd", [exe], { encoding: "utf8", env });
+  return [...String(r.stdout ?? "").matchAll(/^\s*(\S+)\s*=>\s*not found/gm)].map((m) => m[1]);
+}
+/** Unpacks the npm Chromium (once per sandbox). Returns { exe, why }: exe is the launcher, or null with the reason. */
+export function npmBrowser() {
+  if (process.platform !== "linux" || os.arch() !== "x64") return { exe: null, why: `no npm Chromium for ${process.platform}-${os.arch()}` };
+  const dir = npmBrowserDir();
+  if (!dir) return { exe: null, why: "no writable folder for the npm Chromium" };
+  const launcher = path.join(dir, "chrome-headless-shell"), real = path.join(dir, "chrome"), ready = path.join(dir, ".ready");
+  if (fs.existsSync(ready) && fs.existsSync(launcher)) return { exe: launcher, why: "npm Chromium (kept from earlier)" };
+  try {
+    const pack = path.join(dir, "pack");
+    fs.mkdirSync(pack, { recursive: true });
+    const tgz = () => fs.readdirSync(pack).find((f) => f.endsWith(".tgz"));
+    if (!tgz()) {
+      console.log(`(fetching Chromium through the npm registry: ${NPM_BROWSER}, ≈ 75 MB, once per chat)`);
+      const r = spawnSync("npm", ["pack", NPM_BROWSER, "--pack-destination", pack, "--silent"], { encoding: "utf8", timeout: 240000 });
+      if (r.status !== 0 || !tgz()) return { exe: null, why: `npm could not fetch ${NPM_BROWSER} (${(r.stderr || r.error?.message || "no file").trim().split("\n").pop()})` };
+    }
+    const t = spawnSync("tar", ["-xzf", path.join(pack, tgz()), "-C", pack, "package/bin"], { encoding: "utf8" });
+    if (t.status !== 0) throw new Error(`tar: ${(t.stderr || "").trim()}`);
+    const bin = path.join(pack, "package", "bin");
+    brotliKe(path.join(bin, "chromium.br"), `${real}.tmp`);
+    fs.chmodSync(`${real}.tmp`, 0o755);
+    fs.renameSync(`${real}.tmp`, real);
+    untarBr(path.join(bin, "swiftshader.tar.br"), dir); // libEGL / libGLESv2 / libvk_swiftshader next to the binary: WebGL
+    untarBr(path.join(bin, "al2023.tar.br"), dir); // lib/: libnss3, libnspr4, libexpat … used only when the system lacks them
+    fs.rmSync(pack, { recursive: true, force: true });
+    const lib = path.join(dir, "lib");
+    const miss = libsHilang(real);
+    fs.rmSync(launcher, { force: true });
+    if (miss.length) {
+      const still = libsHilang(real, lib);
+      if (still.length) return { exe: null, why: `the npm Chromium needs system libraries this sandbox lacks: ${still.join(", ")}` };
+      fs.writeFileSync(launcher, `#!/bin/sh\nLD_LIBRARY_PATH="${lib}\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "${real}" "$@"\n`, { mode: 0o755 });
+    } else fs.symlinkSync(real, launcher);
+    fs.writeFileSync(ready, `${NPM_BROWSER}\n`);
+    return { exe: launcher, why: "npm Chromium" };
+  } catch (e) {
+    return { exe: null, why: `the npm Chromium could not be unpacked (${String(e?.message ?? e).split("\n")[0]})` };
+  }
+}
+
+/** Puts the sandbox's Chromium where Remotion looks for the Chrome it downloads itself, so no download is needed. */
+function linkBrowser() {
+  if (process.platform !== "linux") return "not linux";
+  const platform = os.arch() === "arm64" ? "linux-arm64" : "linux64";
+  const base = path.join(ROOT, "node_modules", ".remotion", "chrome-headless-shell");
+  const shell = path.join(base, platform, `chrome-headless-shell-${platform}`);
+  const own = path.join(shell, "chrome-headless-shell");
+  if (fs.existsSync(own) && !fs.lstatSync(own).isSymbolicLink()) return "Remotion's own Chrome is already here";
+  let exe = findBrowser(), why = "the sandbox's own Chromium";
+  if (!exe) ({ exe, why } = npmBrowser());
+  if (!exe) return `none found: ${why} (Remotion will try to download its own Chrome, which needs network access All domains)`;
+  fs.mkdirSync(shell, { recursive: true });
+  for (const name of ["headless_shell", "chrome-headless-shell"]) {
+    const link = path.join(shell, name);
+    fs.rmSync(link, { force: true });
+    fs.symlinkSync(exe, link);
+  }
+  // the version Remotion expects, so it never deletes the folder to download again
+  try {
+    const bf = path.join(ROOT, "node_modules", "@remotion", "renderer", "dist", "browser", "get-chrome-download-url.js");
+    const v = (fs.readFileSync(bf, "utf8").match(/TESTED_VERSION\s*=\s*['"]([^'"]+)['"]/) ?? [])[1];
+    if (v) fs.writeFileSync(path.join(base, "VERSION"), `${v}-remotion-v3`);
+  } catch {}
+  return `${exe} (${why})`;
+}
+
+/** In a chat, before anything opens a browser: the link is there (a killed postinstall, a fresh node_modules). */
+export function pastikanBrowser() {
+  if (!isChat() || process.platform !== "linux" || process.env.KREATORLAB_BROWSER_SIAP === "1") return;
+  process.env.KREATORLAB_BROWSER_SIAP = "1";
+  const platform = os.arch() === "arm64" ? "linux-arm64" : "linux64";
+  const shell = path.join(ROOT, "node_modules", ".remotion", "chrome-headless-shell", platform, `chrome-headless-shell-${platform}`);
+  if (["headless_shell", "chrome-headless-shell"].some((n) => fs.existsSync(path.join(shell, n)))) return;
+  console.log(`browser: ${linkBrowser()}`);
+}
+
+// ------------------------------------------------------------------ a long film's frame rate in a chat (v2.4.3)
+/** Films longer than this many seconds are drawn at 30 fps in a chat: half the frames, half the render time. */
+export const HP_PANJANG = 60;
+/** The frame rate a chat plans for a film of `durasi` seconds made at `fps` (for estimates and plans; the render
+ *  itself also needs the style's 30 fps twin, see fpsHp). Outside a chat: always `fps`. */
+export function fpsHpRencana(durasi, fps = 60) {
+  if (!isChat()) return fps;
+  const paksa = Number(process.env.KREATORLAB_HP_FPS);
+  if (process.env.KREATORLAB_HP_FPS && Number.isFinite(paksa) && paksa > 0) return Math.min(fps, paksa);
+  return fps > 30 && durasi > HP_PANJANG ? 30 : fps;
+}
+
+/** In a chat, a long film is drawn at its style's own 30 fps timing. The final's preview twin (same component,
+ *  same film, timed at 30 fps — every style's preview is drawn that way) gives the frame count; a twin that is
+ *  missing or of another length keeps the film at its own rate. Returns the composition to render (unchanged
+ *  outside a chat, for short films, and with KREATORLAB_HP_FPS=60). */
+export async function fpsHp({ serveUrl, composition, inputProps = {}, envVariables = {} }) {
+  if (!isChat()) return composition;
+  const durasi = composition.durationInFrames / composition.fps;
+  const target = fpsHpRencana(durasi, composition.fps);
+  if (target >= composition.fps) return composition;
+  const memoFile = path.join(ROOT, "out", "hp", "fps.json");
+  let memo = {};
+  try { memo = JSON.parse(fs.readFileSync(memoFile, "utf8")); } catch {}
+  const key = crypto.createHash("sha1").update(JSON.stringify([kunciProyek(), composition.id, inputProps, target])).digest("hex").slice(0, 12);
+  if (!(key in memo)) {
+    const id = composition.id, names = [];
+    const m = id.match(/^(.*?)Final(?:HD)?(Wide)?(?:HD)?$/);
+    if (m) names.push(`${m[1]}PreviewSS${m[2] ?? ""}`, `${m[1]}Preview${m[2] ?? ""}`);
+    const c = id.match(/^(.*)-final(?:HD)?$/);
+    if (c) names.push(`${c[1]}-preview`);
+    const { selectComposition } = await import("@remotion/renderer");
+    memo[key] = null;
+    for (const n of names) {
+      try {
+        const t = await selectComposition({ serveUrl, id: n, inputProps, envVariables, chromiumOptions: { gl: "swangle" }, logLevel: "error" });
+        if (t.fps === target && Math.abs(t.durationInFrames / t.fps - durasi) < 0.1) { memo[key] = { id: n, durationInFrames: t.durationInFrames }; break; }
+      } catch {}
+    }
+    fs.mkdirSync(path.dirname(memoFile), { recursive: true });
+    fs.writeFileSync(memoFile, JSON.stringify(memo));
+  }
+  const twin = memo[key];
+  if (!twin) {
+    console.log(`MODE HP: ${composition.id} stays at ${composition.fps} fps (its style has no ${target} fps preview of the same length)`);
+    return composition;
+  }
+  console.log(`MODE HP: a ${Math.round(durasi)} s film is drawn at ${target} fps in a chat (half the frames; timing as ${twin.id}). KREATORLAB_HP_FPS=${composition.fps} keeps ${composition.fps} fps.`);
+  return { ...composition, fps: target, durationInFrames: twin.durationInFrames };
+}
+
+// ------------------------------------------------------------------ pasang (postinstall)
+const SHIM = `#!/usr/bin/env node
+// Kreatorlab MODE HP: in a Claude chat, \`remotion render\` of a video goes part by part (scripts/hp.mjs).
+process.env.KREATORLAB_HP_SHIM = "1";
+import("node:url").then((u) => import(new URL("../../scripts/hp.mjs", u.pathToFileURL(process.argv[1])).href));
+`;
+function pasang() {
+  if (!isChat()) return; // a computer: nothing changes
+  const lines = [];
+  fs.writeFileSync(path.join(ROOT, ".gl-mode"), "swangle\n");
+  lines.push("WebGL in software (.gl-mode = swangle)");
+  lines.push(`browser: ${linkBrowser()}`);
+  const bin = path.join(ROOT, "node_modules", ".bin", "remotion");
+  const real = path.join(ROOT, "node_modules", "@remotion", "cli", "remotion-cli.js");
+  if (fs.existsSync(real)) {
+    fs.rmSync(bin, { force: true });
+    fs.writeFileSync(bin, SHIM, { mode: 0o755 });
+    lines.push("remotion render → part by part, resumable");
+  }
+  fs.writeFileSync(path.join(ROOT, ".kreatorlab-hp"), new Date().toISOString() + "\n");
+  console.log(`MODE HP READY: ${lines.join(" · ")}`);
+}
+
+// ------------------------------------------------------------------ remotion render, part by part
+const BOOL = new Set(["muted", "sequence", "overwrite"]);
+const VALUE = new Set(["props", "concurrency", "frames", "gl", "crf", "x264-preset", "audio-bitrate", "log", "codec", "image-format", "jpeg-quality"]);
+
+async function remotionShim(argv) {
+  const real = path.join(ROOT, "node_modules", "@remotion", "cli", "remotion-cli.js");
+  const [cmd, ...rest] = argv;
+  const glFlag = (a) => (["render", "still", "compositions", "benchmark"].includes(cmd) && !a.some((x) => x === "--gl" || x.startsWith("--gl=")) ? [...a, "--gl=swangle"] : a);
+  // in a chat, never more browser tabs than CPUs: Remotion refuses `--concurrency=2` on a 1-CPU sandbox
+  const cores = os.availableParallelism?.() ?? os.cpus().length;
+  const fit = (a) => a.map((x) => (/^--concurrency=\d+$/.test(x) ? `--concurrency=${Math.max(1, Math.min(cores, Number(x.slice(14))))}` : x));
+  const pass = (a) => {
+    const r = spawnSync(process.execPath, [real, ...(isChat() ? fit(a) : a)], { stdio: "inherit" });
+    process.exit(r.status ?? 1);
+  };
+  if (isChat()) pastikanBrowser();
+  // `remotion bundle <entry> --out-dir=<dir>` in a chat (a make script's timing sample): the kept bundle, linked —
+  // bundling again costs a minute of a three-minute command, on every run
+  if (isChat() && cmd === "bundle") {
+    const entry = rest.find((a) => !a.startsWith("--")) ?? "src/index.ts";
+    const outDir = (rest.find((a) => a.startsWith("--out-dir=")) ?? "").slice(10);
+    if (outDir && fs.existsSync(path.resolve(entry)) && fs.statSync(path.resolve(entry)).isFile()) {
+      const kept = await bundleTersimpan(entry);
+      fs.rmSync(outDir, { recursive: true, force: true });
+      fs.symlinkSync(path.resolve(kept), path.resolve(outDir), "dir");
+      process.exit(0);
+    }
+  }
+  if (!isChat() || cmd !== "render") pass([cmd, ...(isChat() ? glFlag(rest) : rest)]);
+
+  const flags = {}, pos = [];
+  for (const a of rest) {
+    if (!a.startsWith("--")) { pos.push(a); continue; }
+    const [k, ...v] = a.slice(2).split("=");
+    if (BOOL.has(k) && !v.length) flags[k] = true;
+    else if (VALUE.has(k) && v.length) flags[k] = v.join("=");
+    else pass([cmd, ...glFlag(rest)]); // a flag this renderer does not know: Remotion's own CLI, in one go
+  }
+  const [entry, comp, out] = pos.length === 3 ? pos : pos.length === 2 && fs.existsSync(path.join(ROOT, "src", "index.ts")) ? ["src/index.ts", ...pos] : [];
+  const video = out && /\.(mp4|mov|mkv)$/i.test(out) && !flags.sequence && (!flags.codec || flags.codec === "h264");
+  if (!entry || !video) pass([cmd, ...glFlag(rest)]);
+
+  const { renderMedia, selectComposition } = await import("@remotion/renderer");
+  const serveUrl = fs.existsSync(entry) && fs.statSync(entry).isDirectory() ? path.resolve(entry) : await bundleTersimpan(entry);
+  const propsRaw = flags.props ? (fs.existsSync(flags.props) ? fs.readFileSync(flags.props, "utf8") : flags.props) : "{}";
+  const inputProps = JSON.parse(propsRaw);
+  // the CLI hands REMOTION_* variables to the scenes (render profile: REMOTION_KREATORLAB_QUALITY)
+  const envVariables = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("REMOTION_")));
+  const gl = flags.gl ?? "swangle";
+  const asli = await selectComposition({ serveUrl, id: comp, inputProps, envVariables, chromiumOptions: { gl }, logLevel: "error" });
+  // a long film: 30 fps (fpsHp); a --frames range the caller counted at the film's own rate is mapped onto it
+  const composition = await fpsHp({ serveUrl, composition: asli, inputProps, envVariables });
+  const k = composition.fps / asli.fps;
+  const [g0, g1] = flags.frames
+    ? (flags.frames.includes("-") ? flags.frames.split("-").map(Number) : [Number(flags.frames), Number(flags.frames)])
+    : [0, asli.durationInFrames - 1];
+  const f0 = k === 1 ? g0 : Math.min(composition.durationInFrames - 1, Math.ceil(g0 * k));
+  const f1 = k === 1 ? g1 : Math.max(f0, Math.min(composition.durationInFrames, Math.ceil((g1 + 1) * k)) - 1);
+  const muted = !!flags.muted;
+  const conc = Math.max(1, Math.min(Number(flags.concurrency) || 2, os.availableParallelism?.() ?? os.cpus().length, 2));
+  const crf = flags.crf !== undefined ? Number(flags.crf) : undefined;
+
+  const key = crypto.createHash("sha1")
+    .update(JSON.stringify([kunciProyek(), comp, propsRaw, f0, f1, composition.fps, muted, crf, flags["x264-preset"], flags["image-format"], flags["jpeg-quality"], gl, envVariables]))
+    .digest("hex").slice(0, 12);
+  const work = path.join(ROOT, "out", "hp", `render-${key}`);
+  fs.mkdirSync(work, { recursive: true });
+  const ext = muted ? "mp4" : "mkv";
+  console.log(`MODE HP render ${comp}: ${f1 - f0 + 1} frames, ${composition.width}×${composition.height} @ ${composition.fps} fps, software WebGL`);
+  const { files, made } = await gambarBertahap({
+    dir: work, f0, f1, ext, label: `render ${comp}`,
+    draw: ({ frameRange, outputLocation, onProgress }) => renderMedia({
+      composition, serveUrl, inputProps, envVariables, outputLocation, frameRange, onProgress, overwrite: true, logLevel: "error",
+      codec: muted ? "h264" : "h264-mkv", ...(muted ? { muted: true } : { audioCodec: "pcm-16" }),
+      ...(crf !== undefined ? { crf } : {}), ...(flags["x264-preset"] ? { x264Preset: flags["x264-preset"] } : {}),
+      pixelFormat: "yuv420p", imageFormat: flags["image-format"] ?? "jpeg", jpegQuality: Number(flags["jpeg-quality"] ?? 95),
+      concurrency: conc, chromiumOptions: { gl }, timeoutInMilliseconds: 300000,
+    }),
+  });
+  if (made > 0 && sisa() < 15) belumSelesai("all parts drawn, joining them next");
+  const list = path.join(work, "list.txt");
+  fs.writeFileSync(list, files.map((f) => `file '${path.basename(f)}'`).join("\n") + "\n");
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  const audio = muted ? ["-an"] : ["-c:a", "aac", "-b:a", flags["audio-bitrate"] ?? "320k", "-ar", "48000"];
+  const j = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-c:v", "copy", ...audio, ...(/\.mp4$/i.test(out) ? ["-movflags", "+faststart"] : []), path.resolve(out)], { encoding: "utf8" });
+  if (j.status !== 0) { console.error(`joining the parts failed (they are kept in ${work}):\n${j.stderr}`); process.exit(1); }
+  fs.rmSync(work, { recursive: true, force: true });
+  console.log(`MODE HP render done: ${out}`);
+  process.exit(0);
+}
+
+// ------------------------------------------------------------------ kirim / jalan / status
+/** Copies a finished file to the chat's outputs, so the buyer can play and save it. */
+export function kirim(file) {
+  if (!fs.existsSync(file)) { console.error(`not found: ${file}`); return null; }
+  if (!fs.existsSync(CHAT_OUTPUTS)) { console.log(`(not a chat: the file stays at ${file})`); return null; }
+  // a long film drawn at 30 fps keeps no "_60fps" in its delivered name
+  const rate = String(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout ?? "").trim().split("/").map(Number);
+  const fps = rate.length === 2 && rate[1] ? Math.round(rate[0] / rate[1]) : null;
+  const to = path.join(CHAT_OUTPUTS, fps ? path.basename(file).replace(/_\d+fps(?=\.\w+$)/, `_${fps}fps`) : path.basename(file));
+  fs.copyFileSync(file, to);
+  console.log(`DELIVER: ${to}  (present this file in the chat)`);
+  return to;
+}
+
+function newestFinal(since) {
+  const outDir = path.join(ROOT, "out");
+  const hits = [];
+  const walk = (d) => {
+    for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { if (!/^(hp|seg.*|qa|smoke|stills?|sampel|parts?|tmp)$/i.test(e.name)) walk(p); continue; }
+      if (!/\.mp4$/i.test(e.name) || /(preview|sampel|sample|tmp|raw|joined|_mux|silent|draft)/i.test(e.name)) continue;
+      const st = fs.statSync(p);
+      if (st.mtimeMs / 1000 >= since - 1) hits.push([st.mtimeMs, p]);
+    }
+  };
+  walk(outDir);
+  return hits.sort((a, b) => b[0] - a[0])[0]?.[1] ?? null;
+}
+
+function jalan(cmd) {
+  if (!cmd.length) { console.error("usage: node scripts/hp.mjs jalan -- <command …>"); process.exit(1); }
+  const t0 = Date.now() / 1000;
+  const r = spawnSync(cmd[0], cmd.slice(1), { stdio: "inherit", env: { ...process.env, KREATORLAB_T0: String(t0) } });
+  if (r.status === 2) {
+    console.log("BELUM SELESAI → run the same `node scripts/hp.mjs jalan -- …` line again (finished parts are kept).");
+    process.exit(2);
+  }
+  if (r.status !== 0) process.exit(r.status ?? 1);
+  if (isChat()) {
+    const f = newestFinal(t0);
+    if (f) kirim(f);
+  }
+  process.exit(0);
+}
+
+function status() {
+  const b = budget();
+  console.log(`Mode: ${isChat() ? "Claude chat sandbox (MODE HP)" : "computer"}`);
+  console.log(`Budget per command: ${b ? `${b} s` : "no limit"} · CPU ${os.availableParallelism?.() ?? os.cpus().length} · RAM ${Math.round(os.totalmem() / 1024 ** 3)} GB · ${process.platform}-${os.arch()}`);
+  const npm = isChat() ? npmBrowserDir() : null;
+  const npmReady = npm && fs.existsSync(path.join(npm, ".ready")) ? path.join(npm, "chrome-headless-shell") : null;
+  console.log(`Browser: ${findBrowser() ?? npmReady ?? "none preinstalled (pasang fetches one through npm)"} · installed for this project: ${fs.existsSync(path.join(ROOT, ".kreatorlab-hp")) ? "yes" : "no (run node scripts/hp.mjs pasang after npm ci)"}`);
+  if (isChat()) console.log(`Frame rate in this chat: films up to ${HP_PANJANG} s at 60 fps, longer ones at ${fpsHpRencana(HP_PANJANG + 1)} fps`);
+}
+
+const self = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+if (process.env.KREATORLAB_HP_SHIM === "1") {
+  delete process.env.KREATORLAB_HP_SHIM;
+  await remotionShim(process.argv.slice(2));
+} else if (self) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === "pasang") pasang();
+  else if (cmd === "jalan") jalan(rest[0] === "--" ? rest.slice(1) : rest);
+  else if (cmd === "kirim") { if (!kirim(path.resolve(rest[0] ?? ""))) process.exit(1); }
+  else if (cmd === "status") status();
+  else { console.error("usage: node scripts/hp.mjs pasang | jalan -- <cmd…> | kirim <file.mp4> | status"); process.exit(1); }
+}
+
+==== 70538 scripts/sfx-engine.mjs
+// Kreatorlab sound engine (classic and light styles): one sound plan → a stereo 48 kHz bed = music + room ambience + SFX.
+// Everything is synthesised (no samples, nothing to license). The SFX recipes were tuned against a reference set made with
+// ElevenLabs sound effects: envelope (attack, decay to −20/−40 dB), spectral centroid and band balance of each kind
+// (whoosh ≈ 350 Hz soft / ≈ 1,4 kHz fast; pop = 3,6 kHz click + 1 kHz body; metal impact = inharmonic 0,7–2,5 kHz
+// partials; soft impact = 55 Hz thud; bell = 2,1 kHz + a 5,5 kHz cluster…). A buyer's own ElevenLabs effects can replace
+// any cue (library in ~/.kreatorlab/sfx, see scripts/sound.mjs). Deterministic: the same plan gives the same file.
+//   import { renderPlan, writeWav, KINDS, MOODS, PLACES } from "./sfx-engine.mjs"
+
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+export const KINDS = ["whoosh", "whoosh-fast", "pop", "click", "tick", "impact-hard", "impact-soft", "blade", "riser", "thump", "boom", "ding", "slide", "sparkle", "rain"];
+export const MOODS = ["penasaran", "tegang", "kagum", "tenang", "ceria", "hangat", "misteri"];
+export const PLACES = ["ruangan", "dapur", "teras", "luar", "jalan", "alam", "studio"];
+
+const SR = 48000;
+const TAU = Math.PI * 2;
+const db = (d) => 10 ** (d / 20);
+const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+/** Seeded random (Park–Miller), 0…1. */
+const rng = (seed) => { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** RBJ biquad with per-call coefficient updates (for sweeps). */
+class Biquad {
+  constructor() { this.x1 = this.x2 = this.y1 = this.y2 = 0; this.set("lp", 1000, 0.7); }
+  set(type, f, q) {
+    const w = (TAU * clamp(f, 10, SR * 0.45)) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    else { b0 = a; b1 = 0; b2 = -a; } // band-pass, 0 dB peak
+    a0 = 1 + a; a1 = -2 * c; a2 = 1 - a;
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
+}
+/** Pink-ish noise (Kellet) and brown noise from one seeded source. */
+const noises = (r) => {
+  let b0 = 0, b1 = 0, b2 = 0, br = 0;
+  return {
+    white: () => r() * 2 - 1,
+    pink: () => { const w = r() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; return (b0 + b1 + b2 + w * 0.1848) * 0.18; },
+    brown: () => { br = (br + (r() * 2 - 1) * 0.02) * 0.998; return br * 3.2; },
+  };
+};
+
+// ------------------------------------------------------------------------------------------------ the mix buffer
+class Mix {
+  constructor(seconds) { this.n = Math.ceil(seconds * SR); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
+  /** equal-power pan, −1 … 1 */
+  add(i, v, pan = 0) { if (i < 0 || i >= this.n) return; const a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4); this.L[i] += v * Math.cos(a); this.R[i] += v * Math.sin(a); }
+}
+
+// ------------------------------------------------------------------------------------------------ SFX recipes
+// Each recipe writes one event at t0 (seconds). g = linear gain, r = seeded random for small per-hit variation.
+const env = (t, attack, tau) => (t < attack ? (t / attack) ** 1.5 : Math.exp(-(t - attack) / tau));
+/** 40 ms fade at the end of a recipe's window, so no event is ever cut off with a click. */
+const tail = (j, n) => Math.min(1, (n - j) / (0.04 * SR));
+
+const RECIPES = {
+  /** Soft pass-by: ≈0,23 s swell, centre 500 → 360 → 330 Hz, sub layer, panned across. */
+  whoosh(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lp = new Biquad().set("lp", 1400, 0.7), sub = new Biquad().set("lp", 150, 0.7);
+    const A = o.dur ? o.dur * 0.4 : 0.23, T = A + 0.9, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? -0.6;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 500 - 140 * (t / A) : 360 - 30 * Math.min(1, (t - A) / 0.5), 0.75);
+      const e = env(t, A, 0.15), x = lp.run(bp.run(N.pink())) * 2.4 + sub.run(N.brown()) * 0.16;
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 + (-2 * p0) * Math.min(1, t / T));
+    }
+  },
+  /** Fast swipe: 0,09 s attack, centre 1,6 → 1,4 → 0,8 kHz, a little air on the peak. */
+  "whoosh-fast"(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), lo = new Biquad().set("bp", 320, 0.8), air = new Biquad().set("hp", 3200, 0.7);
+    const A = 0.09, T = 0.75, s0 = Math.floor((t0 - A) * SR), p0 = o.pan ?? 0.5;
+    for (let j = 0; j < T * SR; j++) {
+      const t = j / SR; if (j % 32 === 0) bp.set("bp", t < A ? 1600 - 200 * (t / A) : 1400 * Math.exp(-(t - A) / 0.35) + 600, 0.9);
+      const e = env(t, A, 0.075 + 0.1 * sm(0.15, 0.5, t)), w = N.pink();
+      const x = bp.run(w) * 1.0 + lo.run(N.pink()) * 1.9 + air.run(N.white()) * 0.07 * Math.exp(-Math.abs(t - A) / 0.05);
+      m.add(s0 + j, x * e * g * tail(j, T * SR), p0 - 2 * p0 * Math.min(1, t / 0.4));
+    }
+  },
+  /** Bubbly pop: a 3,6 kHz bright ring + a 1 kHz body that drops in pitch. */
+  pop(m, t0, g, r, o) {
+    const f1 = (o.f ?? 950) * (0.96 + r() * 0.08), f2 = 3600 * (0.97 + r() * 0.06), N = noises(r), bp = new Biquad().set("bp", f2, 10), s0 = Math.floor(t0 * SR);
+    let ph1 = 0, ph2 = 0;
+    for (let j = 0; j < 0.4 * SR; j++) {
+      const t = j / SR; ph1 += (TAU * f1 * (1 + 0.25 * Math.exp(-t / 0.008))) / SR; ph2 += (TAU * f2) / SR;
+      const a = Math.min(1, t / 0.0012);
+      const x = Math.sin(ph1) * Math.exp(-t / 0.04) * 0.55 + (Math.sin(ph2) * 0.6 + bp.run(N.white()) * 2.2) * Math.exp(-t / 0.075);
+      m.add(s0 + j, x * a * g, o.pan ?? 0);
+    }
+  },
+  /** UI tap: tiny click + 1,2 kHz tone. */
+  click(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2500, 0.7), f = (o.f ?? 1200) * (0.97 + r() * 0.06), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 0.12 * SR; j++) { const t = j / SR; m.add(s0 + j, (hp.run(N.white()) * Math.exp(-t / 0.002) * 0.9 + Math.sin(TAU * f * t) * Math.exp(-t / 0.015) * 0.5) * g, o.pan ?? 0); }
+  },
+  /** Clock tick: crisp click + wooden body modes (281 / 516 Hz) and two short high partials. */
+  tick(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1500, 0.7), s0 = Math.floor(t0 * SR), d = 0.97 + r() * 0.06;
+    const modes = [[281, 0.4, 0.025], [516, 0.35, 0.02], [1688, 0.8, 0.012], [4523, 0.75, 0.007]];
+    for (let j = 0; j < 0.25 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.003) * 2.6;
+      for (const [f, a, tau] of modes) x += Math.sin(TAU * f * d * t) * a * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0005) * g, o.pan ?? 0);
+    }
+  },
+  /** Hard hit on metal: a bright transient + inharmonic partials 0,7–2,5 kHz (−20 dB in ≈0,16 s) + a short low body. */
+  "impact-hard"(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), body = new Biquad().set("lp", 220, 0.8), s0 = Math.floor(t0 * SR), d = 0.95 + r() * 0.1;
+    const parts = [[727, 0.4, 0.12], [1008, 0.5, 0.1], [1641, 0.65, 0.085], [2016, 1.0, 0.08], [2484, 0.9, 0.07], [3150, 0.75, 0.055], [4210, 0.6, 0.045], [5630, 0.45, 0.035]];
+    for (let j = 0; j < 0.9 * SR; j++) {
+      const t = j / SR; let x = hp.run(N.white()) * Math.exp(-t / 0.007) * 2.2 + body.run(N.white()) * Math.exp(-t / 0.03) * 1.6;
+      for (const [f, a, tau] of parts) x += Math.sin(TAU * f * d * t + f) * a * 0.42 * Math.exp(-t / tau);
+      m.add(s0 + j, x * Math.min(1, t / 0.0004) * g, o.pan ?? 0);
+    }
+  },
+  /** Soft landing: a 75 → 48 Hz thud (−20 dB in ≈0,26 s), faint 160–470 Hz knock, a muffled noise puff. */
+  "impact-soft"(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 320, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.0 * SR; j++) {
+      const t = j / SR; ph += (TAU * (48 + 27 * Math.exp(-t / 0.05))) / SR;
+      let x = Math.sin(ph) * Math.exp(-t / 0.115) * 1.0 + lp.run(N.white()) * Math.exp(-t / 0.03) * 1.2;
+      for (const [f, a] of [[164, 0.16], [211, 0.12], [281, 0.08]]) x += Math.sin(TAU * f * t) * a * Math.exp(-t / 0.07);
+      m.add(s0 + j, x * Math.min(1, t / 0.008) * g, o.pan ?? 0);
+    }
+  },
+  /** Blade through hard plastic: a scraping 3–8 kHz band with resonances at 3,6 / 5,5 / 6,8 kHz. */
+  blade(m, t0, g, r, o) {
+    const N = noises(r), hp = new Biquad().set("hp", 2800, 0.7), top = new Biquad().set("lp", 7500, 0.7), rs = [3600, 5500, 6800].map((f) => new Biquad().set("bp", f * (0.97 + r() * 0.06), 6));
+    const T = o.dur ?? 0.16, s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < (T + 0.25) * SR; j++) {
+      const t = j / SR, w = N.white(), scrape = 0.6 + 0.4 * Math.sin(TAU * (55 + 25 * Math.sin(t * 9)) * t);
+      const e = t < 0.015 ? t / 0.015 : t < T ? 1 - 0.3 * (t / T) : 0.7 * Math.exp(-(t - T) / 0.03);
+      const x = top.run(hp.run(w) * 0.6 + rs.reduce((s, b) => s + b.run(w), 0) * 1.6);
+      m.add(s0 + j, x * e * scrape * g * tail(j, (T + 0.25) * SR), o.pan ?? 0);
+    }
+  },
+  /** Tension riser: a 900 → 1450 Hz noise band and a rising tone, swelling to t0 + dur, then cut. */
+  riser(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 1.6, s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < T * SR; j++) {
+      const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 900 * (1450 / 900) ** u, 3);
+      ph += (TAU * (450 * 1.6 ** u)) / SR;
+      const e = u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1);
+      m.add(s0 + j, (bp.run(N.white()) * 2.4 + Math.sin(ph) * 0.18) * e * g, (o.pan ?? 0) + 0.3 * Math.sin(u * 6));
+    }
+  },
+  /** Low thump: 60 → 40 Hz, long tail (−40 dB at ≈1,2 s). */
+  thump(m, t0, g, r, o) {
+    const N = noises(r), lp = new Biquad().set("lp", 200, 0.7), s0 = Math.floor(t0 * SR); let ph = 0;
+    for (let j = 0; j < 1.6 * SR; j++) {
+      const t = j / SR; ph += (TAU * (40 + 20 * Math.exp(-t / 0.06))) / SR;
+      const x = (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * (0.75 * Math.exp(-t / 0.12) + 0.25 * Math.exp(-t / 0.35)) + lp.run(N.white()) * Math.exp(-t / 0.02) * 0.8;
+      m.add(s0 + j, x * Math.min(1, t / 0.004) * g * tail(j, 1.6 * SR), o.pan ?? 0);
+    }
+  },
+  /** Big low hit: thump + a sub rumble for the end card or a reveal. */
+  boom(m, t0, g, r, o) {
+    RECIPES.thump(m, t0, g, r, o);
+    const N = noises(r), lp = new Biquad().set("lp", 110, 0.7), s0 = Math.floor(t0 * SR);
+    for (let j = 0; j < 2.4 * SR; j++) { const t = j / SR; m.add(s0 + j, (lp.run(N.white()) * 3 + Math.sin(TAU * 34 * t) * 0.5) * Math.exp(-t / 0.6) * Math.min(1, t / 0.01) * g * 0.8 * tail(j, 2.4 * SR), o.pan ?? 0); }
+  },
+  /** Small bell: 2,1 kHz fundamental (−20 dB in ≈0,43 s) + a 5,25–5,7 kHz cluster. */
+  ding(m, t0, g, r, o) {
+    const f = (o.f ?? 2109) * (0.99 + r() * 0.02), s0 = Math.floor(t0 * SR);
+    const parts = [[1, 1, 0.19], [2.49, 0.18, 0.07], [2.61, 0.16, 0.075], [2.7, 0.14, 0.065], [0.5, 0.12, 0.25]];
+    for (let j = 0; j < 1.2 * SR; j++) { const t = j / SR; let x = 0; for (const [k, a, tau] of parts) x += Math.sin(TAU * f * k * t) * a * Math.exp(-t / tau); m.add(s0 + j, x * Math.min(1, t / 0.002) * g * 0.6, o.pan ?? 0); }
+  },
+  /** A card or paper sliding in: an airy swish, then a small tap when it lands. */
+  slide(m, t0, g, r, o) {
+    const N = noises(r), bp = new Biquad(), T = o.dur ?? 0.32, s0 = Math.floor((t0 - T) * SR);
+    for (let j = 0; j < T * SR; j++) { const u = j / (T * SR); if (j % 32 === 0) bp.set("bp", 7000 - 4000 * u, 1.2); m.add(s0 + j, bp.run(N.white()) * Math.sin(Math.PI * u) ** 1.5 * 0.4 * g, (o.pan ?? 0) - 0.4 + 0.8 * u); }
+    RECIPES["impact-soft"](m, t0, g * 0.45, r, { ...o, pan: o.pan ?? 0 });
+    RECIPES.click(m, t0, g * 0.25, r, o);
+  },
+  /** Rain from t0 for `dur` s (fades in 1 s, out 1,2 s): a bright hiss, a soft low body and the odd close drop, two
+   *  decorrelated sides. Not from the reference set; for a shot where it starts to rain. */
+  rain(m, t0, g, r, o) {
+    const T = o.dur ?? 4, s0 = Math.floor(t0 * SR), n = Math.floor((T + 1.2) * SR);
+    for (const side of [-0.7, 0.7]) {
+      const N = noises(r), hp = new Biquad().set("hp", 1800, 0.7), lp = new Biquad().set("lp", 7000, 0.7), body = new Biquad().set("lp", 700, 0.7), drop = new Biquad().set("bp", 3200, 4);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR, e = sm(0, 1, t) * (1 - sm(T, T + 1.2, t));
+        const d = r() < 0.0006 ? (r() * 2 - 1) * 6 : 0;
+        const x = lp.run(hp.run(N.white())) * 0.5 + body.run(N.pink()) * 0.9 + drop.run(d) * 0.6;
+        m.add(s0 + j, x * e * g, side);
+      }
+    }
+  },
+  /** Light shimmer: a few staggered high pings. */
+  sparkle(m, t0, g, r, o) { for (let k = 0; k < 7; k++) RECIPES.ding(m, t0 + k * 0.045 + r() * 0.03, g * (0.55 - k * 0.05), r, { f: 2600 + r() * 2600, pan: (r() * 2 - 1) * 0.6 }); },
+};
+
+// >>> PUSTAKA (the directed kits' copy of this file is written without the PUSTAKA parts: tools/build.mjs)
+// ------------------------------------------------------------------------------------------------ named sounds (library)
+// 91 sounds in 12 families, each made by code at render time (no audio files). A cue names one with `kind`:
+// { t, kind: "sapuan-pendek" }. Families 01–02 (scene changes, camera moves) PEAK at t; "menanjak-*" and
+// "simbal-terbalik" START at t and end 1 / 2 / 4 s later; everything else starts at t.
+const PUSTAKA = (() => {
+  const N = (s) => Math.max(1, Math.round(s * SR));
+  const db = (d) => 10 ** (d / 20);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const xlerp = (a, b, u) => a * (b / a) ** u; // exponential (pitch) interpolation
+  const rng = (seed) => { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
+  
+  // ---- sources ------------------------------------------------------------------------------------------------------------
+  const white = (n, r) => { const y = new Float64Array(n); for (let i = 0; i < n; i++) y[i] = r() * 2 - 1; return y; };
+  const pink = (n, r) => { // Paul Kellet's filter
+    const y = new Float64Array(n); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < n; i++) { const w = r() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856;
+      b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; y[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; }
+    return y;
+  };
+  const at = (v, i, n) => (typeof v === "number" ? v : typeof v === "function" ? v(i / SR, i / n) : v[i]);
+  /** oscillator with a frequency that may change per sample; shape: sin | tri | sqr | saw */
+  const osc = (n, f, shape = "sin", ph0 = 0) => {
+    const y = new Float64Array(n); let ph = ph0;
+    for (let i = 0; i < n; i++) { ph += at(f, i, n) / SR; const p = ph - Math.floor(ph);
+      y[i] = shape === "sin" ? Math.sin(TAU * p) : shape === "tri" ? 1 - 4 * Math.abs(p - 0.5) : shape === "sqr" ? (p < 0.5 ? 1 : -1) : 2 * p - 1; }
+    return y;
+  };
+  const curve = (n, fn) => { const y = new Float64Array(n); for (let i = 0; i < n; i++) y[i] = fn(i / SR, i / n); return y; };
+  const mul = (a, b) => { const y = new Float64Array(a.length); for (let i = 0; i < a.length; i++) y[i] = a[i] * at(b, i, a.length); return y; };
+  const add = (...xs) => { const n = Math.max(...xs.map((x) => x.length)), y = new Float64Array(n); for (const x of xs) for (let i = 0; i < x.length; i++) y[i] += x[i]; return y; };
+  const gain = (a, g) => mul(a, g);
+  /** exponential decay with a short attack (seconds) */
+  const dec = (attack, tau) => (t) => (t < attack ? (t / attack) ** 0.7 : Math.exp(-(t - attack) / tau));
+  /** a swell that peaks at `pos` (0…1 of the length) */
+  const bell = (pos, sharp = 1) => (_, u) => Math.sin(Math.PI * u ** (Math.log(0.5) / Math.log(pos))) ** sharp;
+  
+  // ---- filters ------------------------------------------------------------------------------------------------------------
+  /** state-variable filter (TPT), cutoff and Q may change per sample. mode: lp | hp | bp (unity peak) */
+  const svf = (x, fc, q, mode = "lp") => {
+    const y = new Float64Array(x.length); let s1 = 0, s2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const g = Math.tan(Math.PI * clamp(at(fc, i, x.length), 15, SR * 0.45) / SR), k = 1 / at(q, i, x.length);
+      const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2, v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+      s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+      y[i] = mode === "lp" ? v2 : mode === "bp" ? k * v1 : x[i] - k * v1 - v2;
+    }
+    return y;
+  };
+  const sat = (x, drive = 1) => { const y = new Float64Array(x.length), k = Math.tanh(drive); for (let i = 0; i < x.length; i++) y[i] = Math.tanh(x[i] * drive) / k; return y; };
+  const crush = (x, bits, hold) => { const y = new Float64Array(x.length), q = 2 ** (bits - 1); let v = 0; for (let i = 0; i < x.length; i++) { if (i % hold === 0) v = Math.round(x[i] * q) / q; y[i] = v; } return y; };
+  const rev = (x) => Float64Array.from(x).reverse();
+  const pad = (x, s) => { const y = new Float64Array(x.length + N(s)); y.set(x); return y; };
+  /** lay `src` into a longer buffer at `t` seconds */
+  const put = (dst, src, t, g = 1) => { const o = Math.round(t * SR); for (let i = 0; i < src.length && o + i < dst.length; i++) dst[o + i] += src[i] * g; return dst; };
+  
+  // ---- stereo ------------------------------------------------------------------------------------------------------------
+  const pan = (m, p = 0) => { const L = new Float64Array(m.length), R = new Float64Array(m.length); for (let i = 0; i < m.length; i++) { const a = (clamp(at(p, i, m.length), -1, 1) + 1) * Math.PI / 4; L[i] = m[i] * Math.cos(a) * Math.SQRT2; R[i] = m[i] * Math.sin(a) * Math.SQRT2; } return { L, R }; };
+  /** mid + a different "side" signal → a wide but mono-safe image */
+  const wide = (mid, side, w = 0.35, p = 0) => { const s = pan(mid, p); for (let i = 0; i < mid.length; i++) { s.L[i] += side[i] * w; s.R[i] -= side[i] * w; } return s; };
+  const smix = (...ss) => ({ L: add(...ss.map((s) => s.L)), R: add(...ss.map((s) => s.R)) });
+  const sgain = (s, g) => ({ L: mul(s.L, g), R: mul(s.R, g) });
+  /** small plate-like reverb (8 combs + 4 all-passes per side) */
+  const reverb = (s, { wet = 0.15, room = 0.78, damp = 0.35, tail = 0.8 } = {}) => {
+    const k = SR / 44100, CO = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], AP = [556, 441, 341, 225];
+    const one = (x, spread) => {
+      const n = x.length + N(tail), out = new Float64Array(n);
+      for (const c of CO) { const d = Math.round((c + spread) * k), b = new Float64Array(d); let p = 0, lp = 0;
+        for (let i = 0; i < n; i++) { const o = b[p]; lp = o * (1 - damp) + lp * damp; b[p] = (i < x.length ? x[i] : 0) + lp * room; out[i] += o; if (++p >= d) p = 0; } }
+      for (const a of AP) { const d = Math.round((a + spread) * k), b = new Float64Array(d); let p = 0;
+        for (let i = 0; i < n; i++) { const o = b[p], v = out[i]; b[p] = v + o * 0.5; out[i] = o - v; if (++p >= d) p = 0; } }
+      return gain(out, 0.0075);
+    };
+    const wl = one(add(s.L, gain(s.R, 0.3)), 0), wr = one(add(s.R, gain(s.L, 0.3)), 23);
+    return { L: add(pad(s.L, tail), gain(wl, wet / 0.15)), R: add(pad(s.R, tail), gain(wr, wet / 0.15)) };
+  };
+  
+  // ---- building blocks ----------------------------------------------------------------------------------------------------
+  /** air moving past: band of noise whose centre swells up to `f1` at the peak and falls to `f2` */
+  const whoosh = ({ dur, f0 = 250, f1 = 2200, f2 = 400, q = 1.1, pos = 0.45, sharp = 1.6, air = 0.25, low = 0.3, p0 = -0.6, p1 = 0.6, wet = 0.08, seed = 1, tone = 0, pf = null }) => {
+    const n = N(dur), r = rng(seed), b = bell(pos, 1), e = curve(n, bell(pos, sharp));
+    const fc = curve(n, (t, u) => xlerp(u < pos ? f0 : f2, f1, b(t, u) ** 1.3));
+    const band = (src) => svf(svf(src, fc, q, "bp"), (t, u) => fc[Math.min(n - 1, Math.round(u * n))] * 2.2, 0.7, "lp");
+    const mid = add(mul(band(pink(n, r)), e), gain(mul(svf(white(n, r), 5200, 0.7, "hp"), curve(n, bell(pos, sharp * 2.2))), air * 0.5),
+      gain(mul(svf(svf(pink(n, r), 220, 0.7, "lp"), 70, 0.7, "hp"), curve(n, bell(pos, sharp * 0.8))), low * 1.3),
+      tone ? gain(mul(osc(n, (t, u) => fc[Math.min(n - 1, Math.round(u * n))] * 0.5, "sin"), e), tone) : new Float64Array(n));
+    const side = mul(band(pink(n, r)), e);
+    return reverb(wide(mid, side, 0.45, pf ?? ((_, u) => lerp(p0, p1, u))), { wet, room: 0.7, tail: 0.5 });
+  };
+  /** a note: sine partials with their own decays */
+  const note = (f, parts, dur, attack = 0.002) => { const n = N(dur); return add(...parts.map(([ratio, g, tau, det = 0]) => mul(osc(n, f * ratio + det), (t) => g * dec(attack, tau)(t)))); };
+  const BELL = [[1, 1, 0.9], [2.0, 0.5, 0.6], [2.76, 0.32, 0.4], [5.4, 0.14, 0.22], [8.93, 0.06, 0.12]];
+  const MARIMBA = [[1, 1, 0.22], [4, 0.28, 0.05], [9.2, 0.08, 0.02]];
+  const GLASS = [[1, 1, 0.5], [2.01, 0.35, 0.35, 1.5], [3, 0.18, 0.2], [4.2, 0.08, 0.1]];
+  /** a short tuned blip with a pitch move */
+  const blip = (f0, f1, glide, tau, dur, shape = "sin") => { const n = N(dur); return mul(osc(n, (t) => xlerp(f1, f0, Math.exp(-t / glide)), shape), dec(0.0015, tau)); };
+  /** a click: a few milliseconds of band-limited noise + a tiny tone */
+  const click = ({ f = 2600, tau = 0.004, body = 0, bodyF = 180, bodyTau = 0.02, bright = 1, seed = 1, dur = 0.12 }) => {
+    const n = N(dur), r = rng(seed);
+    return add(mul(svf(white(n, r), f, 1.6, "bp"), (t) => bright * dec(0.0004, tau)(t)), mul(osc(n, f * 0.5), (t) => 0.35 * dec(0.0003, tau * 0.8)(t)),
+      body ? mul(osc(n, (t) => bodyF * (1 + 0.6 * Math.exp(-t / 0.006))), (t) => body * dec(0.001, bodyTau)(t)) : new Float64Array(n));
+  };
+  /** a hit: sub that drops in pitch + a burst of noise that closes + a click on top */
+  const hit = ({ f0 = 140, f1 = 48, glide = 0.045, subTau = 0.2, sub = 0.75, knock = 1.1, nz = 0.6, nzF0 = 6000, nzF1 = 300, nzTau = 0.06, snap = 0.5, drive = 1.6, dur = 0.9, seed = 1 }) => {
+    const n = N(dur), r = rng(seed);
+    const s = mul(osc(n, (t) => xlerp(f1, f0, Math.exp(-t / glide))), (t) => sub * dec(0.002, subTau)(t));
+    const z = mul(svf(pink(n, r), (t) => xlerp(nzF1, nzF0, Math.exp(-t / (nzTau * 0.8))), 0.8, "lp"), (t) => nz * 4 * dec(0.001, nzTau)(t));
+    // a phone speaker plays nothing below ~150 Hz: the knock (2.6× the sub, short) is what is heard there
+    const k = mul(osc(n, (t) => 2.6 * xlerp(f1, f0, Math.exp(-t / (glide * 0.7))), "tri"), (t) => knock * dec(0.0015, subTau * 0.6)(t));
+    return sat(add(s, k, z, gain(click({ f: 3200, tau: 0.003, seed: seed + 9, dur }), snap)), drive);
+  };
+  /** rising tension: noise and a tone that open and climb, cut at the end */
+  const riser = ({ dur, f0 = 200, f1 = 7000, tone = 0.25, t0 = 110, t1 = 880, trem = 0, curveP = 2.2, seed = 1 }) => {
+    const n = N(dur), r = rng(seed), amp = curve(n, (_, u) => u ** curveP * (trem ? 0.72 + 0.28 * Math.sin(TAU * (2 + trem * u * u) * u * dur) : 1) * Math.min(1, (1 - u) * dur / 0.012));
+    const fc = (_, u) => xlerp(f0, f1, u ** 1.4);
+    const mid = add(mul(svf(pink(n, r), fc, 1.4, "bp"), amp), gain(mul(svf(white(n, r), (_, u) => xlerp(2500, 9000, u), 0.7, "hp"), (t, u) => amp[Math.round(u * (n - 1))] * u), 0.22),
+      gain(mul(add(osc(n, (_, u) => xlerp(t0, t1, u ** 1.5), "tri"), gain(osc(n, (_, u) => xlerp(t0, t1, u ** 1.5) * 1.5, "sin"), 0.5)), amp), tone));
+    return wide(mid, mul(svf(pink(n, r), fc, 1.4, "bp"), amp), 0.5);
+  };
+  const seq = (dur, items) => { const y = new Float64Array(N(dur)); for (const [t, x, g = 1] of items) put(y, x, t, g); return y; };
+  const sseq = (dur, items) => { const L = new Float64Array(N(dur)), R = new Float64Array(N(dur)); for (const [t, x, g = 1] of items) { put(L, x.L, t, g); put(R, x.R, t, g); } return { L, R }; };
+  const mono = (m, p = 0, wet = 0, o = {}) => (wet ? reverb(pan(m, p), { wet, ...o }) : pan(m, p));
+  const key = (seed, f = 3200) => { const r = rng(seed); return add(click({ f: f * (0.85 + r() * 0.3), tau: 0.003, bright: 0.9, seed, dur: 0.09 }), gain(click({ f: 700, tau: 0.008, body: 0.8, bodyF: 140 + r() * 50, bodyTau: 0.018, bright: 0.5, seed: seed + 1, dur: 0.09 }), 0.7)); };
+  
+  // ---- the pack: [folder, name, peak dBFS, () => stereo, note] ----------------------------------------------------------------
+  const PACK = [
+    // 01 ---------------------------------------------------------------
+    ["01 Whoosh & Transisi", "whoosh-pendek", -3, () => whoosh({ dur: 0.38, f1: 2800, f2: 600, sharp: 2, seed: 11 })],
+    ["01 Whoosh & Transisi", "whoosh-sedang", -3, () => whoosh({ dur: 0.7, f1: 2100, seed: 12 })],
+    ["01 Whoosh & Transisi", "whoosh-panjang", -3, () => whoosh({ dur: 1.4, f0: 180, f1: 1500, f2: 260, sharp: 1.3, wet: 0.14, seed: 13 })],
+    ["01 Whoosh & Transisi", "whoosh-tebal", -2, () => whoosh({ dur: 0.9, f0: 120, f1: 800, f2: 160, low: 0.8, air: 0.08, q: 0.9, seed: 14 })],
+    ["01 Whoosh & Transisi", "whoosh-tipis", -5, () => whoosh({ dur: 0.5, f0: 1200, f1: 6500, f2: 2000, low: 0, air: 0.6, q: 1.4, seed: 15 })],
+    ["01 Whoosh & Transisi", "whoosh-ganda", -3, () => smix(whoosh({ dur: 0.34, f1: 2600, p0: -0.7, p1: 0.2, seed: 16 }), sgain({ L: put(new Float64Array(N(1.2)), whoosh({ dur: 0.4, f1: 3200, p0: 0.7, p1: -0.2, seed: 17 }).L, 0.24), R: put(new Float64Array(N(1.2)), whoosh({ dur: 0.4, f1: 3200, p0: 0.7, p1: -0.2, seed: 17 }).R, 0.24) }, 1))],
+    ["01 Whoosh & Transisi", "swish-cepat", -4, () => whoosh({ dur: 0.2, f0: 800, f1: 5200, f2: 1500, sharp: 2.4, low: 0.05, air: 0.5, wet: 0.04, seed: 18 })],
+    ["01 Whoosh & Transisi", "whoosh-kiri-ke-kanan", -3, () => whoosh({ dur: 0.8, p0: -1, p1: 1, seed: 19 })],
+    ["01 Whoosh & Transisi", "whoosh-kanan-ke-kiri", -3, () => whoosh({ dur: 0.8, p0: 1, p1: -1, seed: 20 })],
+    ["01 Whoosh & Transisi", "whoosh-bernada", -4, () => whoosh({ dur: 0.75, f0: 300, f1: 1800, f2: 500, tone: 0.25, q: 2.2, seed: 21 })],
+    ["01 Whoosh & Transisi", "transisi-hisap", -3, () => whoosh({ dur: 0.9, pos: 0.86, sharp: 1.2, f0: 200, f1: 4200, f2: 4200, wet: 0.03, p0: 0, p1: 0, seed: 22 }), "membesar lalu putus: pas sebelum potongan"],
+    ["01 Whoosh & Transisi", "transisi-whoosh-hit", -2, () => { const w = whoosh({ dur: 0.55, pos: 0.9, sharp: 2, f1: 3000, f2: 3000, wet: 0.03, p0: -0.4, p1: 0, seed: 23 }), h = reverb(pan(hit({ f0: 120, f1: 45, nz: 1.0, seed: 24 })), { wet: 0.18 }); const n = N(2); return { L: put(put(new Float64Array(n), w.L, 0, 0.8), h.L, 0.5), R: put(put(new Float64Array(n), w.R, 0, 0.8), h.R, 0.5) }; }, "whoosh yang mendarat di dentum"],
+    // 02 ---------------------------------------------------------------
+    ["02 Klik & UI", "klik-lembut", -10, () => mono(svf(click({ f: 1500, tau: 0.005, bright: 0.8, seed: 31 }), 4000, 0.7, "lp"))],
+    ["02 Klik & UI", "klik-tajam", -8, () => mono(click({ f: 3800, tau: 0.003, seed: 32 }))],
+    ["02 Klik & UI", "klik-ganda", -8, () => mono(seq(0.25, [[0, click({ f: 3000, seed: 33 })], [0.085, click({ f: 3600, seed: 34 }), 0.85]]))],
+    ["02 Klik & UI", "tap", -8, () => mono(click({ f: 1900, tau: 0.004, body: 1.1, bodyF: 190, bodyTau: 0.022, bright: 0.6, seed: 35, dur: 0.16 }))],
+    ["02 Klik & UI", "tombol", -8, () => mono(seq(0.3, [[0, click({ f: 2400, tau: 0.003, body: 0.7, bodyF: 260, seed: 36 })], [0.055, click({ f: 1700, tau: 0.005, body: 0.9, bodyF: 170, seed: 37 }), 0.9]])), "tekan lalu lepas"],
+    ["02 Klik & UI", "toggle-nyala", -9, () => mono(add(pad(click({ f: 2600, seed: 38 }), 0.2), blip(900, 520, 0.02, 0.05, 0.3)), 0, 0.05)],
+    ["02 Klik & UI", "toggle-mati", -9, () => mono(add(pad(click({ f: 2200, seed: 39 }), 0.2), blip(480, 820, 0.025, 0.05, 0.3)), 0, 0.05)],
+    ["02 Klik & UI", "hover", -14, () => mono(mul(osc(N(0.06), 2100), dec(0.002, 0.012)))],
+    ["02 Klik & UI", "geser", -9, () => whoosh({ dur: 0.16, f0: 1500, f1: 5000, f2: 2500, low: 0, air: 0.4, sharp: 2, wet: 0.02, p0: -0.3, p1: 0.3, seed: 40 })],
+    ["02 Klik & UI", "pilih", -9, () => mono(add(blip(1320, 880, 0.012, 0.06, 0.3), gain(click({ f: 3000, seed: 41, dur: 0.3 }), 0.4)), 0, 0.06)],
+    // 03 ---------------------------------------------------------------
+    ["03 Pop & Notifikasi", "pop-kecil", -7, () => mono(blip(1500, 700, 0.012, 0.022, 0.16))],
+    ["03 Pop & Notifikasi", "pop-sedang", -6, () => mono(add(blip(950, 380, 0.016, 0.035, 0.22), gain(click({ f: 2600, tau: 0.002, seed: 51, dur: 0.22 }), 0.25)))],
+    ["03 Pop & Notifikasi", "pop-besar", -5, () => mono(sat(add(blip(520, 170, 0.022, 0.055, 0.32), gain(click({ f: 1800, tau: 0.003, seed: 52, dur: 0.32 }), 0.3)), 1.4), 0, 0.05)],
+    ["03 Pop & Notifikasi", "pop-gelembung", -6, () => mono(mul(osc(N(0.2), (t) => 420 * (1 + 9 * t) ** 1.25), dec(0.004, 0.035)), 0, 0.05)],
+    ["03 Pop & Notifikasi", "plop", -6, () => mono(mul(osc(N(0.26), (t) => 300 + 950 * Math.exp(-t / 0.012) + 700 * Math.max(0, t - 0.03) * 8), dec(0.002, 0.04)), 0, 0.08), "tetes air"],
+    ["03 Pop & Notifikasi", "pop-tiga", -6, () => mono(seq(0.6, [[0, blip(800, 380, 0.014, 0.03, 0.2)], [0.11, blip(1000, 480, 0.014, 0.03, 0.2)], [0.22, blip(1300, 620, 0.014, 0.035, 0.25)]]), 0, 0.05), "tiga benda muncul berurutan"],
+    ["03 Pop & Notifikasi", "ding", -5, () => mono(note(1318.5, BELL, 1.6), 0, 0.2, { tail: 1.2 })],
+    ["03 Pop & Notifikasi", "ding-ganda", -5, () => mono(seq(1.9, [[0, note(1046.5, BELL, 1.2)], [0.17, note(1568, BELL, 1.6)]]), 0, 0.2, { tail: 1.2 })],
+    ["03 Pop & Notifikasi", "notifikasi", -6, () => mono(seq(1.2, [[0, note(784, MARIMBA, 0.6)], [0.1, note(987.8, MARIMBA, 0.6)], [0.2, note(1174.7, MARIMBA, 0.9)]]), 0, 0.15)],
+    ["03 Pop & Notifikasi", "sukses", -5, () => mono(seq(1.6, [[0, note(659.3, GLASS, 0.5)], [0.09, note(830.6, GLASS, 0.5)], [0.18, note(987.8, GLASS, 0.6)], [0.27, note(1318.5, GLASS, 1.2), 1.1]]), 0, 0.2, { tail: 1 })],
+    ["03 Pop & Notifikasi", "gagal", -6, () => mono(sat(seq(0.9, [[0, mul(osc(N(0.22), 233, "tri"), dec(0.004, 0.09))], [0.2, mul(osc(N(0.5), (t) => 174.6 - 12 * t, "tri"), dec(0.004, 0.18))]]), 1.5), 0, 0.1)],
+    // 04 ---------------------------------------------------------------
+    ["04 Impact & Hit", "hit-lembut", -4, () => mono(svf(hit({ f0: 110, f1: 55, sub: 0.5, knock: 1.3, nz: 0.4, nzF0: 2500, snap: 0.15, drive: 1.1, dur: 0.6 }), 3000, 0.7, "lp"), 0, 0.08)],
+    ["04 Impact & Hit", "hit-keras", -1.5, () => mono(hit({ f0: 170, f1: 50, nz: 0.9, snap: 0.9, drive: 2.4, seed: 61 }), 0, 0.1)],
+    ["04 Impact & Hit", "thump", -3, () => mono(hit({ f0: 95, f1: 42, glide: 0.06, subTau: 0.14, sub: 0.55, knock: 1.5, nz: 0.3, nzF0: 1200, snap: 0.05, drive: 1.2, dur: 0.6 }))],
+    ["04 Impact & Hit", "boom-sub", -1.5, () => mono(hit({ f0: 90, f1: 32, glide: 0.12, subTau: 0.75, sub: 0.6, knock: 1.4, nz: 0.9, nzF0: 2400, nzTau: 0.3, snap: 0.2, drive: 1.8, dur: 2.6, seed: 62 }), 0, 0.22, { room: 0.86, tail: 1.6 })],
+    ["04 Impact & Hit", "hit-logam", -3, () => { const r = rng(63), n = N(1.5); return mono(add(...[1, 1.59, 2.14, 2.83, 3.71, 4.9, 6.3].map((k, i) => mul(osc(n, 410 * k * (1 + (r() - 0.5) * 0.01)), (t) => (0.9 / (i + 1) ** 0.6) * dec(0.0005, 0.55 / (1 + i * 0.5))(t))), gain(pad(click({ f: 5200, tau: 0.004, seed: 64 }), 1.4), 1.2)), 0, 0.18, { tail: 1 }); }],
+    ["04 Impact & Hit", "hit-kayu", -4, () => { const r = rng(65), n = N(0.4), x = mul(white(n, r), dec(0.0003, 0.004)); return mono(add(gain(svf(x, 420, 14, "bp"), 6), gain(svf(x, 980, 18, "bp"), 3.5), gain(svf(x, 2300, 10, "bp"), 1.5), gain(x, 0.15)), 0, 0.07); }],
+    ["04 Impact & Hit", "pukul", -3, () => mono(hit({ f0: 220, f1: 70, glide: 0.02, subTau: 0.07, nz: 1.4, nzF0: 3500, nzF1: 500, nzTau: 0.045, snap: 0.6, drive: 2.2, dur: 0.4, seed: 66 }), 0, 0.05)],
+    ["04 Impact & Hit", "slam-sinematik", -1.5, () => { const h = hit({ f0: 150, f1: 36, glide: 0.09, subTau: 0.5, sub: 0.55, knock: 1.4, nz: 1.8, nzF0: 8000, nzF1: 180, nzTau: 0.3, snap: 1, drive: 2.6, dur: 2.2, seed: 67 }); return reverb(wide(h, mul(svf(pink(N(2.2), rng(68)), (t) => xlerp(200, 5000, Math.exp(-t / 0.3)), 0.8, "lp"), (t) => 2.5 * dec(0.002, 0.35)(t)), 0.5), { wet: 0.3, room: 0.88, tail: 2 }); }],
+    ["04 Impact & Hit", "hentak", -3, () => mono(seq(0.9, [[0, hit({ f0: 120, f1: 50, subTau: 0.1, nz: 0.5, nzF0: 2200, snap: 0.3, dur: 0.5, seed: 69 })], [0.045, hit({ f0: 90, f1: 44, subTau: 0.13, nz: 0.3, nzF0: 1200, snap: 0.1, dur: 0.6, seed: 70 }), 0.6]]), 0, 0.08), "langkah berat / benda besar mendarat"],
+    // 05 ---------------------------------------------------------------
+    ["05 Riser & Drop", "riser-pendek", -3, () => reverb(riser({ dur: 1, seed: 71 }), { wet: 0.1, tail: 0.5 })],
+    ["05 Riser & Drop", "riser-sedang", -3, () => reverb(riser({ dur: 2, seed: 72 }), { wet: 0.12, tail: 0.6 })],
+    ["05 Riser & Drop", "riser-panjang", -3, () => reverb(riser({ dur: 4, f0: 120, t0: 70, t1: 700, curveP: 2.8, seed: 73 }), { wet: 0.14, tail: 0.7 })],
+    ["05 Riser & Drop", "riser-bernada", -4, () => reverb(riser({ dur: 2, tone: 0.9, t0: 220, t1: 1760, f1: 5000, seed: 74 }), { wet: 0.14, tail: 0.6 })],
+    ["05 Riser & Drop", "riser-getar", -3, () => reverb(riser({ dur: 2.4, trem: 14, tone: 0.35, seed: 75 }), { wet: 0.1, tail: 0.5 }), "bergetar makin cepat"],
+    ["05 Riser & Drop", "riser-balik", -3, () => { const n = N(1.8), r = rng(76), c = mul(svf(white(n, r), (t) => xlerp(2500, 11000, Math.exp(-t / 0.5)), 0.8, "bp"), dec(0.001, 0.45)); const s = reverb(wide(c, mul(svf(white(n, r), 6000, 0.8, "bp"), dec(0.001, 0.45)), 0.5), { wet: 0.25, tail: 0.6 }); return { L: rev(s.L), R: rev(s.R) }; }, "simbal dibalik"],
+    ["05 Riser & Drop", "drop-sub", -1.5, () => mono(sat(add(mul(osc(N(1.8), (t) => xlerp(34, 230, Math.exp(-t / 0.28))), dec(0.004, 0.55)), mul(osc(N(1.8), (t) => 3 * xlerp(34, 230, Math.exp(-t / 0.28)), "tri"), (t) => 0.9 * dec(0.004, 0.45)(t))), 2), 0, 0.12, { tail: 1 })],
+    ["05 Riser & Drop", "drop-turun", -3, () => { const n = N(1.6), r = rng(77), fc = (_, u) => xlerp(7000, 180, u ** 0.7), a = (_, u) => (1 - u) ** 1.6 * Math.min(1, u * 60); return reverb(wide(add(mul(svf(pink(n, r), fc, 1.4, "bp"), a), gain(mul(osc(n, (_, u) => xlerp(900, 80, u ** 0.7), "tri"), a), 0.3)), mul(svf(pink(n, r), fc, 1.4, "bp"), a), 0.5), { wet: 0.15, tail: 0.8 }); }],
+    // 06 ---------------------------------------------------------------
+    ["06 Glitch & Digital", "glitch-pendek", -9, () => { const r = rng(81), n = N(0.28), y = new Float64Array(n); let i = 0; while (i < n) { const len = N(0.006 + r() * 0.035), k = r(), f = 200 * 2 ** (r() * 5); for (let j = 0; j < len && i + j < n; j++) y[i + j] = k < 0.25 ? 0 : k < 0.6 ? (Math.floor((j * f / SR) * 2) % 2 ? 0.7 : -0.7) : (r() * 2 - 1) * 0.8; i += len; } return pan(crush(y, 6, 3), (t) => Math.sin(t * 90) * 0.5); }],
+    ["06 Glitch & Digital", "glitch-gagap", -5, () => { const g = mul(add(osc(N(0.045), 660, "sqr"), white(N(0.045), rng(82))), dec(0.001, 0.02)), items = []; let t = 0; for (let k = 0; k < 7; k++) { items.push([t, g, 1 - k * 0.08]); t += 0.05 - k * 0.004; } return pan(crush(seq(0.5, items), 7, 2), (t2) => (Math.floor(t2 / 0.05) % 2 ? 0.5 : -0.5)); }],
+    ["06 Glitch & Digital", "glitch-statis", -6, () => { const n = N(0.6), r = rng(83), gate = curve(n, (t) => (Math.sin(t * 61) * Math.sin(t * 173) > -0.2 ? 1 : 0) * Math.min(1, t / 0.005) * Math.min(1, (0.6 - t) / 0.02)); return wide(mul(svf(white(n, r), 3200, 0.6, "bp"), gate), mul(svf(white(n, r), 5200, 0.6, "bp"), gate), 0.6); }],
+    ["06 Glitch & Digital", "bit-rusak", -8, () => mono(crush(mul(osc(N(0.45), (t) => 880 * 2 ** (-Math.floor(t / 0.05) * 0.25), "saw"), dec(0.001, 0.2)), 4, 9))],
+    ["06 Glitch & Digital", "data-blip", -8, () => { const r = rng(84), items = []; for (let k = 0; k < 6; k++) items.push([k * 0.055, mul(osc(N(0.04), 1200 * 2 ** (Math.floor(r() * 8) / 6), "sqr"), dec(0.001, 0.012)), 0.6]); return mono(svf(seq(0.45, items), 6000, 0.7, "lp"), 0, 0.05); }],
+    ["06 Glitch & Digital", "scan", -6, () => { const n = N(0.7); return reverb(pan(mul(add(osc(n, (_, u) => xlerp(300, 4200, u), "saw"), gain(osc(n, (_, u) => xlerp(303, 4250, u), "saw"), 0.8)), (_, u) => 0.5 * Math.sin(Math.PI * u) ** 0.6), (_, u) => lerp(-0.7, 0.7, u)), { wet: 0.12, tail: 0.4 }); }],
+    ["06 Glitch & Digital", "daya-nyala", -5, () => { const n = N(0.9); return mono(add(mul(osc(n, (_, u) => xlerp(90, 1100, u ** 0.6), "tri"), (_, u) => Math.sin(Math.PI * u ** 0.7) ** 0.8), gain(put(new Float64Array(n), note(1760, GLASS, 0.45), 0.42), 0.5)), 0, 0.15, { tail: 0.6 }); }],
+    ["06 Glitch & Digital", "daya-mati", -5, () => { const n = N(0.8); return mono(sat(mul(osc(n, (_, u) => xlerp(900, 50, u ** 0.55), "tri"), (_, u) => (1 - u) ** 1.2 * Math.min(1, u * 80)), 1.6), 0, 0.12, { tail: 0.5 }); }],
+    // 07 ---------------------------------------------------------------
+    ["07 Teks & Angka", "ketik-1", -9, () => mono(key(91))],
+    ["07 Teks & Angka", "ketik-2", -9, () => mono(key(93, 2700))],
+    ["07 Teks & Angka", "ketik-3", -9, () => mono(key(95, 3700))],
+    ["07 Teks & Angka", "ketik-spasi", -8, () => mono(add(pad(key(97, 1800), 0.08), gain(click({ f: 600, tau: 0.01, body: 1.2, bodyF: 110, bodyTau: 0.03, bright: 0.4, seed: 98, dur: 0.17 }), 0.9)))],
+    ["07 Teks & Angka", "ketik-rentet", -8, () => { const r = rng(99), items = []; let t = 0; for (let k = 0; k < 14; k++) { items.push([t, key(100 + k * 2, 2600 + r() * 1400), 0.7 + r() * 0.3]); t += 0.07 + r() * 0.06; } return pan(seq(t + 0.15, items), (t2) => Math.sin(t2 * 23) * 0.25); }, "14 ketukan, ±1,4 dtk"],
+    ["07 Teks & Angka", "teks-muncul", -9, () => { const items = []; for (let k = 0; k < 9; k++) items.push([k * 0.032, mul(osc(N(0.03), 1500 + k * 90), dec(0.001, 0.008)), 0.5 + k * 0.05]); return mono(seq(0.4, items), 0, 0.04); }, "huruf muncul satu-satu"],
+    ["07 Teks & Angka", "hitung-naik", -8, () => { const items = []; let t = 0; for (let k = 0; k < 22; k++) { items.push([t, mul(osc(N(0.03), 700 * 2 ** (k / 22)), dec(0.001, 0.009)), 0.55 + k * 0.02]); t += 0.075 - k * 0.0018; } return mono(seq(t + 0.1, items), 0, 0.04); }, "angka berputar naik, ±1,2 dtk"],
+    ["07 Teks & Angka", "hitung-selesai", -5, () => mono(add(pad(click({ f: 2800, seed: 131 }), 1.2), note(1568, BELL, 1.3), gain(note(2093, BELL, 1.3), 0.5)), 0, 0.2, { tail: 1 }), "angka berhenti"],
+    ["07 Teks & Angka", "garis-bawah", -8, () => { const n = N(0.32), r = rng(132), e = (_, u) => Math.sin(Math.PI * u) ** 0.5 * (0.75 + 0.25 * Math.sin(u * 60)); return pan(mul(svf(white(n, r), (_, u) => xlerp(2200, 3800, u), 2.5, "bp"), e), (_, u) => lerp(-0.5, 0.5, u)); }, "coretan spidol"],
+    ["07 Teks & Angka", "centang", -7, () => mono(add(pad(click({ f: 3000, seed: 133 }), 0.5), put(new Float64Array(N(0.62)), note(1174.7, MARIMBA, 0.25), 0.02), put(new Float64Array(N(0.62)), note(1760, MARIMBA, 0.5), 0.11)), 0, 0.1)],
+    // 08 ---------------------------------------------------------------
+    ["08 Spesial", "kilau", -6, () => { const r = rng(141), n = N(1.3), L = new Float64Array(n), R = new Float64Array(n); for (let k = 0; k < 16; k++) { const t = (k / 16) ** 0.8 * 0.75 + r() * 0.03, x = note(2600 * 2 ** (r() * 1.6), [[1, 1, 0.09], [2.4, 0.3, 0.04]], 0.4), p = r(); put(L, x, t, 0.5 * (1 - p)); put(R, x, t, 0.5 * p); } return reverb({ L, R }, { wet: 0.2, tail: 0.7 }); }],
+    ["08 Spesial", "ajaib", -5, () => { const n = N(1.6), y = new Float64Array(n); [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093].forEach((f, k) => put(y, note(f, GLASS, 0.9), k * 0.06, 0.6 + k * 0.05)); return reverb(pan(y, (_, u) => lerp(-0.5, 0.5, u)), { wet: 0.25, room: 0.84, tail: 1.2 }); }, "tangga nada naik berkilau"],
+    ["08 Spesial", "koin", -6, () => { const n = N(0.9), r = rng(142); return mono(add(...[1, 1.47, 2.09, 2.56, 3.42].map((k, i) => mul(osc(n, 2350 * k * (1 + (r() - 0.5) * 0.004)), (t) => (0.8 / (i + 1)) * dec(0.0004, 0.28 / (1 + i * 0.4))(t) * (1 + 0.25 * Math.sin(TAU * 31 * t)))), gain(pad(click({ f: 6000, tau: 0.002, seed: 143 }), 0.8), 0.6)), 0, 0.12, { tail: 0.6 }); }, "logam kecil berdenting"],
+    ["08 Spesial", "kamera", -7, () => mono(seq(0.4, [[0, click({ f: 2200, tau: 0.004, body: 0.8, bodyF: 320, bodyTau: 0.012, seed: 144 })], [0.012, mul(svf(white(N(0.06), rng(145)), 4200, 1.2, "bp"), dec(0.004, 0.018)), 0.8], [0.075, click({ f: 1700, tau: 0.005, body: 1, bodyF: 240, bodyTau: 0.016, seed: 146 }), 0.9]])), "rana kamera"],
+    ["08 Spesial", "lonceng", -5, () => mono(add(note(523.3, BELL, 2.4), gain(note(524.6, BELL, 2.4), 0.5)), 0, 0.25, { room: 0.86, tail: 1.6 })],
+    ["08 Spesial", "boing", -6, () => mono(mul(osc(N(0.7), (t) => 170 * (1 + 0.55 * Math.sin(TAU * 13 * t) * Math.exp(-t / 0.22)) * (1 + 0.5 * Math.exp(-t / 0.05)), "tri"), dec(0.003, 0.2)), 0, 0.08), "pegas kartun"],
+    ["08 Spesial", "siul-naik", -7, () => { const n = N(0.55), r = rng(147), f = (_, u) => xlerp(520, 1750, u ** 1.3) * (1 + 0.012 * Math.sin(u * 70)), e = (_, u) => Math.sin(Math.PI * u ** 0.6) ** 0.7; return mono(add(mul(osc(n, f), e), gain(mul(svf(white(n, r), f, 6, "bp"), e), 0.6)), 0, 0.12); }, "peluit geser naik"],
+    ["08 Spesial", "siul-turun", -7, () => { const n = N(0.7), r = rng(148), f = (_, u) => xlerp(1700, 380, u ** 0.8) * (1 + 0.012 * Math.sin(u * 70)), e = (_, u) => Math.sin(Math.PI * u ** 0.6) ** 0.7; return mono(add(mul(osc(n, f), e), gain(mul(svf(white(n, r), f, 6, "bp"), e), 0.6)), 0, 0.12); }, "peluit geser turun"],
+    ["08 Spesial", "detak-jantung", -3, () => mono(seq(1.1, [[0, hit({ f0: 75, f1: 44, glide: 0.05, subTau: 0.09, sub: 0.5, knock: 1.6, nz: 0.25, nzF0: 700, snap: 0, drive: 1.2, dur: 0.4 })], [0.27, hit({ f0: 68, f1: 40, glide: 0.05, subTau: 0.11, sub: 0.5, knock: 1.6, nz: 0.2, nzF0: 600, snap: 0, drive: 1.2, dur: 0.5 }), 0.75]]))],
+    ["08 Spesial", "tik-tok", -9, () => mono(seq(1.1, [[0, click({ f: 2400, tau: 0.005, body: 0.6, bodyF: 520, bodyTau: 0.01, seed: 149 })], [0.5, click({ f: 1900, tau: 0.006, body: 0.7, bodyF: 420, bodyTau: 0.012, seed: 150 }), 0.9]]), 0, 0.05), "jam: tik, lalu tok"],
+    // ---- added for the 12-folder layout ----------------------------------------------------------------------------------
+    ["02 Gerak Kamera", "dorong-masuk", -3, () => whoosh({ dur: 0.6, pos: 0.8, sharp: 1.4, f0: 260, f1: 4800, f2: 4800, tone: 0.18, q: 1.6, p0: 0, p1: 0, wet: 0.05, seed: 201 }), "kamera maju cepat ke objek"],
+    ["02 Gerak Kamera", "tarik-keluar", -3, () => whoosh({ dur: 0.65, pos: 0.2, sharp: 1.4, f0: 4200, f1: 4600, f2: 230, tone: 0.18, q: 1.6, p0: 0, p1: 0, wet: 0.1, seed: 202 }), "kamera mundur, pemandangan terbuka"],
+    ["02 Gerak Kamera", "mengitari", -3, () => whoosh({ dur: 1.6, pos: 0.5, sharp: 0.9, f0: 300, f1: 1700, f2: 300, q: 1, wet: 0.12, pf: (_, u) => Math.sin(TAU * u) * 0.9, seed: 203 }), "kamera memutari objek: kiri, kanan, kembali"],
+    ["02 Gerak Kamera", "guncang", -3, () => sseq(0.9, [[0, whoosh({ dur: 0.16, f0: 120, f1: 700, f2: 150, low: 0.9, air: 0.05, p0: -0.8, p1: -0.2, wet: 0.03, seed: 204 })], [0.09, whoosh({ dur: 0.16, f0: 120, f1: 800, f2: 150, low: 0.9, air: 0.05, p0: 0.8, p1: 0.2, wet: 0.03, seed: 205 }), 0.85], [0.18, whoosh({ dur: 0.18, f0: 110, f1: 600, f2: 140, low: 0.9, air: 0.05, p0: -0.6, p1: 0, wet: 0.03, seed: 206 }), 0.65], [0.28, whoosh({ dur: 0.2, f0: 100, f1: 500, f2: 130, low: 0.9, air: 0.05, p0: 0.5, p1: 0, wet: 0.03, seed: 207 }), 0.45]]), "kamera bergetar setelah hantaman"],
+    ["03 Muncul & Hilang", "lenyap", -7, () => mono(add(blip(1500, 190, 0.045, 0.06, 0.3), gain(svf(mul(white(N(0.3), rng(208)), (t) => dec(0.002, 0.03)(t)), 3000, 1, "hp"), 0.25)), 0, 0.06), "benda tersedot hilang"],
+    ["04 Tulisan & Caption", "cap-kata-kunci", -4, () => { const r = rng(209), n = N(0.5), x = mul(white(n, r), dec(0.0003, 0.005)); return mono(add(gain(svf(x, 520, 9, "bp"), 4), gain(svf(x, 1500, 7, "bp"), 2), gain(pad(hit({ f0: 130, f1: 60, subTau: 0.06, sub: 0.5, knock: 1.4, nz: 0.5, nzF0: 3000, snap: 0.7, dur: 0.3, seed: 210 }), 0.2), 0.7)), 0, 0.06); }, "kata penting jatuh ke layar seperti stempel"],
+    ["05 Angka & Data", "grafik-naik", -6, () => mono(seq(1.3, [392, 440, 523.3, 587.3, 659.3, 784, 880, 1046.5].map((f, k) => [k * 0.085, note(f, MARIMBA, 0.35), 0.6 + k * 0.05])), 0, 0.1), "batang grafik tumbuh satu per satu"],
+    ["05 Angka & Data", "grafik-turun", -6, () => mono(seq(1.3, [1046.5, 880, 784, 659.3, 587.3, 523.3, 440, 349.2].map((f, k) => [k * 0.085, note(f, MARIMBA, 0.35), 0.95 - k * 0.04])), 0, 0.1), "angka merosot"],
+    ["09 Kabar & Hasil", "peringatan", -7, () => mono(svf(seq(0.75, [[0, mul(osc(N(0.13), 880, "sqr"), dec(0.003, 0.08))], [0.15, mul(osc(N(0.13), 660, "sqr"), dec(0.003, 0.08))], [0.36, mul(osc(N(0.13), 880, "sqr"), dec(0.003, 0.08))], [0.51, mul(osc(N(0.2), 660, "sqr"), dec(0.003, 0.1))]]), 3200, 0.8, "lp"), 0, 0.08), "awas / perhatian"],
+    ["11 Lucu & Kartun", "terpeleset", -7, () => { const n = N(0.3), r = rng(211), f = (_, u) => xlerp(380, 2300, u ** 1.6), e = (_, u) => Math.sin(Math.PI * u ** 0.5) ** 0.6; return mono(add(mul(osc(n, f), e), gain(mul(svf(white(n, r), f, 6, "bp"), e), 0.5)), 0, 0.08); }, "kaki melayang"],
+    ["11 Lucu & Kartun", "wah-wah-gagal", -6, () => { const nada = (f, d, turun = 0) => { const n = N(d), fr = (t, u) => f * (1 - turun * u * u) * (1 + 0.012 * Math.sin(TAU * 5.5 * t) * Math.min(1, t * 4)), w = add(osc(n, fr, "saw"), gain(osc(n, (t, u) => fr(t, u) * 1.004, "saw"), 0.6)); return mul(svf(w, (t) => 500 + 1500 * Math.exp(-t / 0.09), 2.2, "lp"), (t, u) => Math.min(1, t / 0.02) * Math.min(1, (1 - u) * d / 0.06)); }; return mono(seq(2.3, [[0, nada(233.1, 0.36)], [0.4, nada(220, 0.36)], [0.8, nada(207.7, 0.36)], [1.2, nada(196, 1.0, 0.12), 1.05]]), 0, 0.14, { tail: 0.6 }); }, "empat nada turun: usaha yang gagal"],
+    ["11 Lucu & Kartun", "mata-berkedip", -10, () => mono(seq(0.3, [[0, mul(osc(N(0.03), 2400), dec(0.001, 0.008))], [0.1, mul(osc(N(0.03), 2900), dec(0.001, 0.008))]]))],
+    ["12 Ajaib & Kilau", "bintang-jatuh", -6, () => { const r = rng(212), n = N(1.2), L = new Float64Array(n), R = new Float64Array(n); for (let k = 0; k < 14; k++) { const u = k / 14, x = note(4200 * 2 ** (-u * 2.2) * (1 + (r() - 0.5) * 0.06), [[1, 1, 0.07], [2.4, 0.3, 0.03]], 0.3); put(L, x, u * 0.6, 0.55 * (1 - u)); put(R, x, u * 0.6, 0.55 * u); } const w = whoosh({ dur: 0.7, f0: 6000, f1: 7000, f2: 1500, pos: 0.15, low: 0, air: 0.5, p0: -0.6, p1: 0.6, wet: 0.05, seed: 213 }); put(L, w.L, 0, 0.35); put(R, w.R, 0, 0.35); return reverb({ L, R }, { wet: 0.2, tail: 0.7 }); }, "kilau meluncur turun dari kiri ke kanan"],
+  ];
+  
+  // the 12 folders by what a video needs; old working name → [folder, name]
+  const ATUR = {
+    "whoosh-pendek": ["01 Pindah Adegan", "sapuan-pendek"], "whoosh-sedang": ["01 Pindah Adegan", "sapuan-sedang"], "whoosh-panjang": ["01 Pindah Adegan", "sapuan-panjang"], "whoosh-tebal": ["01 Pindah Adegan", "sapuan-berat"],
+    "whoosh-tipis": ["01 Pindah Adegan", "sapuan-ringan"], "whoosh-ganda": ["01 Pindah Adegan", "sapuan-ganda"], "swish-cepat": ["01 Pindah Adegan", "kibas"], "whoosh-bernada": ["01 Pindah Adegan", "sapuan-bernada"],
+    "transisi-hisap": ["01 Pindah Adegan", "hisap-lalu-potong"], "transisi-whoosh-hit": ["01 Pindah Adegan", "sapuan-mendarat"],
+    "whoosh-kiri-ke-kanan": ["02 Gerak Kamera", "lewat-kiri-ke-kanan"], "whoosh-kanan-ke-kiri": ["02 Gerak Kamera", "lewat-kanan-ke-kiri"],
+    "pop-kecil": ["03 Muncul & Hilang", "muncul-kecil"], "pop-sedang": ["03 Muncul & Hilang", "muncul-sedang"], "pop-besar": ["03 Muncul & Hilang", "muncul-besar"], "pop-gelembung": ["03 Muncul & Hilang", "gelembung"],
+    plop: ["03 Muncul & Hilang", "tetes"], "pop-tiga": ["03 Muncul & Hilang", "muncul-beruntun"],
+    "ketik-1": ["04 Tulisan & Caption", "ketuk-a"], "ketik-2": ["04 Tulisan & Caption", "ketuk-b"], "ketik-3": ["04 Tulisan & Caption", "ketuk-c"], "ketik-spasi": ["04 Tulisan & Caption", "ketuk-spasi"],
+    "ketik-rentet": ["04 Tulisan & Caption", "mengetik"], "teks-muncul": ["04 Tulisan & Caption", "huruf-berbaris"], "garis-bawah": ["04 Tulisan & Caption", "coret-spidol"], centang: ["04 Tulisan & Caption", "centang"],
+    "hitung-naik": ["05 Angka & Data", "angka-berputar"], "hitung-selesai": ["05 Angka & Data", "angka-berhenti"], "data-blip": ["05 Angka & Data", "data-masuk"], scan: ["05 Angka & Data", "pindai"],
+    "hit-lembut": ["06 Dentum & Tekanan", "dentum-lembut"], "hit-keras": ["06 Dentum & Tekanan", "dentum-keras"], thump: ["06 Dentum & Tekanan", "gedebuk"], "boom-sub": ["06 Dentum & Tekanan", "gelegar"],
+    "hit-logam": ["06 Dentum & Tekanan", "denting-logam"], "hit-kayu": ["06 Dentum & Tekanan", "ketok-kayu"], pukul: ["06 Dentum & Tekanan", "pukulan"], "slam-sinematik": ["06 Dentum & Tekanan", "hantaman-besar"], hentak: ["06 Dentum & Tekanan", "hentakan"],
+    "riser-pendek": ["07 Naik & Tegang", "menanjak-1-detik"], "riser-sedang": ["07 Naik & Tegang", "menanjak-2-detik"], "riser-panjang": ["07 Naik & Tegang", "menanjak-4-detik"], "riser-bernada": ["07 Naik & Tegang", "menanjak-bernada"],
+    "riser-getar": ["07 Naik & Tegang", "menanjak-bergetar"], "riser-balik": ["07 Naik & Tegang", "simbal-terbalik"], "drop-sub": ["07 Naik & Tegang", "jatuh-dalam"], "drop-turun": ["07 Naik & Tegang", "meluncur-turun"],
+    "detak-jantung": ["07 Naik & Tegang", "detak-jantung"], "tik-tok": ["07 Naik & Tegang", "detik-jam"],
+    "klik-lembut": ["08 Tombol & Layar", "klik-lembut"], "klik-tajam": ["08 Tombol & Layar", "klik-tajam"], "klik-ganda": ["08 Tombol & Layar", "klik-ganda"], tap: ["08 Tombol & Layar", "ketuk-layar"], tombol: ["08 Tombol & Layar", "tombol-ditekan"],
+    "toggle-nyala": ["08 Tombol & Layar", "saklar-nyala"], "toggle-mati": ["08 Tombol & Layar", "saklar-mati"], hover: ["08 Tombol & Layar", "sentuh"], geser: ["08 Tombol & Layar", "usap"], pilih: ["08 Tombol & Layar", "pilih"], kamera: ["08 Tombol & Layar", "jepret"],
+    ding: ["09 Kabar & Hasil", "denting"], "ding-ganda": ["09 Kabar & Hasil", "denting-ganda"], notifikasi: ["09 Kabar & Hasil", "pesan-masuk"], sukses: ["09 Kabar & Hasil", "berhasil"], gagal: ["09 Kabar & Hasil", "gagal"],
+    "glitch-pendek": ["10 Layar Rusak", "rusak-sekejap"], "glitch-gagap": ["10 Layar Rusak", "tersendat"], "glitch-statis": ["10 Layar Rusak", "semut"], "bit-rusak": ["10 Layar Rusak", "pecah-bit"], "daya-nyala": ["10 Layar Rusak", "menyala"], "daya-mati": ["10 Layar Rusak", "padam"],
+    boing: ["11 Lucu & Kartun", "pegas"], "siul-naik": ["11 Lucu & Kartun", "siul-naik"], "siul-turun": ["11 Lucu & Kartun", "siul-turun"],
+    kilau: ["12 Ajaib & Kilau", "kilau"], ajaib: ["12 Ajaib & Kilau", "tangga-ajaib"], koin: ["12 Ajaib & Kilau", "koin"], lonceng: ["12 Ajaib & Kilau", "lonceng"],
+  };
+  for (const e of PACK) { const m = ATUR[e[1]]; if (m) { e[0] = m[0]; e[1] = m[1]; } else if (!/^(02|03|04|05|09|11|12) /.test(e[0]) || /^0[1-8] (Whoosh|Klik|Pop|Impact|Riser|Glitch|Teks|Spesial)/.test(e[0])) throw new Error("belum diatur: " + e[1]); }
+  PACK.sort((a, b) => a[0].localeCompare(b[0]));
+  const cache = new Map();
+  const get = (name) => {
+    if (cache.has(name)) return cache.get(name);
+    const e = PACK.find((x) => x[1] === name); if (!e) return null;
+    const s = e[3](); let L = svf(s.L, 20, 0.7, "hp"), R = svf(s.R, 20, 0.7, "hp"), pk = 0, ipk = 0;
+    for (let i = 0; i < L.length; i++) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (v > pk) { pk = v; ipk = i; } }
+    let end = L.length - 1; const th = pk * 10 ** (-66 / 20); while (end > 0 && Math.abs(L[end]) < th && Math.abs(R[end]) < th) end--;
+    const n = Math.min(L.length, end + 1 + N(0.02)), fo = Math.min(N(0.02), n >> 2), l = new Float32Array(n), r = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const w = Math.min(1, (i + 1) / 8, (n - 1 - i) / fo) / (pk || 1); l[i] = L[i] * w; r[i] = R[i] * w; }
+    const out = { L: l, R: r, at: ["01 Pindah Adegan","02 Gerak Kamera"].includes(e[0]) ? ipk : 0, family: e[0], peak: e[2] };
+    cache.set(name, out); return out;
+  };
+  return { get, names: PACK.map((e) => e[1]), list: PACK.map((e) => ({ family: e[0], name: e[1], peak: e[2], note: e[4] ?? "" })) };
+})();
+export const LIBRARY = PUSTAKA.list;
+for (const name of PUSTAKA.names) {
+  KINDS.push(name);
+  RECIPES[name] = (m, t0, g, r, o) => {
+    const s = PUSTAKA.get(name), i0 = Math.floor(t0 * SR) - s.at, b = clamp(o.pan ?? 0, -1, 1), gl = g * Math.min(1, 1 - b), gr = g * Math.min(1, 1 + b);
+    for (let j = 0; j < s.L.length; j++) { const i = i0 + j; if (i >= 0 && i < m.n) { m.L[i] += s.L[j] * gl; m.R[i] += s.R[j] * gr; } }
+  };
+}
+// <<< PUSTAKA
+// ------------------------------------------------------------------------------------------------ ambience
+const AMBIENCE = {
+  ruangan: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -60 },
+  dapur: { room: -50, breeze: -99, birds: 0, traffic: -99, hum: -50 },
+  teras: { room: -52, breeze: -47, birds: 0.22, traffic: -52, hum: -99 },
+  luar: { room: -54, breeze: -45, birds: 0.18, traffic: -47, hum: -99 },
+  jalan: { room: -54, breeze: -50, birds: 0.05, traffic: -41, hum: -99 },
+  alam: { room: -56, breeze: -43, birds: 0.45, traffic: -99, hum: -99 },
+  studio: { room: -58, breeze: -99, birds: 0, traffic: -99, hum: -99 },
+};
+const ambience = (m, place, seconds, r) => {
+  const a = AMBIENCE[place] ?? AMBIENCE.ruangan, N = noises(r);
+  const roomLp = new Biquad().set("lp", 260, 0.7), br = new Biquad().set("bp", 700, 0.6), tr = new Biquad().set("lp", 140, 0.7);
+  for (let i = 0; i < m.n; i++) {
+    const t = i / SR, fade = sm(0, 0.6, t) * (1 - sm(seconds - 0.8, seconds, t));
+    let l = roomLp.run(N.brown()) * db(a.room) * 3;
+    if (a.breeze > -90) l += br.run(N.pink()) * db(a.breeze) * 3 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1));
+    if (a.traffic > -90) l += tr.run(N.brown()) * db(a.traffic) * 3 * (0.6 + 0.4 * Math.sin(t * 0.21 + 2));
+    if (a.hum > -90) l += (Math.sin(TAU * 50 * t) + 0.5 * Math.sin(TAU * 100 * t)) * db(a.hum);
+    m.L[i] += l * fade; m.R[i] += l * fade * (0.92 + 0.08 * Math.sin(t * 0.5));
+  }
+  // birds: short FM chirps in phrases of 2–4 every few seconds
+  if (a.birds > 0) for (let t = 1 + r() * 2; t < seconds - 1; t += 2.2 + r() * 4 / (a.birds * 4 + 0.2)) {
+    const pan = r() * 1.6 - 0.8, base = 2800 + r() * 1800, n = 2 + Math.floor(r() * 3), g = db(-40) * a.birds * 2.4 * (0.5 + r() * 0.5);
+    for (let k = 0; k < n; k++) { const t1 = t + k * (0.09 + r() * 0.06), d = 0.04 + r() * 0.08, s0 = Math.floor(t1 * SR); let ph = 0;
+      for (let j = 0; j < d * SR; j++) { const u = j / (d * SR); ph += (TAU * base * (1 + 0.35 * Math.sin(Math.PI * u) + 0.08 * Math.sin(TAU * 38 * j / SR))) / SR; m.add(s0 + j, Math.sin(ph) * Math.sin(Math.PI * u) ** 2 * g, pan); } }
+  }
+};
+
+// ------------------------------------------------------------------------------------------------ music beds
+// chords (MIDI), tempo, and which layers play. Quiet by design: the VO sits on top and ducks it further.
+const SCORES = {
+  penasaran: { chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bpm: 96, arp: true, pulse: false, shimmer: false },
+  tegang: { chords: [[50, 53, 57], [46, 50, 53], [50, 53, 57], [48, 52, 55]], bpm: 110, arp: false, pulse: true, shimmer: false },
+  kagum: { chords: [[48, 55, 62, 64], [53, 60, 67, 69], [57, 60, 64, 67], [55, 62, 67, 71]], bpm: 72, arp: false, pulse: false, shimmer: true },
+  tenang: { chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], bpm: 76, arp: true, pulse: false, shimmer: false },
+  ceria: { chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bpm: 112, arp: true, pulse: false, shimmer: false },
+  hangat: { chords: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]], bpm: 84, arp: true, pulse: false, shimmer: false },
+  misteri: { chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]], bpm: 70, arp: false, pulse: false, shimmer: true },
+};
+const pluck = (m, t0, f, g, pan, r, len = 0.9) => { // Karplus–Strong
+  const P = Math.max(2, Math.round(SR / f)), buf = Float32Array.from({ length: P }, () => r() * 2 - 1); let idx = 0; const s0 = Math.floor(t0 * SR);
+  for (let j = 0; j < len * SR; j++) { const a = buf[idx], b = buf[(idx + 1) % P]; buf[idx] = (a + b) * 0.4985; idx = (idx + 1) % P; m.add(s0 + j, a * g * Math.min(1, j / 60), pan); }
+};
+/** A soft mallet (marimba-like): the fundamental + the 3,9× and 10× bar partials that die fast. */
+const mallet = (m, t0, f, g, pan) => {
+  const s0 = Math.floor(t0 * SR), n = Math.floor(0.9 * SR);
+  for (let j = 0; j < n; j++) { const t = j / SR; m.add(s0 + j, (Math.sin(TAU * f * t) * Math.exp(-t / 0.26) + 0.35 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / 0.045) + 0.1 * Math.sin(TAU * f * 10.2 * t) * Math.exp(-t / 0.012)) * g * Math.min(1, j / 40) * tail(j, n), pan); }
+};
+// which eighth notes of a bar the mallet melody plays, per mood (1 = a note); it carries the mid band (0,5–2 kHz) that the
+// pad leaves out, so a film without a narrator does not sound dull
+const MELODY = { penasaran: [1, 0, 0, 1, 0, 0, 1, 0], tegang: [1, 1, 0, 1, 1, 0, 1, 0], kagum: [1, 0, 0, 0, 1, 0, 0, 0], tenang: [1, 0, 0, 0, 0, 1, 0, 0], ceria: [1, 0, 1, 1, 0, 1, 0, 1], hangat: [1, 0, 0, 1, 0, 0, 1, 0], misteri: [1, 0, 0, 0, 0, 0, 1, 0] };
+const music = (m, segs, seconds, r, level) => {
+  // the pad stays out of the voice band: low-passed at 1,3 kHz (speech lives at 0,3–4 kHz, the VO ducks the rest)
+  const lp = [new Biquad().set("lp", 1300, 0.7), new Biquad().set("lp", 1300, 0.7)];
+  const pad = new Float32Array(m.n);
+  segs.forEach((s, k) => {
+    const sc = SCORES[s.mood] ?? SCORES.penasaran, a = s.t, b = segs[k + 1]?.t ?? seconds, B = 60 / sc.bpm, bar = 4 * B;
+    const gate = (t) => sm(a - 0.8, a + 0.8, t) * (1 - sm(b - 0.8, b + 0.8, t)) * sm(0, 1.5, t) * (1 - sm(seconds - 1.5, seconds, t));
+    // pad: detuned sines on the chord, slow swell per bar
+    for (let i = Math.max(0, Math.floor((a - 0.8) * SR)); i < Math.min(m.n, Math.ceil((b + 0.8) * SR)); i++) {
+      const t = i / SR, g = gate(t); if (g < 1e-4) continue;
+      const ch = sc.chords[Math.floor(Math.max(0, t - a) / bar) % sc.chords.length], within = (Math.max(0, t - a) % bar) / bar;
+      let x = 0; for (const n of ch) { const f = mtof(n); x += Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 1.004 * t + 1); }
+      x += 0.45 * Math.sin(TAU * mtof(ch[0] - 12) * t);
+      pad[i] += x * g * (0.75 + 0.25 * Math.sin(Math.PI * within)) * 0.017;
+      if (sc.shimmer) pad[i] += Math.sin(TAU * mtof(ch[ch.length - 1] + 12) * t) * g * 0.012 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    }
+    for (let t = a; t < b; t += B / 2) {
+      const g = gate(t); if (g < 0.05) continue;
+      const step = Math.round((t - a) / (B / 2)), ch = sc.chords[Math.floor((t - a) / bar) % sc.chords.length];
+      if (sc.arp && step % 2 === 0) pluck(m, t, mtof(ch[(step / 2) % ch.length] + 12), 0.04 * g * level, (step % 4 ? 0.3 : -0.3), r, 0.8);
+      if (sc.pulse) pluck(m, t, mtof(ch[0] - 12), (step % 2 ? 0.035 : 0.055) * g * level, 0, r, 0.35);
+      const mel = MELODY[s.mood] ?? MELODY.penasaran;
+      if (mel[step % 8]) { // a chord tone two octaves up, now and then the next scale step for a little line
+        const n = ch[Math.floor(r() * ch.length)] + 24 + (r() < 0.25 ? 2 : 0);
+        mallet(m, t, mtof(n), (step % 8 === 0 ? 0.075 : 0.058) * g * level * (0.85 + r() * 0.3), (r() * 2 - 1) * 0.45);
+      }
+    }
+  });
+  for (let i = 0; i < m.n; i++) { const x = pad[i] * level; m.L[i] += lp[0].run(x); m.R[i] += lp[1].run(x * 0.96); }
+};
+
+// ------------------------------------------------------------------------------------------------ the plan
+/** Default level per kind (dBFS peak-ish before the VO is mixed on top). */
+const LEVEL = { whoosh: -15, "whoosh-fast": -14, pop: -17, click: -20, tick: -19, "impact-hard": -10, "impact-soft": -11, blade: -14, riser: -16, thump: -12, boom: -11, ding: -16, slide: -18, sparkle: -20, rain: -24 };
+// >>> PUSTAKA
+// named sounds: dB for a peak-normalised sound; each family's reference is matched to the classic kind it replaces
+const FAMILY_LEVEL = {"10":[-16.5,-6],"11":[-16.5,-6],"12":[-23.4,-6],"01":[-21.5,-3],"02":[-21.5,-3],"03":[-16.5,-6],"04":[-19.2,-8],"05":[-19.5,-5],"06":[-11.5,-1.5],"07":[-21,-3],"08":[-19.2,-8],"09":[-19.5,-5]};
+for (const s of LIBRARY) { const f = FAMILY_LEVEL[s.family.slice(0, 2)]; LEVEL[s.name] = (f ? f[0] + (s.peak - f[1]) : -18 + s.peak); }
+// <<< PUSTAKA
+
+/**
+ * plan: { duration, place?, music?: [{ t, mood }], musicLevel?: dB, cues: [{ t, kind, g?: dB, pan?, dur?, f?, prompt? }], seed? }
+ * samples(cue) → Float32Array (mono, 48 kHz) or null: a buyer's ElevenLabs effect that replaces the synthesised one.
+ * Returns { L, R, sr, used: { synth, sample } }.
+ */
+export const renderPlan = (plan, { samples } = {}) => {
+  const seconds = plan.duration + 0.4, m = new Mix(seconds), seed = plan.seed ?? 1;
+  ambience(m, plan.place ?? "ruangan", seconds, rng(seed * 7 + 3));
+  const segs = (plan.music?.length ? plan.music : [{ t: 0, mood: "penasaran" }]).slice().sort((a, b) => a.t - b.t);
+  if (plan.music !== null) music(m, segs, seconds, rng(seed * 11 + 5), db(plan.musicLevel ?? 0));
+  const used = { synth: 0, sample: 0 };
+  plan.cues.slice().sort((a, b) => a.t - b.t).forEach((c, k) => {
+    const g = db((LEVEL[c.kind] ?? -16) + (c.g ?? 0));
+    const s = samples?.(c);
+    if (s) { // a real recorded / generated effect: peak-normalised to the kind's level
+      let pk = 1e-6; for (const v of s) pk = Math.max(pk, Math.abs(v));
+      const s0 = Math.floor(c.t * SR) - (c.kind.startsWith("whoosh") || c.kind === "riser" || c.kind === "slide" ? Math.floor(Math.min(s.length, 0.3 * SR)) : 0);
+      for (let j = 0; j < s.length; j++) m.add(s0 + j, (s[j] / pk) * g, c.pan ?? 0);
+      used.sample++;
+      return;
+    }
+    const rec = RECIPES[c.kind];
+    if (!rec) throw new Error(`unknown sound cue kind "${c.kind}" (use one of: ${KINDS.join(", ")})`);
+    rec(m, c.t, g, rng(seed * 1000 + k * 17 + 1), c);
+    used.synth++;
+  });
+  // gentle safety limiter
+  for (let i = 0; i < m.n; i++) { m.L[i] = Math.tanh(m.L[i] * 1.1) / 1.1; m.R[i] = Math.tanh(m.R[i] * 1.1) / 1.1; }
+  return { L: m.L, R: m.R, sr: SR, used };
+};
+
+// ------------------------------------------------------------------------------------------------ directed styles
+// The directed styles (BEDAH, CERDIK, NEGERI, …) keep their own engines and scores; their common effects (whoosh, pop,
+// ding, tick, thud, riser, sparkle, boom) are swapped for the tuned recipes above AT THE SAME LOUDNESS: the style's own
+// effect is drawn once, measured (K-weighted, loudest 100 ms), taken out again, and the recipe is written at that level.
+// So the balance each style was mixed with stays, only the sound itself changes. Deterministic like the rest.
+
+// ITU-R BS.1770 K-weighting at 48 kHz (shelf + RLB high-pass): b0 b1 b2 a1 a2
+const KW = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+const kLevel = (chs, from = 0, to = chs[0].length) => {
+  const w = Math.round(0.1 * SR), e = new Float64Array(Math.max(0, to - from));
+  for (const x of chs) {
+    const st = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = from; i < to; i++) {
+      let v = x[i];
+      for (let k = 0; k < 2; k++) { const [b0, b1, b2, a1, a2] = KW[k], s = st[k]; const y = b0 * v + b1 * s[0] + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = v; s[3] = s[2]; s[2] = y; v = y; }
+      e[i - from] += v * v;
+    }
+  }
+  let run = 0, best = 0;
+  for (let i = 0; i < e.length; i++) { run += e[i]; if (i >= w) run -= e[i - w]; if (run > best) best = run; }
+  return Math.sqrt(best / w);
+};
+
+/** A MIDI note moved by octaves to the one closest to `hz` (keeps a style's key, lands near the reference pitch). */
+export const nearOctave = (midi, hz) => { const ref = 69 + 12 * Math.log2(hz / 440); return mtof(midi + 12 * Math.round((ref - midi) / 12)); };
+
+/**
+ * Swap one of a style's own effects for the tuned recipe(s), at the loudness the style's effect had.
+ *   targets  [{ L, R, g? }]: the buffers the style's effect writes into; the first is measured, the recipe goes into every
+ *            one with its g (a reverb send keeps its share). Arrays of the same length.
+ *   cues     { t, kind, g?, pan?, dur?, f? } or a list (a composite: their own level offsets kept, the whole matched)
+ *   old      () => void: draws the style's effect into the targets (it is measured, then removed). Calling it keeps the
+ *            style's random sequence exactly as before, so everything after it sounds the same.
+ *   o        { wrap? (a looping film: indices wrap around), after? (s the effect may last after t, default 4), seed? }
+ * Returns the gain applied (0 when the style's effect was silent).
+ */
+export const swapCue = (targets, cues, old, o = {}) => {
+  const list = (Array.isArray(cues) ? cues : [cues]).filter((c) => RECIPES[c.kind]);
+  const n = targets[0].L.length;
+  if (!list.length) { old(); return 0; }
+  const t0 = Math.min(...list.map((c) => c.t)), t1 = Math.max(...list.map((c) => c.t));
+  const a = Math.floor((t0 - 3) * SR), len = Math.max(1, Math.ceil((t1 + (o.after ?? 4)) * SR) - a);
+  const idx = o.wrap ? (j) => (((a + j) % n) + n) % n : (j) => a + j;
+  const ok = o.wrap ? () => true : (i) => i >= 0 && i < n;
+  const snap = targets.map((tg) => { const l = new Float32Array(len), r = new Float32Array(len); for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { l[j] = tg.L[i]; r[j] = tg.R[i]; } } return [l, r]; });
+  old();
+  const d = [new Float32Array(len), new Float32Array(len)];
+  let first = -1, last = -1;
+  for (let j = 0; j < len; j++) { const i = idx(j); if (!ok(i)) continue; d[0][j] = targets[0].L[i] - snap[0][0][j]; d[1][j] = targets[0].R[i] - snap[0][1][j]; if (d[0][j] || d[1][j]) { if (first < 0) first = j; last = j; } }
+  targets.forEach((tg, k) => { for (let j = 0; j < len; j++) { const i = idx(j); if (ok(i)) { tg.L[i] = snap[k][0][j]; tg.R[i] = snap[k][1][j]; } } });
+  if (first < 0) return 0;
+  if (last > len - 0.05 * SR && !swapCue.warned) { swapCue.warned = true; console.warn(`swapCue: the effect at ${t0.toFixed(2)} s runs past its window (pass a longer \`after\`)`); }
+  const want = kLevel(d, first, last + 1);
+  const m = { n: len, L: new Float32Array(len), R: new Float32Array(len), add: Mix.prototype.add };
+  list.forEach((c, k) => RECIPES[c.kind](m, c.t - a / SR, db(c.g ?? 0), rng((o.seed ?? Math.round(c.t * 1000)) + k * 17 + 1), c));
+  let m0 = 0, m1 = len - 1; while (m0 < len && !m.L[m0] && !m.R[m0]) m0++; while (m1 > m0 && !m.L[m1] && !m.R[m1]) m1--;
+  const have = m0 < len ? kLevel([m.L, m.R], m0, m1 + 1) : 0;
+  if (!(want > 1e-7 && have > 1e-9)) return 0;
+  const s = want / have;
+  targets.forEach((tg) => { const g = s * (tg.g ?? 1); for (let j = m0; j <= m1; j++) { const i = idx(j); if (ok(i)) { tg.L[i] += m.L[j] * g; tg.R[i] += m.R[j] * g; } } });
+  return s;
+};
+
+/** ffmpeg volume (dB) that brings a voice-over to −16 LUFS before a style mixes it, so a quiet phone recording and a loud
+ *  generated voice sit the same way over the music. 0 when it cannot be measured. */
+export const voGainDb = (file, target = -16) => lufsGainDb(file, target);
+/** dB that brings any audio file to `target` LUFS integrated (−12 … +18; 0 when it cannot be measured). */
+export const lufsGainDb = (file, target) => {
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const I = Number((r.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+) LUFS/) ?? [])[1]);
+    return Number.isFinite(I) && I > -70 ? clamp(target - I, -12, 18) : 0;
+  } catch { return 0; }
+};
+
+/**
+ * Master a mix into a video: the audio brought to `target` LUFS, a true-peak limiter at 192 kHz, AAC; the delivered
+ * file is measured and, when the encoder pushed a peak over `tpMax` (square-wave music can add 2 dB), encoded again with
+ * a lower ceiling. Video stream copied. Returns { lufs, tp }.
+ */
+export const masterInto = (video, audio, out, { dur, target = -14, tpMax = -1, bitrate = "256k" } = {}) => {
+  const gain = lufsGainDb(audio, target);
+  let ceiling = 0.79, meas = { lufs: NaN, tp: NaN };
+  for (let k = 0; k < 4; k++) {
+    const r = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-i", audio, "-filter_complex",
+      `[1:a]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=${ceiling.toFixed(4)}:level=false:attack=2:release=80,aresample=48000[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", ...(dur ? ["-t", dur.toFixed(3)] : []), out], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`master failed: ${(r.stderr ?? "").slice(-400)}`);
+    const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    meas = { lufs: Number((e.match(/Integrated loudness:\s*\n\s*I:\s+(-?[\d.]+)/) ?? [])[1]), tp: Number((e.match(/True peak:\s*\n\s*Peak:\s+(-?[\d.]+)/) ?? [])[1]) };
+    if (!(meas.tp > tpMax)) break;
+    ceiling *= 10 ** ((tpMax - 0.3 - meas.tp) / 20);
+  }
+  return meas;
+};
+
+export const writeWav = (file, L, R, sr = SR) => {
+  const n = L.length, buf = Buffer.alloc(44 + n * 4);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) { buf.writeInt16LE(Math.round(clamp(L[i], -1, 1) * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(clamp(R[i], -1, 1) * 32767), 46 + i * 4); }
+  fs.writeFileSync(file, buf);
+};
+
+==== 47751 scripts/suara.mjs
+#!/usr/bin/env node
+// Kreatorlab — suara: VO dibuat langsung di ElevenLabs oleh Claude (satu suara atau banyak tokoh), plus penyambung
+// potongan suara. Dipakai Kreatorlab Motion Graphics dan Motion 3D.
+//   node <skill>/scripts/suara.mjs cek                              status sambungan ElevenLabs (+ sisa kredit)
+//   node <skill>/scripts/suara.mjs kunci <API-key>                  cek kuncinya, lalu simpan di komputer ini
+//                                                                    (~/.kreatorlab/elevenlabs.json, hanya bisa dibaca pemiliknya)
+//   node <skill>/scripts/suara.mjs lepas                            hapus kunci yang tersimpan
+//   node <skill>/scripts/suara.mjs daftar [--cari <kata>] [--json]  suara di akun ElevenLabs: nama, ciri, id
+//   node <skill>/scripts/suara.mjs rencana <naskah> [--tulis <suara.json>] [--json]
+//        siapa bicara (narator + tokoh), jumlah karakter, perkiraan kredit; --tulis = templat pilihan suara per tokoh
+//   node <skill>/scripts/suara.mjs tempel <naskah> [--giliran] [--polos] [--json]
+//        teks siap tempel untuk pembeli yang membuat suaranya sendiri di situs ElevenLabs: SATU kotak salin per tokoh
+//        (semua giliran tokoh itu, dipisah baris kosong) → pembeli mengirim satu file per tokoh → `susun`.
+//        Keluarannya (di bawah garis `---`) diteruskan ke pembeli apa adanya. --giliran = satu kotak bernomor per giliran
+//        bicara (→ `gabung`); --polos = tanpa aba-aba ekspresi, untuk situs suara lain. Tanpa kunci, tanpa kredit.
+//   node <skill>/scripts/suara.mjs susun <keluar.wav> <file per tokoh… | folder> --naskah <naskah> [nama=file …] [--jeda 0.45]
+//        satu file per tokoh → dipotong per giliran → disusun lagi sesuai urutan naskah. File mana milik siapa dikenali
+//        sendiri (nama file, isi suara, panjang suara); `"pak darsa=b.mp3"` memastikannya. Batas giliran dari waktu kata
+//        bila pembacanya ada (penyelaras Motion Graphics / whisper.cpp), kalau tidak dari jeda.
+//   node <skill>/scripts/suara.mjs buat <naskah> <keluar.mp3|.wav> --suara <suara.json> [--model eleven_v4] [--ya]
+//        VO seluruh naskah, tiap tokoh dengan suaranya. Tanpa --ya hanya menampilkan perkiraan kredit (exit 3):
+//        --ya baru dipakai setelah pembeli setuju, karena kreditnya dari akun pembeli.
+//   node <skill>/scripts/suara.mjs gabung <keluar.wav> <potongan…> [--jeda 0.45] [--naskah <naskah>]
+//        sambung potongan suara jadi satu file (urut nama file: 01-…, 02-…): hening di ujung dipotong, keras-pelan
+//        tiap potongan disamakan, jeda wajar di antaranya. --naskah: tampilkan giliran bicara di naskah untuk dicocokkan.
+// Naskah (format NASKAH): baris `NAMA: teks` = tokoh bicara; baris lain = narator; `[huruf kecil]` = aba-aba ekspresi
+// (ikut dikirim ke Eleven v4/v3); dilewati: `JUDUL:`/`TOKOH:`, baris arahan `[HURUF BESAR] …`, dan `SUARA:` (ciri suara:
+// `SUARA: Pak Darsa = bapak tua, logat Jawa`; tanpa `=` → ciri narator).
+// Kunci: ELEVENLABS_API_KEY atau ~/.kreatorlab/elevenlabs.json. Kunci tidak pernah dicetak utuh.
+// Baris pertama keluaran (untuk Claude): ELEVENLABS TERSAMBUNG · BELUM TERSAMBUNG · KUNCI DITOLAK · TIDAK BISA MENGHUBUNGI ·
+// KREDIT KURANG · PERLU PERSETUJUAN · VO SIAP · TEMPEL SIAP · SUSUN SIAP · SUSUN PERLU DICEK · GABUNG SIAP · GAGAL. Node bawaan saja (+ ffmpeg untuk gabung/potongan).
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, chmodSync, unlinkSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+
+const BASE = (process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io').replace(/\/+$/, '');
+const HOME = os.homedir();
+const KEY_FILE = path.join(HOME, '.kreatorlab', 'elevenlabs.json');
+const MODEL = 'eleven_v4'; // v4: tag ekspresi [whispers] dll. ikut terbaca; --model eleven_v3 juga bisa
+const MAX_CHARS = 1800; // Text to Dialogue: ≤ 2.000 karakter per permintaan (semua teks digabung)
+const SR = 48000;
+
+const [cmd, ...rest] = process.argv.slice(2);
+const flags = {}; const pos = [];
+for (let i = 0; i < rest.length; i++) {
+  const a = rest[i];
+  if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); if (v !== undefined) flags[k] = v; else if (rest[i + 1] && !rest[i + 1].startsWith('--') && !['ya', 'json', 'polos', 'giliran', 'tanpa-kata'].includes(k)) flags[k] = rest[++i]; else flags[k] = true; }
+  else pos.push(a);
+}
+const out = (...l) => console.log(l.join('\n'));
+const die = (code, ...l) => { out(...l); process.exit(code); };
+const fmt = (n) => Math.round(n).toLocaleString('id-ID');
+
+// ------------------------------------------------------------------------------------------------ kunci
+const readKey = () => {
+  if (process.env.ELEVENLABS_API_KEY?.trim()) return {key: process.env.ELEVENLABS_API_KEY.trim(), dari: 'ELEVENLABS_API_KEY'};
+  try { const j = JSON.parse(readFileSync(KEY_FILE, 'utf8')); if (j.key) return {key: j.key, dari: KEY_FILE}; } catch {}
+  return null;
+};
+const mask = (k) => (k.length > 8 ? `${k.slice(0, 3)}…${k.slice(-4)}` : '…');
+
+// ------------------------------------------------------------------------------------------------ http
+const api = async (key, method, url, body, {audio = false, tries = 3} = {}) => {
+  for (let i = 0; ; i++) {
+    let res;
+    try {
+      res = await fetch(BASE + url, {method, headers: {'xi-api-key': key, ...(body ? {'Content-Type': 'application/json'} : {}), Accept: audio ? 'audio/mpeg' : 'application/json'},
+        body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(audio ? 240000 : 30000)});
+    } catch (e) {
+      if (i + 1 < tries) { await new Promise((r) => setTimeout(r, 1500 * (i + 1))); continue; }
+      return {ok: false, net: true, status: 0, msg: String(e?.cause?.code ?? e?.message ?? e)};
+    }
+    if (res.ok) return {ok: true, status: res.status, data: audio ? Buffer.from(await res.arrayBuffer()) : await res.json()};
+    const txt = await res.text();
+    let det = txt; try { const j = JSON.parse(txt); det = j.detail ?? j; } catch {}
+    const status = typeof det === 'object' ? det.status ?? det.code ?? '' : '';
+    const msg = typeof det === 'object' ? det.message ?? JSON.stringify(det) : String(det).slice(0, 300);
+    if ((res.status === 429 || res.status >= 500) && i + 1 < tries && status !== 'quota_exceeded') { await new Promise((r) => setTimeout(r, [2000, 5000, 10000][i] ?? 10000)); continue; }
+    return {ok: false, status: res.status, code: String(status), msg};
+  }
+};
+const failLine = (r) => {
+  if (r.net) return ['TIDAK BISA MENGHUBUNGI ElevenLabs dari sini (' + r.msg + ').', 'Sandbox/jaringan ini tidak mengizinkan api.elevenlabs.io: pakai pilihan tempel teks, rekam sendiri, atau kirim file.'];
+  if (r.status === 401 && /permission/i.test(r.code + r.msg)) return ['KUNCI DITOLAK: kunci ini tidak punya izin untuk fitur itu (' + r.msg + ').', 'Buat kunci baru dengan izin Text to Speech + Voices (baca).'];
+  if (r.status === 401) return ['KUNCI DITOLAK: kunci API ElevenLabs tidak dikenali (' + r.msg + ').'];
+  if (r.status === 402 || /quota|credit/i.test(r.code)) return ['KREDIT KURANG: ' + r.msg];
+  return [`GAGAL (HTTP ${r.status}${r.code ? ' ' + r.code : ''}): ${r.msg}`];
+};
+const exitFor = (r) => (r.net ? 4 : r.status === 401 ? 6 : r.status === 402 || /quota|credit/i.test(r.code) ? 5 : 1);
+
+const subscription = async (key) => {
+  const r = await api(key, 'GET', '/v1/user/subscription');
+  if (!r.ok) return r;
+  const d = r.data;
+  return {ok: true, tier: d.tier, sisa: Math.max(0, (d.character_limit ?? 0) - (d.character_count ?? 0)), batas: d.character_limit, reset: d.next_character_count_reset_unix};
+};
+const voices = async (key) => {
+  let all = [], token = null;
+  for (let page = 0; page < 10; page++) {
+    const r = await api(key, 'GET', `/v2/voices?page_size=100${token ? `&next_page_token=${encodeURIComponent(token)}` : ''}`);
+    if (!r.ok) {
+      if (page === 0 && r.status === 404) { const r1 = await api(key, 'GET', '/v1/voices'); return r1.ok ? {ok: true, list: r1.data.voices ?? []} : r1; }
+      return r;
+    }
+    all = all.concat(r.data.voices ?? []);
+    if (!r.data.has_more || !r.data.next_page_token) break;
+    token = r.data.next_page_token;
+  }
+  return {ok: true, list: all};
+};
+
+// ------------------------------------------------------------------------------------------------ naskah
+const HEADER = /^(JUDUL|TOKOH)\s*:/;
+const SUARA = /^SUARA\s*:\s*(.*)$/;
+const DIRECTION = /^\[[A-ZÀ-Þ0-9][A-ZÀ-Þ0-9 _'’.-]*\]/;
+const LABEL = /^([A-ZÀ-Þ][A-ZÀ-Þ0-9.'’ -]{0,40}?)\s*:\s+(\S.*)$/;
+const NARRATOR = new Set(['NARATOR', 'NARRATOR', 'NARASI', 'PENCERITA']);
+const keyOf = (s) => { const k = s.toUpperCase().replace(/\s+/g, ' ').trim(); return NARRATOR.has(k) ? 'NARATOR' : k; };
+const parseNaskah = (text) => {
+  const ciri = {}; const turns = []; const masalah = [];
+  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim();
+    if (!line || HEADER.test(line) || DIRECTION.test(line) || /^#/.test(line) || /^```/.test(line)) continue;
+    const sv = line.match(SUARA);
+    if (sv) { const [a, b] = sv[1].split('='); if (b !== undefined) ciri[keyOf(a)] = b.trim(); else if (a.trim()) ciri.NARATOR = a.trim(); continue; }
+    const m = line.match(LABEL);
+    const who = m ? keyOf(m[1]) : 'NARATOR';
+    let t = (m ? m[2] : line).replace(/\*/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+    if (/<<[^>]*>>/.test(t)) masalah.push(`masih ada isian kosong: ${t.match(/<<[^>]*>>/)[0]}`);
+    if (!t) continue;
+    const last = turns[turns.length - 1];
+    if (last && last.who === who) last.text += '\n' + t; else turns.push({who, text: t}); // satu baris naskah = satu baris (jeda alami)
+  }
+  const speakers = {};
+  for (const tr of turns) { const s = (speakers[tr.who] ??= {baris: 0, karakter: 0}); s.baris++; s.karakter += tr.text.length; }
+  return {turns, speakers, ciri, masalah, karakter: turns.reduce((n, t) => n + t.text.length, 0)};
+};
+const splitLong = (t) => {
+  if (t.length <= MAX_CHARS) return [t];
+  const parts = t.match(/[^.!?…]+[.!?…]+["”’)]*\s*|[^.!?…]+$/g) ?? [t];
+  const res = []; let cur = '';
+  for (const p of parts) { if ((cur + p).length > MAX_CHARS && cur) { res.push(cur.trim()); cur = ''; } cur += p; }
+  if (cur.trim()) res.push(cur.trim());
+  return res.flatMap((x) => (x.length > MAX_CHARS ? x.match(new RegExp(`.{1,${MAX_CHARS}}(\\s|$)`, 'g')).map((y) => y.trim()) : [x]));
+};
+const chunksOf = (turns) => {
+  const pieces = turns.flatMap((t) => splitLong(t.text).map((text) => ({who: t.who, text})));
+  const chunks = []; let cur = []; let n = 0;
+  for (const p of pieces) { if (n + p.text.length > MAX_CHARS && cur.length) { chunks.push(cur); cur = []; n = 0; } cur.push(p); n += p.text.length; }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+};
+
+// ------------------------------------------------------------------------------------------------ audio (ffmpeg)
+const ffmpegBin = () => {
+  for (const c of [process.env.KREATORLAB_FFMPEG, path.join(HOME, '.kreatorlab', 'env', 'bin', 'ffmpeg'), path.join(HOME, '.voynann', 'env', 'bin', 'ffmpeg'), 'ffmpeg']) {
+    if (!c) continue;
+    const r = spawnSync(c, ['-version'], {encoding: 'utf8'});
+    if (r.status === 0) return c;
+  }
+  return null;
+};
+const decode = (ff, file, {trim = false, level = false} = {}) => {
+  const af = [];
+  if (trim) af.push('silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05', 'areverse', 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.08', 'areverse');
+  if (level) af.push('loudnorm=I=-19:TP=-2:LRA=11');
+  const r = spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-i', file, ...(af.length ? ['-af', af.join(',')] : []), '-ar', String(SR), '-ac', '1', '-f', 's16le', '-'], {maxBuffer: 1 << 30});
+  if (r.status !== 0) throw new Error(`ffmpeg tidak bisa membaca ${path.basename(file)}: ${String(r.stderr).slice(0, 200)}`);
+  return r.stdout;
+};
+const wavOf = (pcm) => {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+};
+const silence = (s) => Buffer.alloc(Math.round(s * SR) * 2);
+const writeAudio = (ff, pcm, dest) => {
+  mkdirSync(path.dirname(path.resolve(dest)), {recursive: true});
+  if (dest.toLowerCase().endsWith('.wav')) { writeFileSync(dest, wavOf(pcm)); return; }
+  const tmp = dest + '.tmp.wav'; writeFileSync(tmp, wavOf(pcm));
+  const r = spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', dest]);
+  unlinkSync(tmp);
+  if (r.status !== 0) throw new Error('ffmpeg gagal menulis ' + dest);
+};
+const natural = (a, b) => path.basename(a).localeCompare(path.basename(b), undefined, {numeric: true, sensitivity: 'base'});
+
+// ------------------------------------------------------------------------------------------------ tempel + susun
+const tanpaTag = (t) => t.split('\n').map((l) => l.replace(/\[[^\]\n]*\]/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?…])/g, '$1').trim()).filter(Boolean).join('\n');
+const namaTokoh = (w) => w.toLowerCase().replace(/(^|[\s.'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+const slugTokoh = (w) => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const BINGKAI = 480; // 10 ms pada 48 kHz
+// selubung keras-pelan: bingkai mana yang hening, di mana bicara mulai/selesai, dan semua jeda di tengahnya
+const selubung = (pcm) => {
+  const n = Math.floor(pcm.length / 2 / BINGKAI); const db = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < BINGKAI; j++) { const v = pcm.readInt16LE((i * BINGKAI + j) * 2); s += v * v; } db[i] = 10 * Math.log10(s / BINGKAI / (32768 * 32768) + 1e-12); }
+  const urut = Float32Array.from(db).sort(); const atas = urut[Math.floor(n * 0.95)] ?? -120;
+  const ambang = Math.max(atas - 30, -55);
+  const hening = Array.from(db, (v) => v < ambang);
+  let awal = hening.indexOf(false); let akhir = hening.lastIndexOf(false) + 1;
+  if (awal < 0) return {db, hening, awal: 0, akhir: 0, jeda: [], bicara: 0, kumulatif: new Float32Array(n + 1)};
+  const kumulatif = new Float32Array(n + 1); for (let i = 0; i < n; i++) kumulatif[i + 1] = kumulatif[i] + (hening[i] ? 0 : 1);
+  const jeda = []; let mulai = -1;
+  for (let i = awal; i <= akhir; i++) { const h = i < akhir && hening[i]; if (h && mulai < 0) mulai = i; if (!h && mulai >= 0) { if (i - mulai >= 8) jeda.push({a: mulai, b: i, dur: (i - mulai) / 100}); mulai = -1; } }
+  return {db, hening, awal, akhir, jeda, bicara: kumulatif[n] / 100, kumulatif};
+};
+// jeda terdekat ke batas yang diketahui dari waktu kata [akhir kata terakhir, awal kata berikutnya] (detik) → bingkai potong
+const jedaDekat = (a, ta, tb) => {
+  const tengah = ((ta + tb) / 2) * 100; const kiri = Math.min(ta, tb) * 100 - 35; const kanan = Math.max(ta, tb) * 100 + 35;
+  let pilih = null; let nilai = -Infinity;
+  for (const j of a.jeda) { if (j.b < kiri || j.a > kanan) continue; const v = j.dur - 1.5 * Math.abs((j.a + j.b) / 2 - tengah) / 100; if (v > nilai) { nilai = v; pilih = j; } }
+  if (pilih) return Math.round((pilih.a + pilih.b) / 2);
+  let best = Math.round(tengah); let min = Infinity; // tak ada jeda: titik paling pelan di antara dua kata
+  for (let i = Math.max(a.awal + 1, Math.floor(kiri + 20)); i < Math.min(a.akhir - 1, Math.ceil(kanan - 20)); i++) if (a.db[i] < min) { min = a.db[i]; best = i; }
+  return Math.min(a.akhir - 1, Math.max(a.awal + 1, best));
+};
+// tanpa waktu kata: pilih jeda yang letaknya paling cocok dengan panjang tiap giliran (dan paling panjang)
+const jedaMenurutPanjang = (a, bobot) => {
+  const K = bobot.length - 1; const total = bobot.reduce((x, y) => x + y, 0); const harap = []; let c = 0;
+  for (let i = 0; i < K; i++) { c += bobot[i]; harap.push(c / total); }
+  const semua = a.kumulatif[a.akhir] - a.kumulatif[a.awal];
+  const C = a.jeda.map((j) => ({j, f: (a.kumulatif[j.a] - a.kumulatif[a.awal]) / Math.max(1, semua)}));
+  const proporsi = () => ({yakin: false, titik: harap.map((h) => { const target = a.kumulatif[a.awal] + h * semua; let i = a.awal; while (i < a.akhir && a.kumulatif[i] < target) i++; return i; })});
+  if (C.length < K) return proporsi();
+  const ongkos = (c, k) => ((c.f - harap[k]) / 0.07) ** 2 - 2 * Math.min(c.j.dur, 1);
+  const D = Array.from({length: K}, () => new Float64Array(C.length).fill(Infinity)); const dari = Array.from({length: K}, () => new Int32Array(C.length).fill(-1));
+  for (let i = 0; i < C.length; i++) D[0][i] = ongkos(C[i], 0);
+  for (let k = 1; k < K; k++) for (let i = k; i < C.length; i++) { for (let p = k - 1; p < i; p++) if (D[k - 1][p] < D[k][i]) { D[k][i] = D[k - 1][p]; dari[k][i] = p; } D[k][i] += ongkos(C[i], k); }
+  let i = 0; for (let x = 1; x < C.length; x++) if (D[K - 1][x] < D[K - 1][i]) i = x;
+  if (!isFinite(D[K - 1][i])) return proporsi();
+  const pilih = []; for (let k = K - 1; k >= 0; k--) { pilih[k] = i; i = dari[k][i]; }
+  let yakin = true;
+  pilih.forEach((ci, k) => { // ragu bila letaknya jauh dari harapan, atau ada jeda tetangga yang hampir sama bagusnya
+    if (Math.abs(C[ci].f - harap[k]) > 0.1) yakin = false;
+    for (let x = (pilih[k - 1] ?? -1) + 1; x < (pilih[k + 1] ?? C.length); x++) if (x !== ci && ongkos(C[x], k) - ongkos(C[ci], k) < 1.2) yakin = false;
+  });
+  return {yakin, titik: pilih.map((ci) => Math.round((C[ci].j.a + C[ci].j.b) / 2))};
+};
+// satu giliran: buang hening di kedua ujung (sisakan 40 ms), ujungnya dilembutkan supaya tidak berbunyi klik
+const rapikan = (a, dari, sampai) => {
+  let x = Math.max(a.awal, dari); let y = Math.min(a.akhir, sampai);
+  while (x < y && a.hening[x]) x++; while (y > x && a.hening[y - 1]) y--;
+  x = Math.max(dari, x - 4); y = Math.min(sampai, y + 6);
+  const b = Buffer.from(a.pcm.subarray(x * BINGKAI * 2, y * BINGKAI * 2)); const n = b.length / 2; const lembut = Math.min(Math.floor(n / 2), Math.round(SR * 0.008));
+  for (let i = 0; i < lembut; i++) { const g = i / lembut; b.writeInt16LE(Math.round(b.readInt16LE(i * 2) * g), i * 2); const k = (n - 1 - i) * 2; b.writeInt16LE(Math.round(b.readInt16LE(k) * g), k); }
+  return b;
+};
+// pembaca waktu kata yang sudah ada di komputer ini: penyelaras naskah Motion Graphics (CTC), atau whisper.cpp (Motion 3D)
+const cariPengenal = () => {
+  const skrip = path.resolve('scripts', 'align', 'align_words.py');
+  if (existsSync(skrip)) {
+    const win = process.platform === 'win32';
+    const calon = [[path.resolve('.venv', win ? 'Scripts/python.exe' : 'bin/python'), []], ...['3.12', '3.13', '3.11', '3.10'].map((v) => (win ? ['py', [`-${v}`]] : [`python${v}`, []])), ['python3', []], ['python', []]];
+    const py = calon.find(([c, p]) => spawnSync(c, [...p, '-c', 'import numpy, onnxruntime'], {stdio: 'ignore', windowsHide: true}).status === 0);
+    if (py) return {jenis: 'ctc', py, skrip};
+  }
+  const sh = spawnSync(process.platform === 'win32' ? 'where' : 'sh', process.platform === 'win32' ? ['whisper-cli'] : ['-c', 'command -v whisper-cli'], {encoding: 'utf8'}).stdout?.split('\n')[0]?.trim();
+  const cli = [process.env.WHISPER_CLI, sh, ...[HOME, process.cwd()].flatMap((b) => (process.platform === 'win32' ? [`${b}/.kreatorlab/env/Library/bin/whisper-cli.exe`, `${b}/.kreatorlab/env/bin/whisper-cli.exe`] : [`${b}/.kreatorlab/env/bin/whisper-cli`])), '/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'].filter(Boolean).find((c) => existsSync(c));
+  const model = (process.env.WHISPER_MODEL && existsSync(process.env.WHISPER_MODEL) && process.env.WHISPER_MODEL)
+    || [`${HOME}/.cache/whisper.cpp`, 'models', '/opt/homebrew/share/whisper-cpp'].flatMap((d) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.bin') && !f.startsWith('for-tests')).sort().map((f) => `${d}/${f}`) : []))[0];
+  return cli && model ? {jenis: 'whisper', cli, model} : null;
+};
+const whisperKata = (ff, p, file, bahasa) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'kreatorlab-dengar-'));
+  try {
+    const wav = path.join(tmp, 'a.wav');
+    if (spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-ar', '16000', '-ac', '1', wav]).status !== 0) return null;
+    spawnSync(p.cli, ['-m', p.model, '-f', wav, '-l', bahasa, '-ml', '1', '-sow', '-ojf', '-of', path.join(tmp, 'w')], {stdio: 'ignore', windowsHide: true});
+    const j = JSON.parse(readFileSync(path.join(tmp, 'w.json'), 'utf8'));
+    const kata = j.transcription.map((s) => ({w: s.text.trim(), a: s.offsets.from / 1000, b: s.offsets.to / 1000})).filter((x) => /[\p{L}\p{N}]/u.test(x.w));
+    return kata.length ? kata : null;
+  } catch { return null; } finally { rmSync(tmp, {recursive: true, force: true}); }
+};
+// whisper: cocokkan kata yang terdengar dengan kata naskah (urut), lalu ambil [akhir giliran i, awal giliran i+1]
+const cocokBatas = (dengar, bagian, huruf) => {
+  if (!dengar) return null;
+  const E = bagian.flatMap((t, g) => t.split(/\s+/).map(huruf).filter(Boolean).map((w) => ({w, g})));
+  const H = dengar.map((x) => ({...x, k: huruf(x.w)})).filter((x) => x.k);
+  if (!E.length || !H.length) return null;
+  const mirip = (x, y) => { if (x === y) return 1; if (x.length > 3 && y.length > 3 && (x.startsWith(y.slice(0, 4)) || x.endsWith(y.slice(-4)))) return 0.5; return -0.6; };
+  const n = E.length, m = H.length; const S = Array.from({length: n + 1}, () => new Float32Array(m + 1)); const T = Array.from({length: n + 1}, () => new Uint8Array(m + 1));
+  for (let i = 1; i <= n; i++) { S[i][0] = -0.4 * i; T[i][0] = 1; } for (let j = 1; j <= m; j++) { S[0][j] = -0.4 * j; T[0][j] = 2; }
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) { const d = S[i - 1][j - 1] + mirip(E[i - 1].w, H[j - 1].k), u = S[i - 1][j] - 0.4, l = S[i][j - 1] - 0.4; if (d >= u && d >= l) { S[i][j] = d; T[i][j] = 0; } else if (u >= l) { S[i][j] = u; T[i][j] = 1; } else { S[i][j] = l; T[i][j] = 2; } }
+  const giliranKata = new Array(m).fill(-1); let kena = 0;
+  for (let i = n, j = m; i > 0 || j > 0;) { const t = T[i][j]; if (i > 0 && j > 0 && t === 0) { if (mirip(E[i - 1].w, H[j - 1].k) > 0) { giliranKata[j - 1] = E[i - 1].g; kena++; } i--; j--; } else if (i > 0 && (t === 1 || j === 0)) i--; else j--; }
+  if (kena / n < 0.6) return null;
+  const batas = [];
+  for (let g = 0; g < bagian.length - 1; g++) {
+    const awal = giliranKata.findIndex((x) => x > g); // kata pertama giliran berikutnya
+    let akhir = -1; for (let j = 0; j < awal; j++) if (giliranKata[j] >= 0) akhir = j; // kata terakhir yang dikenali sebelum itu
+    if (awal <= 0 || akhir < 0 || giliranKata[akhir] > g) return null;
+    batas.push([H[akhir].b, H[awal].a]);
+  }
+  return batas;
+};
+// Motion Graphics: penyelaras naskah (teks diketahui) → waktu tiap kata + seberapa cocok teks itu dengan suaranya
+const ingatSelaras = new Map();
+const ctcSelaras = (p, file, bagian) => {
+  const kunci = file + '\n' + bagian.join('\n');
+  if (ingatSelaras.has(kunci)) return ingatSelaras.get(kunci);
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'kreatorlab-selaras-'));
+  let hasil = null;
+  try {
+    const teks = path.join(tmp, 't.txt'); const keluar = path.join(tmp, 'w.json'); writeFileSync(teks, bagian.join('\n') + '\n');
+    const r = spawnSync(p.py[0], [...p.py[1], p.skrip, path.resolve(file), teks, '--out', keluar], {stdio: 'ignore', windowsHide: true, env: {...process.env, VY_NO_DOWNLOAD: '1'}});
+    const j = r.status === 0 ? JSON.parse(readFileSync(keluar, 'utf8')) : null;
+    if (j?.method === 'ctc-forced-alignment' && j.words?.length) hasil = {kata: j.words, cocok: j.words.reduce((n, w) => n + (w.conf ?? 0), 0) / j.words.length};
+  } catch {} finally { rmSync(tmp, {recursive: true, force: true}); }
+  ingatSelaras.set(kunci, hasil); return hasil;
+};
+// batas giliran menurut jumlah huruf (pemenggalan kata penyelaras boleh beda dari naskah, hurufnya tidak)
+const ctcBatas = (p, file, bagian, huruf) => {
+  const j = ctcSelaras(p, file, bagian);
+  if (!j || j.cocok < 0.55) return null;
+  const batas = []; let hitung = 0; let k = 0; let target = 0;
+  for (let g = 0; g < bagian.length - 1; g++) {
+    target += huruf(bagian[g]).length;
+    while (k < j.kata.length && hitung < target) hitung += huruf(j.kata[k++].word).length;
+    if (hitung !== target || k <= 0 || k >= j.kata.length) return null; // kata penyelaras tidak pas dengan batas giliran
+    batas.push([j.kata[k - 1].end, j.kata[k].start]);
+  }
+  return batas;
+};
+
+// ------------------------------------------------------------------------------------------------ perintah
+const main = async () => {
+  if (cmd === 'cek') {
+    const k = readKey();
+    if (!k) die(1, 'BELUM TERSAMBUNG: belum ada kunci API ElevenLabs di komputer ini.');
+    const s = await subscription(k.key);
+    if (s.ok) die(0, `ELEVENLABS TERSAMBUNG · paket ${s.tier} · sisa ±${fmt(s.sisa)} kredit dari ${fmt(s.batas)} · kunci ${mask(k.key)} (${k.dari === KEY_FILE ? 'tersimpan' : k.dari})`);
+    if (s.status === 401 && !/permission/i.test(s.code + s.msg)) die(6, ...failLine(s));
+    if (s.net) die(4, ...failLine(s));
+    const v = await voices(k.key); // kunci terbatas tanpa izin baca akun: cukup bisa membaca suara
+    if (v.ok) die(0, `ELEVENLABS TERSAMBUNG · ${v.list.length} suara · sisa kredit tidak terbaca (izin kunci terbatas) · kunci ${mask(k.key)}`);
+    die(exitFor(v), ...failLine(v));
+  }
+  if (cmd === 'kunci') {
+    const key = (pos[0] ?? '').trim();
+    if (!/^[A-Za-z0-9_\-]{20,}$/.test(key)) die(2, 'Pakai: suara.mjs kunci <API-key ElevenLabs> (dari elevenlabs.io › Developers › API Keys).');
+    const v = await voices(key);
+    if (!v.ok) die(exitFor(v), ...failLine(v), 'Kunci TIDAK disimpan.');
+    mkdirSync(path.dirname(KEY_FILE), {recursive: true, mode: 0o700});
+    writeFileSync(KEY_FILE, JSON.stringify({key, tersimpan: new Date().toISOString()}, null, 1) + '\n', {mode: 0o600});
+    try { chmodSync(KEY_FILE, 0o600); } catch {}
+    const s = await subscription(key);
+    die(0, `ELEVENLABS TERSAMBUNG · kunci ${mask(key)} disimpan di ${KEY_FILE} · ${v.list.length} suara${s.ok ? ` · sisa ±${fmt(s.sisa)} kredit` : ''}`);
+  }
+  if (cmd === 'lepas') {
+    if (existsSync(KEY_FILE)) { unlinkSync(KEY_FILE); die(0, `KUNCI DIHAPUS dari ${KEY_FILE}.`); }
+    die(0, 'Tidak ada kunci tersimpan.' + (process.env.ELEVENLABS_API_KEY ? ' (ELEVENLABS_API_KEY masih ada di lingkungan.)' : ''));
+  }
+  if (cmd === 'daftar') {
+    const k = readKey(); if (!k) die(1, 'BELUM TERSAMBUNG: belum ada kunci API ElevenLabs.');
+    const v = await voices(k.key); if (!v.ok) die(exitFor(v), ...failLine(v));
+    const q = typeof flags.cari === 'string' ? flags.cari.toLowerCase() : '';
+    const rows = v.list.map((x) => ({nama: x.name, id: x.voice_id, kategori: x.category, ...(x.labels ?? {}), keterangan: (x.description ?? '').replace(/\s+/g, ' ').slice(0, 90)}))
+      .filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+    if (flags.json) die(0, JSON.stringify(rows, null, 1));
+    die(0, `SUARA DI AKUN: ${rows.length}${q ? ` (cari "${q}")` : ''}`, ...rows.map((r) => `- ${r.nama} · ${[r.gender, r.age, r.accent, r.use_case ?? r.descriptive, r.kategori].filter(Boolean).join(', ')} · id ${r.id}${r.keterangan ? ' · ' + r.keterangan : ''}`));
+  }
+  if (cmd === 'rencana' || cmd === 'buat') {
+    const file = pos[0];
+    if (!file || !existsSync(file)) die(2, `Pakai: suara.mjs ${cmd} <naskah.txt> …`);
+    const N = parseNaskah(readFileSync(file, 'utf8'));
+    if (!N.turns.length) die(2, 'GAGAL: tidak ada baris yang dibaca di naskah ini.');
+    if (N.masalah.length) die(2, 'GAGAL: ' + N.masalah.join('; ') + ' — lengkapi naskahnya dulu.');
+    const chunks = chunksOf(N.turns);
+    const summary = [`NASKAH: ${Object.keys(N.speakers).length} suara · ${fmt(N.karakter)} karakter · ±${fmt(N.karakter)} kredit (±1 per karakter) · ${chunks.length} permintaan`,
+      ...Object.entries(N.speakers).map(([w, s]) => `- ${w}: ${s.baris} giliran, ${fmt(s.karakter)} karakter${N.ciri[w] ? ' — ' + N.ciri[w] : ''}`)];
+    if (cmd === 'rencana') {
+      if (flags.tulis) {
+        const dest = flags.tulis; let cur = {};
+        try { cur = JSON.parse(readFileSync(dest, 'utf8')); } catch {}
+        const suara = {};
+        for (const w of Object.keys(N.speakers)) suara[w] = {id: cur.suara?.[w]?.id ?? null, nama: cur.suara?.[w]?.nama ?? null, ciri: N.ciri[w] ?? cur.suara?.[w]?.ciri ?? ''};
+        mkdirSync(path.dirname(path.resolve(dest)), {recursive: true});
+        writeFileSync(dest, JSON.stringify({model: cur.model ?? MODEL, suara}, null, 1) + '\n');
+        summary.push(`Templat pilihan suara: ${dest} (isi "id" + "nama" tiap tokoh dari \`suara.mjs daftar\`).`);
+      }
+      if (flags.json) die(0, JSON.stringify({speakers: N.speakers, ciri: N.ciri, karakter: N.karakter, permintaan: chunks.length, giliran: N.turns}, null, 1));
+      die(0, ...summary);
+    }
+    // ---- buat
+    const dest = pos[1];
+    if (!dest || !/\.(mp3|wav)$/i.test(dest)) die(2, 'Pakai: suara.mjs buat <naskah> <keluar.mp3|.wav> --suara <suara.json> [--ya]');
+    if (existsSync(dest)) die(2, `GAGAL: ${dest} sudah ada; pilih nama baru (file suara lama tidak ditimpa).`);
+    if (typeof flags.suara !== 'string' || !existsSync(flags.suara)) die(2, 'GAGAL: --suara <suara.json> belum ada. Buat dengan `suara.mjs rencana <naskah> --tulis input/suara.json`, lalu isi id suaranya.');
+    const pilih = JSON.parse(readFileSync(flags.suara, 'utf8'));
+    const model = typeof flags.model === 'string' ? flags.model : pilih.model ?? MODEL;
+    const kurang = Object.keys(N.speakers).filter((w) => !pilih.suara?.[w]?.id);
+    if (kurang.length) die(2, `GAGAL: belum ada suara untuk ${kurang.join(', ')} di ${flags.suara}.`);
+    const k = readKey(); if (!k) die(1, 'BELUM TERSAMBUNG: belum ada kunci API ElevenLabs.');
+    const s = await subscription(k.key);
+    if (s.net) die(4, ...failLine(s));
+    if (s.ok && s.sisa < N.karakter) die(5, `KREDIT KURANG: naskah ini butuh ±${fmt(N.karakter)} kredit, sisa di akun ±${fmt(s.sisa)}.`);
+    if (!flags.ya) die(3, `PERLU PERSETUJUAN: ±${fmt(N.karakter)} kredit dari akun ElevenLabs pembeli${s.ok ? ` (sisa ±${fmt(s.sisa)})` : ''}. Setelah pembeli setuju, jalankan lagi dengan --ya.`, ...summary.slice(1).map((l) => l + ` → ${pilih.suara[l.slice(2, l.indexOf(':'))]?.nama ?? ''}`));
+    const ff = chunks.length > 1 || dest.toLowerCase().endsWith('.wav') ? ffmpegBin() : null;
+    if ((chunks.length > 1 || dest.toLowerCase().endsWith('.wav')) && !ff) die(1, 'GAGAL: perlu ffmpeg untuk menyambung potongan (jalankan setup-tools), atau keluarkan sebagai .mp3.');
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'kreatorlab-suara-'));
+    const parts = [];
+    try {
+      for (const [i, ch] of chunks.entries()) {
+        const voicesIn = [...new Set(ch.map((p) => p.who))];
+        const r = voicesIn.length === 1
+          ? await api(k.key, 'POST', `/v1/text-to-speech/${encodeURIComponent(pilih.suara[voicesIn[0]].id)}?output_format=mp3_44100_128`, {text: ch.map((p) => p.text).join(' '), model_id: model}, {audio: true})
+          : await api(k.key, 'POST', '/v1/text-to-dialogue?output_format=mp3_44100_128', {inputs: ch.map((p) => ({text: p.text, voice_id: pilih.suara[p.who].id})), model_id: model}, {audio: true});
+        if (!r.ok) die(exitFor(r), ...failLine(r), i ? `(${i} dari ${chunks.length} potongan sudah jadi; belum ada file yang ditulis)` : '');
+        const f = path.join(tmp, `p${String(i).padStart(3, '0')}.mp3`); writeFileSync(f, r.data); parts.push(f);
+      }
+      let dur = null;
+      if (parts.length === 1 && !ff) { mkdirSync(path.dirname(path.resolve(dest)), {recursive: true}); writeFileSync(dest, readFileSync(parts[0])); }
+      else {
+        const pcm = Buffer.concat(parts.flatMap((p, i) => [decode(ff, p, {trim: parts.length > 1}), ...(i < parts.length - 1 ? [silence(0.35)] : [])]));
+        dur = pcm.length / 2 / SR; writeAudio(ff, pcm, dest);
+      }
+      writeFileSync(dest.replace(/\.(mp3|wav)$/i, '.suara.json'), JSON.stringify({model, suara: pilih.suara, karakter: N.karakter, potongan: parts.length, naskah: path.basename(file), dibuat: new Date().toISOString()}, null, 1) + '\n');
+      die(0, `VO SIAP: ${dest}${dur ? ` · ${dur.toFixed(1)} dtk` : ''} · ${fmt(N.karakter)} karakter · ${Object.keys(N.speakers).length} suara · ${parts.length} permintaan`);
+    } finally { rmSync(tmp, {recursive: true, force: true}); }
+  }
+  if (cmd === 'tempel') {
+    const file = pos[0];
+    if (!file || !existsSync(file)) die(2, 'Pakai: suara.mjs tempel <naskah.txt> [--giliran] [--polos] [--json]');
+    const N = parseNaskah(readFileSync(file, 'utf8'));
+    if (!N.turns.length) die(2, 'GAGAL: tidak ada baris yang dibaca di naskah ini.');
+    if (N.masalah.length) die(2, 'GAGAL: ' + N.masalah.join('; ') + ' — lengkapi naskahnya dulu.');
+    const polos = !!flags.polos;
+    const bersih = (t) => (polos ? tanpaTag(t) : t);
+    const pad = (i) => String(i + 1).padStart(2, '0');
+    const urut = Object.keys(N.speakers);
+    const banyak = urut.length > 1;
+    const perGiliran = banyak && !!flags.giliran;
+    const giliran = N.turns.map((t, i) => ({no: pad(i), siapa: namaTokoh(t.who), berkas: `${pad(i)}-${slugTokoh(t.who)}.mp3`, teks: bersih(t.text)})).filter((k) => k.teks);
+    // satu kotak per tokoh: giliran tokoh itu berurutan, dipisah satu baris kosong (jeda yang dipakai `susun` untuk memotong)
+    const tokoh = urut.map((w, i) => ({no: String(i + 1), siapa: namaTokoh(w), ciri: N.ciri[w] ?? '', berkas: `${slugTokoh(w)}.mp3`, giliran: giliran.filter((k) => k.siapa === namaTokoh(w)).map((k) => k.no),
+      teks: giliran.filter((k) => k.siapa === namaTokoh(w)).map((k) => k.teks).join('\n\n')}));
+    const karakter = giliran.reduce((n, k) => n + k.teks.length, 0);
+    if (flags.json) die(0, JSON.stringify({tokoh, giliran, karakter}, null, 1));
+    const pagar = (t) => { const f = '`'.repeat(Math.max(3, ...[...t.matchAll(/`+/g)].map((m) => m[0].length + 1))); return [f + 'text', t, f]; };
+    const jumlah = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam'][urut.length] ?? String(urut.length);
+    const kotakN = perGiliran ? giliran.length : tokoh.length;
+    const L = [`TEMPEL SIAP: ${urut.length} suara · ${kotakN} kotak · ${fmt(karakter)} karakter${polos ? ' · tanpa aba-aba ekspresi' : ''} — teruskan semua baris di bawah garis ke pembeli apa adanya (kotak kode tetap kotak kode: tiap kotak punya tombol salin sendiri).`
+      + (banyak && !perGiliran ? ` File yang kembali (${urut.length}, satu per tokoh) → \`suara.mjs susun\`.` : perGiliran ? ' Potongan bernomor yang kembali → `suara.mjs gabung`.' : ''), '---'];
+    const BATAS = 4800; // Eleven v3 di situs: 5.000 karakter sekali generate
+    if (!banyak) {
+      L.push(polos ? '👉 **Teks bersih untuk situs suaramu:**' : '👉 **Tempel ke ElevenLabs:**', '',
+        ...(polos ? ['Salin kotak di bawah, buat suaranya, unduh, lalu kirim filenya ke sini.']
+          : ['1. Buka **Text to Speech**, pilih model **Eleven v4** (atau v3).', '2. Tekan tombol salin di kotak di bawah, tempel, pilih suaranya.', '3. Generate, unduh MP3-nya, kirim ke sini.']),
+        ...(tokoh[0].ciri ? ['', `Suara yang cocok: ${tokoh[0].ciri}.`] : []), '', ...pagar(giliran.map((k) => k.teks).join('\n')));
+      if (!polos && karakter > BATAS) L.push('', `Naskahnya panjang (${fmt(karakter)} karakter). Kalau ElevenLabs menolak, pakai model Eleven v4, atau buat dua kali (separuh awal, lalu sisanya) dan kirim dua filenya urut.`);
+    } else if (!perGiliran) {
+      L.push(polos ? `👉 **Teks bersih per tokoh** (${urut.length} suara, ${urut.length} kali salin)` : `👉 **Tempel ke ElevenLabs** (${urut.length} suara, ${urut.length} kali salin)`, '',
+        polos ? 'Untuk tiap tokoh di bawah: tekan tombol salin di kotaknya, tempel di situs suaramu, pilih suara tokoh itu, buat, lalu unduh.'
+          : 'Untuk tiap tokoh di bawah: buka **Text to Speech**, pilih model **Eleven v4** (atau v3), pilih suaranya, tekan tombol salin di kotaknya, tempel, Generate, lalu unduh MP3-nya.',
+        `Kirim ${jumlah} file itu ke sini sekaligus. Aku yang memotong dan menyusunnya sesuai urutan naskah.`,
+        'Baris kosong di dalam kotak jangan dihapus: itu jeda antargiliran.');
+      for (const t of tokoh) L.push('', `**${t.no} · ${t.siapa}**${t.ciri ? ` — suara: ${t.ciri}` : ''}`, ...pagar(t.teks));
+      const panjang = tokoh.filter((t) => t.teks.length > BATAS);
+      if (!polos && panjang.length) L.push('', `Bagian ${panjang.map((t) => t.siapa).join(' dan ')} panjang (lebih dari ${fmt(BATAS)} karakter). Kalau ElevenLabs menolak, pakai model Eleven v4.`);
+    } else {
+      const contoh = giliran.slice(0, 2).map((k) => '`' + k.berkas + '`').join(', ');
+      L.push(polos ? `👉 **Teks bersih per giliran** (${urut.length} suara, ${giliran.length} kotak)` : `👉 **Tempel ke ElevenLabs, per giliran** (${urut.length} suara, ${giliran.length} kotak)`, '',
+        `Buat tiap kotak dengan suara tokohnya, simpan pakai nomornya (${contoh}, …), lalu kirim semuanya ke sini. Aku yang menyambungnya.`, '',
+        'Suaranya:', ...tokoh.map((x) => `- **${x.siapa}**${x.ciri ? `: ${x.ciri}` : ''} (kotak ${x.giliran.join(', ')})`));
+      for (const k of giliran) L.push('', `**${k.no} · ${k.siapa}**`, ...pagar(k.teks));
+    }
+    die(0, ...L);
+  }
+  if (cmd === 'susun') {
+    // satu file per tokoh (hasil `tempel`) → dipotong per giliran → disusun lagi sesuai urutan naskah
+    const [dest, ...args0] = pos;
+    const PAKAI = 'Pakai: suara.mjs susun <keluar.wav|.mp3> <file per tokoh… | folder> --naskah <naskah> [nama=file …] [--jeda 0.45] [--bahasa id] [--tanpa-kata]';
+    if (!dest || !/\.(mp3|wav)$/i.test(dest) || !args0.length || typeof flags.naskah !== 'string') die(2, PAKAI);
+    if (existsSync(dest)) die(2, `GAGAL: ${dest} sudah ada; pilih nama baru.`);
+    if (!existsSync(flags.naskah)) die(2, `GAGAL: naskah tidak ada: ${flags.naskah}`);
+    const N = parseNaskah(readFileSync(flags.naskah, 'utf8'));
+    if (!N.turns.length) die(2, 'GAGAL: tidak ada baris yang dibaca di naskah ini.');
+    const urut = Object.keys(N.speakers);
+    const AUDIO = /\.(mp3|wav|m4a|aac|ogg|opus|flac|aiff?)$/i;
+    const pasti = {}; const bebas = [];
+    for (const a of args0) {
+      const m = a.match(/^([^=]+)=(.+)$/);
+      if (m && !existsSync(a)) { const w = urut.find((u) => slugTokoh(u) === slugTokoh(m[1])); if (!w) die(2, `GAGAL: tokoh "${m[1]}" tidak ada di naskah (ada: ${urut.map(namaTokoh).join(', ')}).`); pasti[w] = m[2]; }
+      else if (existsSync(a) && statSync(a).isDirectory()) bebas.push(...readdirSync(a).filter((x) => AUDIO.test(x)).sort(natural).map((x) => path.join(a, x)));
+      else bebas.push(a);
+    }
+    const hilang = [...Object.values(pasti), ...bebas].filter((f) => !existsSync(f)); if (hilang.length) die(2, 'GAGAL: file tidak ada: ' + hilang.join(', '));
+    if (Object.keys(pasti).length + bebas.length !== urut.length) die(2, `GAGAL: naskah ini punya ${urut.length} suara (${urut.map(namaTokoh).join(', ')}), tapi file yang diberikan ${Object.keys(pasti).length + bebas.length}. Satu file per tokoh; potongan per giliran yang bernomor disambung dengan \`gabung\`.`);
+    const ff = ffmpegBin(); if (!ff) die(1, 'GAGAL: perlu ffmpeg (jalankan setup-tools).');
+    const gap = Number(flags.jeda ?? 0.45);
+    const bahasa = typeof flags.bahasa === 'string' ? flags.bahasa : 'id';
+    const teksTokoh = (w) => N.turns.filter((t) => t.who === w).map((t) => tanpaTag(t.text));
+    const huruf = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+    // ---- dengar tiap file sekali
+    const semua = [...Object.values(pasti), ...bebas];
+    const A = Object.fromEntries(semua.map((f) => { const pcm = decode(ff, f, {level: true}); return [f, {pcm, ...selubung(pcm)}]; }));
+    for (const f of semua) if (!A[f].bicara) die(2, `GAGAL: ${path.basename(f)} tidak berisi suara.`);
+    const pengenal = flags['tanpa-kata'] ? null : cariPengenal();
+    const dengar = {}; // whisper: kata yang terdengar di tiap file (sekali per file)
+    if (pengenal?.jenis === 'whisper') for (const f of semua) dengar[f] = whisperKata(ff, pengenal, f, bahasa);
+    // ---- file mana milik siapa
+    const sisaTokoh = urut.filter((w) => !pasti[w]); const milik = {...pasti}; const caraMilik = Object.fromEntries(Object.keys(pasti).map((w) => [w, 'disebut']));
+    let sisaFile = [...bebas];
+    for (const w of [...sisaTokoh].sort((a, b) => slugTokoh(b).length - slugTokoh(a).length)) { // nama file menyebut tokohnya
+      const kena = sisaFile.filter((f) => slugTokoh(path.basename(f).replace(/\.[^.]+$/, '')).includes(slugTokoh(w)));
+      if (kena.length === 1) { milik[w] = kena[0]; caraMilik[w] = 'nama file'; sisaFile = sisaFile.filter((f) => f !== kena[0]); }
+    }
+    let raguMilik = false;
+    const belum = sisaTokoh.filter((w) => !milik[w]);
+    if (belum.length) {
+      const permutasi = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => permutasi([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
+      const nilai = (f, w) => {
+        if (pengenal?.jenis === 'ctc') return ctcSelaras(pengenal, f, teksTokoh(w))?.cocok ?? null;
+        if (dengar[f]) { const e = teksTokoh(w).join(' ').split(/\s+/).map(huruf).filter(Boolean); const h = new Set(dengar[f].map((x) => huruf(x.w))); return e.length ? e.filter((x) => h.has(x)).length / e.length : 0; }
+        return null;
+      };
+      const laju = (f, w) => Math.log(Math.max(1, huruf(teksTokoh(w).join('')).length) / Math.max(0.2, A[f].bicara));
+      const skor = permutasi(sisaFile).map((p) => {
+        const cocok = belum.map((w, i) => nilai(p[i], w));
+        if (cocok.every((x) => x !== null)) return {p, s: cocok.reduce((a, b) => a + b, 0) / cocok.length, cara: 'isi suara'};
+        const l = urut.map((w) => laju(milik[w] ?? p[belum.indexOf(w)], w)); const m = l.reduce((a, b) => a + b, 0) / l.length; // laju bicara tiap tokoh mestinya mirip
+        return {p, s: -Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length), cara: 'panjang suara'};
+      }).sort((a, b) => b.s - a.s);
+      belum.forEach((w, i) => { milik[w] = skor[0].p[i]; caraMilik[w] = skor[0].cara; });
+      if (skor[1] && (skor[0].cara === 'isi suara' ? skor[0].s < 0.5 || skor[0].s - skor[1].s < 0.15 : skor[0].s - skor[1].s < 0.12)) raguMilik = true;
+      if (belum.length === 1 && Object.keys(milik).length === urut.length && skor.length === 1) raguMilik = false;
+    }
+    // ---- potong tiap file per giliran
+    const potong = {}; const ragu = []; const caraPotong = new Set();
+    for (const w of urut) {
+      const f = milik[w]; const a = A[f]; const bagian = teksTokoh(w);
+      let titik = null; let cara = 'jeda';
+      if (bagian.length > 1 && pengenal) {
+        const batas = pengenal.jenis === 'ctc' ? ctcBatas(pengenal, f, bagian, huruf) : cocokBatas(dengar[f], bagian, huruf);
+        if (batas) { titik = batas.map(([ta, tb]) => jedaDekat(a, ta, tb)); cara = pengenal.jenis === 'ctc' ? 'waktu kata' : 'kata terdengar'; }
+        else ragu.push(`${namaTokoh(w)}: kata di ${path.basename(f)} tidak cocok dengan teks tokoh ini (salah file, atau kata-katanya diubah?)`);
+      }
+      if (bagian.length === 1 && pengenal?.jenis === 'ctc' && (ctcSelaras(pengenal, f, bagian)?.cocok ?? 1) < 0.55) ragu.push(`${namaTokoh(w)}: kata di ${path.basename(f)} tidak cocok dengan teks tokoh ini (salah file?)`);
+      let yakin = true;
+      if (bagian.length > 1 && !titik) { const r = jedaMenurutPanjang(a, bagian.map((t) => Math.max(1, huruf(t).length))); titik = r.titik; yakin = r.yakin; }
+      if (bagian.length > 1) caraPotong.add(cara);
+      if (!yakin) ragu.push(`${namaTokoh(w)}: batas antargiliran tidak jelas di ${path.basename(f)}`);
+      const tepi = [a.awal, ...(titik ?? []), a.akhir];
+      potong[w] = bagian.map((_, i) => rapikan(a, tepi[i], tepi[i + 1]));
+      if (potong[w].some((b) => b.length < SR * 2 * 0.12)) ragu.push(`${namaTokoh(w)}: ada giliran yang hampir kosong di ${path.basename(f)}`);
+    }
+    if (raguMilik) ragu.unshift('belum pasti file mana milik tokoh mana (panjang/isi suaranya mirip): pastikan ke pembeli, lalu ulangi dengan `nama=file`');
+    // ---- susun sesuai urutan naskah
+    const hitung = Object.fromEntries(urut.map((w) => [w, 0])); const baris = []; const isi = [silence(0.3)];
+    N.turns.forEach((t, i) => { const b = potong[t.who][hitung[t.who]++]; isi.push(b, silence(i < N.turns.length - 1 ? gap : 0.4));
+      baris.push(`${String(i + 1).padStart(2)}. ${namaTokoh(t.who)} · ${(b.length / 2 / SR).toFixed(1)} dtk · ${tanpaTag(t.text).replace(/\n/g, ' ').slice(0, 56)}`); });
+    const pcm = Buffer.concat(isi);
+    writeAudio(ff, pcm, dest);
+    const kepala = `${dest} · ${(pcm.length / 2 / SR).toFixed(1)} dtk · ${urut.length} suara · ${N.turns.length} giliran · dipotong menurut ${[...caraPotong].join(' + ') || 'satu giliran per tokoh'}`;
+    die(0, ragu.length ? `SUSUN PERLU DICEK: ${kepala}` : `SUSUN SIAP: ${kepala}`,
+      ...(ragu.length ? [...ragu.map((r) => '! ' + r), pengenal ? 'File tetap ditulis. Cek urutannya saat waktu kata naskah penuh dibaca; kalau kacau, minta pembeli membuat ulang per giliran (`tempel --giliran`).'
+        : 'File tetap ditulis, dipotong menurut jeda saja. Siapkan pembaca waktu kata (Motion Graphics: `npm run align -- --setup`; Motion 3D: `node <skill>/scripts/setup-whisper.mjs`), lalu ulangi `susun` dengan nama keluaran baru.'] : []),
+      'File → tokoh:', ...urut.map((w) => `- ${namaTokoh(w)} ← ${path.basename(milik[w])} (${caraMilik[w]})`), 'Giliran:', ...baris);
+  }
+  if (cmd === 'gabung') {
+    const [dest, ...files0] = pos;
+    if (!dest || !files0.length) die(2, 'Pakai: suara.mjs gabung <keluar.wav> <potongan…> [--jeda 0.45] [--naskah <naskah>]');
+    if (existsSync(dest)) die(2, `GAGAL: ${dest} sudah ada; pilih nama baru.`);
+    const files = files0.flatMap((f) => (existsSync(f) && statSync(f).isDirectory() ? readdirSync(f).filter((x) => /\.(mp3|wav|m4a|aac|ogg|opus|flac|aiff?)$/i.test(x)).map((x) => path.join(f, x)) : [f])).sort(natural);
+    const hilang = files.filter((f) => !existsSync(f)); if (hilang.length) die(2, 'GAGAL: file tidak ada: ' + hilang.join(', '));
+    const ff = ffmpegBin(); if (!ff) die(1, 'GAGAL: perlu ffmpeg (jalankan setup-tools).');
+    const gap = Number(flags.jeda ?? 0.45);
+    const bufs = files.map((f) => decode(ff, f, {trim: true, level: true}));
+    const pcm = Buffer.concat([silence(0.3), ...bufs.flatMap((b, i) => [b, silence(i < bufs.length - 1 ? gap : 0.4)])]);
+    writeAudio(ff, pcm, dest);
+    const lines = [`GABUNG SIAP: ${dest} · ${(pcm.length / 2 / SR).toFixed(1)} dtk · ${files.length} potongan (urutan di bawah)`,
+      ...files.map((f, i) => `${String(i + 1).padStart(2)}. ${path.basename(f)} · ${(bufs[i].length / 2 / SR).toFixed(1)} dtk`)];
+    if (typeof flags.naskah === 'string' && existsSync(flags.naskah)) {
+      const N = parseNaskah(readFileSync(flags.naskah, 'utf8'));
+      lines.push(`Giliran bicara di naskah (${N.turns.length}) — cocokkan dengan urutan file:`, ...N.turns.map((t, i) => `${String(i + 1).padStart(2)}. ${t.who}: ${t.text.replace(/\[[^\]]*\]\s*/g, '').slice(0, 60)}`));
+    }
+    die(0, ...lines);
+  }
+  die(2, readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 25).map((l) => l.slice(3)).join('\n'));
+};
+main().catch((e) => die(1, 'GAGAL: ' + (e?.message ?? e)));
+
+==== 8278 src/core/film/naskah.ts
+// The script clock (shared by every style built on the core): the film's own narration text → times.
+// `voice(script, words)` gives captions and `at("a phrase")` anchors; write every camera key, event, label and sound
+// cue of a film from those anchors (never as bare seconds), and the film follows whatever the buyer's script says and
+// however fast it is read — a new recording or an edited script moves the whole film with it.
+//   import vo from "../../../public/audio/vo.timing.json";            // npm run vo -- public/audio/vo.mp3 (whisper word times)
+//   const S = voice(SCRIPT, vo.words, { duration: vo.duration });       // no recording yet: voice(SCRIPT, null)
+//   const T = { cut: S.at("Kita potong"), sum: S.at("Jadi yang kuat") }; // a phrase must be in the script, exactly
+//   export const SECONDS = S.end + 2.4;
+// The VO is then muxed at offset 0 (render-final --vo=… without --offset), or pass { offset } here and to --offset.
+
+export type Word = { t: number; w: string };
+export type Cap = { a: number; b: number; text: string };
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// A transcriber writes numbers as digits ("11", "1-0", "100%", "Rp15.000", "180 cm") where the script spells them.
+// Both sides are spelled out the Indonesian way before they are compared, so number anchors land on the spoken word.
+const SAT = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan"];
+const bilang = (n: number): string[] => {
+  const sisa = (r: number) => (r ? bilang(r) : []);
+  for (const [v, nm] of [[1e12, "triliun"], [1e9, "miliar"], [1e6, "juta"]] as const) if (n >= v) return [...bilang(Math.floor(n / v)), nm, ...sisa(n % v)];
+  if (n >= 2000) return [...bilang(Math.floor(n / 1000)), "ribu", ...sisa(n % 1000)];
+  if (n >= 1000) return ["seribu", ...sisa(n % 1000)];
+  if (n >= 200) return [SAT[Math.floor(n / 100)], "ratus", ...sisa(n % 100)];
+  if (n >= 100) return ["seratus", ...sisa(n % 100)];
+  if (n >= 20) return [SAT[Math.floor(n / 10)], "puluh", ...sisa(n % 10)];
+  if (n >= 12) return [SAT[n - 10], "belas"];
+  return [n === 11 ? "sebelas" : n === 10 ? "sepuluh" : SAT[n]];
+};
+const SATUAN: Record<string, string> = { "%": "persen", cm: "senti", kg: "kilo", km: "kilometer", mm: "mili", x: "kali", rb: "ribu", jt: "juta" };
+/** One written word as the words it is spoken with: "4-4-2" → empat empat dua, "Rp15.000" → lima belas ribu rupiah. */
+export const eja = (w: string): string[] => {
+  const s = w.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9%]+$/g, "");
+  if (!/\d/.test(s)) return s.length > 1 && SATUAN[s] ? [SATUAN[s]] : s.includes("-") ? s.split("-") : [w];
+  const m = s.match(/^(rp\.?)?([\d.,:-]*\d)([a-z%]*)$/);
+  if (!m) return [w];
+  const angka = (p: string): string[] => {
+    const [a, d] = p.replace(/\.(?=\d{3}(\D|$))/g, "").split(/[.,]/);
+    const utuh = !a ? [] : (a.length > 1 && a[0] === "0") || a.length > 15 ? [...a].map((c) => SAT[+c]) : bilang(+a);
+    return d ? [...utuh, "koma", ...[...d].map((c) => SAT[+c])] : utuh;
+  };
+  return [...m[2].split(/[-:]/).filter(Boolean).flatMap(angka), ...(m[3] ? [SATUAN[m[3]] ?? m[3]] : []), ...(m[1] ? ["rupiah"] : [])];
+};
+
+/** Start time of every script word: matched to the recording's words where they agree, interpolated in between
+ *  (numbers and units are spelled out on both sides first; the captions keep the script). */
+const align = (sw: string[], words: Word[]) => {
+  const A = sw.flatMap((w, i) => eja(w).map((p, k) => ({ p: norm(p), i, k })));
+  const B = words.flatMap((x, j) => {
+    const ps = eja(x.w), span = Math.min(0.3 * ps.length, Math.max(0, (words[j + 1]?.t ?? x.t + 0.3 * ps.length) - x.t));
+    return ps.map((p, k) => ({ p: norm(p), t: x.t + (span * k) / ps.length }));
+  });
+  const n = sw.length, m = words.length, na = A.length, nb = B.length;
+  const L = Array.from({ length: na + 1 }, () => new Uint16Array(nb + 1));
+  for (let i = na - 1; i >= 0; i--) for (let j = nb - 1; j >= 0; j--) L[i][j] = A[i].p && A[i].p === B[j].p ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const hit: (number | null)[] = new Array(n).fill(null);
+  for (let i = 0, j = 0; i < na && j < nb;) {
+    if (A[i].p && A[i].p === B[j].p) { if (A[i].k === 0) hit[A[i].i] = B[j].t; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  const known = hit.map((t, i) => (t === null ? null : i)).filter((i): i is number => i !== null);
+  if (!known.length) return sw.map((_, i) => (words[Math.min(m - 1, Math.round((i * (m - 1)) / Math.max(1, n - 1)))]?.t ?? i * 0.4));
+  return hit.map((t, i) => {
+    if (t !== null) return t;
+    const p = [...known].reverse().find((k) => k < i), q = known.find((k) => k > i);
+    if (p === undefined) return Math.max(0, (hit[q!] as number) - (q! - i) * 0.3);
+    if (q === undefined) return (hit[p] as number) + (i - p) * 0.3;
+    return (hit[p] as number) + (((hit[q] as number) - (hit[p] as number)) * (i - p)) / (q - p);
+  });
+};
+
+/**
+ * The film's clock. `script` = the narration exactly as written (ElevenLabs tags in [brackets] are ignored);
+ * `words` = the recording's word times, or null for a planned read at `wps` words per second.
+ */
+export const voice = (script: string, words: Word[] | null, o: { wps?: number; lead?: number; duration?: number; offset?: number } = {}) => {
+  const sw = script.replace(/\[[^\]]*\]/g, " ").split(/\s+/).filter(Boolean);
+  let times: number[];
+  if (words && words.length) times = align(sw, words).map((t) => t + (o.offset ?? 0));
+  else {
+    let t = o.lead ?? 0.3;
+    const wps = o.wps ?? 2.7;
+    times = sw.map((w) => {
+      const at = t;
+      t += (0.55 + norm(w).length / 9) / wps + (/[.!?]$/.test(w) ? 0.42 : /[,;:]$/.test(w) ? 0.16 : 0);
+      return at;
+    });
+  }
+  const last = times[times.length - 1] + 0.25 + norm(sw[sw.length - 1]).length * 0.06;
+  const end = Math.max((o.duration ?? 0) + (o.offset ?? 0), last);
+  const find = (phrase: string) => {
+    const p = phrase.split(/\s+/).map(norm).filter(Boolean);
+    for (let i = 0; i + p.length <= sw.length; i++) if (p.every((x, k) => norm(sw[i + k]) === x)) return i;
+    throw new Error(`voice.at: "${phrase}" is not in the script`);
+  };
+  return {
+    words: sw, times, end,
+    /** when the first word of `phrase` is spoken */
+    at: (phrase: string) => times[find(phrase)],
+    /** when the word after `phrase` starts (or the phrase's own end at the end of the script) */
+    after: (phrase: string) => { const i = find(phrase) + phrase.split(/\s+/).filter(Boolean).length; return i < sw.length ? times[i] : last; },
+    /** captions: 2–4 words per chunk, broken at punctuation, timed word by word */
+    caps: (max = 4, chars = 26): Cap[] => {
+      const out: { i: number; n: number }[] = [];
+      let i0 = 0;
+      for (let i = 0; i < sw.length; i++) {
+        const n = i - i0 + 1, len = sw.slice(i0, i + 1).join(" ").length;
+        const stop = /[.!?,;:]$/.test(sw[i]) || i === sw.length - 1;
+        const full = n >= max || (i + 1 < sw.length && len + 1 + sw[i + 1].length > chars);
+        if (stop || full) { out.push({ i: i0, n }); i0 = i + 1; }
+      }
+      // never leave a single short word alone when it can join its neighbour
+      for (let k = out.length - 1; k > 0; k--) {
+        const c = out[k], p = out[k - 1];
+        if (c.n === 1 && p.n < max && !/[.!?]$/.test(sw[p.i + p.n - 1]) && sw.slice(p.i, c.i + 1).join(" ").length <= chars + 6) { p.n += 1; out.splice(k, 1); }
+      }
+      // a lone word after a full chunk takes the previous chunk's last word with it (never across punctuation)
+      for (let k = 1; k < out.length; k++) {
+        const c = out[k], p = out[k - 1];
+        if (c.n === 1 && p.n >= 3 && !/[.!?,;:]$/.test(sw[p.i + p.n - 1])) { p.n -= 1; c.i -= 1; c.n = 2; }
+      }
+      return out.map((c, k) => {
+        const a = times[c.i], nextA = k + 1 < out.length ? times[out[k + 1].i] : last;
+        const lastW = times[c.i + c.n - 1] + 0.3 + norm(sw[c.i + c.n - 1]).length * 0.05;
+        return { a, b: Math.min(nextA - 0.04, Math.max(lastW, a + 0.5)), text: sw.slice(c.i, c.i + c.n).join(" "), at: sw.slice(c.i, c.i + c.n).map((_, j) => times[c.i + j]) } as Cap & { at: number[] };
+      });
+    },
+  };
+};
+export type Voice = ReturnType<typeof voice>;
+
+
+==== 113 src/index.ts
+import { registerRoot } from "remotion";
+import { RemotionRoot } from "./Root.tsx";
+
+registerRoot(RemotionRoot);

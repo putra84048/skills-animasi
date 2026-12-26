@@ -1,0 +1,737 @@
+{
+  "title": "The Golf Ball With 337 Dents",
+  "slug": "golf-dents",
+  "voice": "voice.wav",
+  "music": "bright",
+  "facts": {
+    "true": "Dimples make a thin turbulent layer that clings to the ball longer, so the wake behind it is smaller and drag drops; a dimpled ball flies roughly twice as far as a smooth one. Typical balls have 300-500 dimples.",
+    "invented": "The golfer, the champion, the bet, the trophy and the exact yardages are invented for the story."
+  },
+  "sentences": [
+    "A golfer hammers 337 tiny dents into his brand new golf ball.",
+    "The club champion laughs and bets his silver trophy on one long drive.",
+    "You ruined it, he says, that is not a ball, it is a potato.",
+    "The champion swings first, and his smooth ball sails 120 yards.",
+    "Then the golfer steps up with his dented potato.",
+    "Crack! It climbs and climbs, then lands past the 230 yard flag.",
+    "You see, the dents trip the air into a thin swirl that hugs the ball, so it drags far less.",
+    "The champion drops the trophy, grabs the hammer, and starts denting his own ball."
+  ],
+  "cast": {
+    "hero": {
+      "outfit": {
+        "hat": "cap",
+        "hatColor": "#2f80ed"
+      }
+    },
+    "champ": {
+      "fill": "#d9d6cf",
+      "shade": "#a8a49b",
+      "outfit": {
+        "hat": "bowler",
+        "tie": "red",
+        "tieColor": "#c0392b"
+      }
+    }
+  },
+  "shots": [
+    {
+      "id": "s01",
+      "say": [
+        0
+      ],
+      "scene": {
+        "preset": "golf"
+      },
+      "camera": {
+        "start": {
+          "x": 450,
+          "y": 1250,
+          "zoom": 1.45
+        },
+        "moves": [
+          {
+            "type": "push",
+            "at": "dents",
+            "dur": 1.8,
+            "on": "ball",
+            "dy": -120,
+            "zoom": 1.8
+          }
+        ]
+      },
+      "actors": [
+        {
+          "id": "hero",
+          "x": 380,
+          "hold": "hammer",
+          "acts": [
+            {
+              "at": 0,
+              "pose": "hammer-up",
+              "dur": 0.01
+            },
+            {
+              "at": 0.1,
+              "cycle": [
+                "hammer-down",
+                "hammer-up"
+              ],
+              "every": 0.32,
+              "dur": 0.16
+            }
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "ball",
+          "kind": "golfball",
+          "x": 520,
+          "y": 1478,
+          "dents": 18,
+          "size": 1.3
+        },
+        {
+          "id": "n337",
+          "kind": "text",
+          "text": "337",
+          "x": 640,
+          "y": 960,
+          "appear": "337",
+          "moves": [
+            {
+              "at": "337",
+              "scale": 1.15,
+              "dur": 0.15
+            }
+          ],
+          "fontSize": 140
+        }
+      ],
+      "sfx": [
+        {
+          "at": 0.26,
+          "name": "clank"
+        },
+        {
+          "at": 0.9,
+          "name": "clank"
+        },
+        {
+          "at": 1.54,
+          "name": "clank"
+        },
+        {
+          "at": 2.18,
+          "name": "clank"
+        },
+        {
+          "at": "337",
+          "name": "pop"
+        }
+      ]
+    },
+    {
+      "id": "s02",
+      "say": [
+        1
+      ],
+      "scene": {
+        "preset": "golf",
+        "items": [
+          {
+            "kind": "clubhouse",
+            "x": 950,
+            "w": 460,
+            "h": 260
+          }
+        ]
+      },
+      "camera": {
+        "start": {
+          "x": 470,
+          "y": 1250,
+          "zoom": 1.45
+        },
+        "moves": [
+          {
+            "type": "pan",
+            "at": "champion",
+            "dur": 1.2,
+            "x": 820
+          }
+        ]
+      },
+      "actors": [
+        {
+          "id": "hero",
+          "x": 380,
+          "hold": "hammer",
+          "pose": "stand"
+        },
+        {
+          "id": "champ",
+          "x": 760,
+          "face": -1,
+          "acts": [
+            {
+              "at": "laughs",
+              "cycle": [
+                "laugh-a",
+                "laugh-b"
+              ],
+              "every": 0.22,
+              "until": "bets"
+            },
+            {
+              "at": "trophy",
+              "pose": "point",
+              "dur": 0.3
+            }
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "stand",
+          "kind": "box",
+          "x": 1010,
+          "y": 1500,
+          "w": 150,
+          "h": 150,
+          "color": "#6b4a2b"
+        },
+        {
+          "id": "trophy",
+          "kind": "trophy",
+          "x": 1010,
+          "y": 1350,
+          "size": 1.3,
+          "moves": [
+            {
+              "at": "silver",
+              "scale": 1.2,
+              "dur": 0.2
+            }
+          ]
+        }
+      ],
+      "sfx": [
+        {
+          "at": "silver",
+          "name": "ding"
+        }
+      ]
+    },
+    {
+      "id": "s03",
+      "say": [
+        2
+      ],
+      "scene": {
+        "preset": "golf"
+      },
+      "camera": {
+        "start": {
+          "x": 590,
+          "y": 1250,
+          "zoom": 1.45
+        }
+      },
+      "actors": [
+        {
+          "id": "hero",
+          "x": 400,
+          "pose": "arms-crossed"
+        },
+        {
+          "id": "champ",
+          "x": 760,
+          "face": -1,
+          "hold": {
+            "kind": "sign",
+            "text": "POTATO?",
+            "w": 3.2
+          },
+          "acts": [
+            {
+              "at": 0,
+              "pose": "hold",
+              "dur": 0.01
+            },
+            {
+              "at": "potato",
+              "cycle": [
+                "laugh-a",
+                "laugh-b"
+              ],
+              "every": 0.22
+            }
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "ball",
+          "kind": "golfball",
+          "x": 470,
+          "y": 1478,
+          "dents": 18,
+          "size": 1.3
+        }
+      ],
+      "sfx": [
+        {
+          "at": "potato",
+          "name": "boing"
+        }
+      ]
+    },
+    {
+      "id": "s04",
+      "say": [
+        3
+      ],
+      "scene": {
+        "preset": "golf"
+      },
+      "camera": {
+        "start": {
+          "x": 430,
+          "y": 1250,
+          "zoom": 1.45
+        }
+      },
+      "actors": [
+        {
+          "id": "champ",
+          "x": 520,
+          "hold": "club",
+          "acts": [
+            {
+              "at": 0,
+              "pose": "address",
+              "dur": 0.01
+            },
+            {
+              "at": "swings",
+              "pose": "swing-back",
+              "dur": 0.45
+            },
+            {
+              "at": "swings+0.5",
+              "pose": "swing-through",
+              "dur": 0.15
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "x": 180,
+          "pose": "arms-crossed"
+        }
+      ],
+      "props": [
+        {
+          "id": "ball",
+          "kind": "golfball",
+          "x": 640,
+          "y": 1478,
+          "size": 1.1,
+          "trail": {
+            "from": "swings+0.6"
+          },
+          "moves": [
+            {
+              "at": "swings+0.6",
+              "to": [
+                2200,
+                1478
+              ],
+              "dur": 2.0,
+              "arc": 700,
+              "on": "sails",
+              "sfx": "hit"
+            }
+          ]
+        },
+        {
+          "id": "m120",
+          "kind": "marker",
+          "text": "120",
+          "x": 2260,
+          "y": 1500,
+          "size": 1.3
+        }
+      ],
+      "sfx": [
+        {
+          "at": "swings+0.6",
+          "name": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "s05",
+      "say": [
+        4
+      ],
+      "scene": {
+        "preset": "golf"
+      },
+      "camera": {
+        "start": {
+          "x": 470,
+          "y": 1250,
+          "zoom": 1.45
+        },
+        "moves": [
+          {
+            "type": "push",
+            "at": "potato-0.6",
+            "dur": 1.2,
+            "on": "hero.head",
+            "dy": 160,
+            "zoom": 2.0
+          }
+        ]
+      },
+      "actors": [
+        {
+          "id": "hero",
+          "x": -120,
+          "hold": "club",
+          "acts": [
+            {
+              "at": 0,
+              "to": 450,
+              "dur": 1.5
+            },
+            {
+              "at": "potato-0.2",
+              "pose": "address",
+              "dur": 0.4
+            }
+          ]
+        },
+        {
+          "id": "champ",
+          "x": 900,
+          "face": -1,
+          "pose": "arms-crossed"
+        }
+      ],
+      "props": [
+        {
+          "id": "ball",
+          "kind": "golfball",
+          "x": 570,
+          "y": 1478,
+          "dents": 18,
+          "size": 1.1
+        }
+      ]
+    },
+    {
+      "id": "s06",
+      "say": [
+        5
+      ],
+      "scene": {
+        "preset": "golf"
+      },
+      "camera": {
+        "start": {
+          "x": 520,
+          "y": 1250,
+          "zoom": 1.45
+        },
+        "moves": [
+          {
+            "type": "follow",
+            "at": "crack+0.15",
+            "dur": 3.2,
+            "on": "ball",
+            "dy": -150,
+            "zoom": 1.1
+          }
+        ]
+      },
+      "actors": [
+        {
+          "id": "hero",
+          "x": 450,
+          "hold": "club",
+          "acts": [
+            {
+              "at": 0,
+              "pose": "swing-back",
+              "dur": 0.01
+            },
+            {
+              "at": "crack",
+              "pose": "swing-through",
+              "dur": 0.15
+            }
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "ball",
+          "kind": "golfball",
+          "x": 570,
+          "y": 1478,
+          "dents": 18,
+          "size": 1.1,
+          "trail": {
+            "from": "crack"
+          },
+          "moves": [
+            {
+              "at": "crack+0.1",
+              "to": [
+                3600,
+                1478
+              ],
+              "dur": 3.2,
+              "arc": 900,
+              "on": "climbs",
+              "sfx": "hit"
+            }
+          ]
+        },
+        {
+          "id": "m120",
+          "kind": "marker",
+          "text": "120",
+          "x": 2260,
+          "y": 1500,
+          "size": 1.3
+        },
+        {
+          "id": "flag",
+          "kind": "flag",
+          "text": "230",
+          "x": 3480,
+          "y": 1500,
+          "size": 1.2
+        }
+      ],
+      "sfx": [
+        {
+          "at": "crack+0.1",
+          "name": "whoosh"
+        },
+        {
+          "at": "flag",
+          "name": "ding"
+        }
+      ]
+    },
+    {
+      "id": "s07",
+      "say": [
+        6
+      ],
+      "captionPos": "top",
+      "scene": {
+        "preset": "golf",
+        "sky": [
+          "#5fb0e8",
+          "#bfe6f8"
+        ],
+        "replaceItems": true,
+        "items": [
+          {
+            "kind": "cloud",
+            "x": 150,
+            "y": 500
+          },
+          {
+            "kind": "cloud",
+            "x": 950,
+            "y": 1250
+          }
+        ]
+      },
+      "camera": {
+        "start": {
+          "x": 540,
+          "y": 960,
+          "zoom": 1
+        },
+        "moves": [
+          {
+            "type": "push",
+            "at": "hugs",
+            "dur": 1.6,
+            "zoom": 1.25,
+            "on": "big"
+          }
+        ]
+      },
+      "actors": [],
+      "props": [
+        {
+          "id": "air",
+          "kind": "airflow",
+          "x": 540,
+          "y": 1000,
+          "r": 160,
+          "hug": true
+        },
+        {
+          "id": "big",
+          "kind": "golfball",
+          "x": 540,
+          "y": 1000,
+          "dents": 60,
+          "size": 7.3,
+          "moves": [
+            {
+              "at": 0,
+              "to": [
+                540,
+                1000
+              ],
+              "dur": 1,
+              "spin": 200,
+              "linear": true
+            }
+          ]
+        }
+      ],
+      "sfx": [
+        {
+          "at": 0.05,
+          "name": "whoosh"
+        }
+      ]
+    },
+    {
+      "id": "s08",
+      "say": [
+        7
+      ],
+      "scene": {
+        "preset": "golf"
+      },
+      "camera": {
+        "start": {
+          "x": 470,
+          "y": 1250,
+          "zoom": 1.45
+        },
+        "moves": [
+          {
+            "type": "push",
+            "at": "starts",
+            "dur": 1.4,
+            "on": "champ.head",
+            "dy": 200,
+            "zoom": 1.9
+          }
+        ]
+      },
+      "actors": [
+        {
+          "id": "champ",
+          "x": 560,
+          "acts": [
+            {
+              "at": 0,
+              "pose": "hold",
+              "dur": 0.01
+            },
+            {
+              "at": "drops",
+              "hold": null
+            },
+            {
+              "at": "drops",
+              "pose": "shock",
+              "dur": 0.2
+            },
+            {
+              "at": "grabs",
+              "pose": "kneel",
+              "dur": 0.3
+            },
+            {
+              "at": "grabs",
+              "hold": "hammer"
+            },
+            {
+              "at": "starts",
+              "cycle": [
+                "hammer-up",
+                "hammer-down"
+              ],
+              "every": 0.3
+            }
+          ],
+          "hold": "trophy"
+        },
+        {
+          "id": "hero",
+          "x": 230,
+          "pose": "stand",
+          "acts": [
+            {
+              "at": "drops",
+              "pose": "cheer",
+              "dur": 0.3,
+              "sfx": "cheer"
+            }
+          ]
+        }
+      ],
+      "props": [
+        {
+          "id": "trophy",
+          "kind": "trophy",
+          "startAt": "champ.hand",
+          "appear": "drops",
+          "size": 1.0,
+          "moves": [
+            {
+              "at": "drops",
+              "to": [
+                700,
+                1500
+              ],
+              "dur": 0.45,
+              "spin": 40,
+              "sfx": "thud",
+              "sfxDelay": 0.45
+            }
+          ]
+        },
+        {
+          "id": "ball2",
+          "kind": "golfball",
+          "x": 700,
+          "y": 1478,
+          "size": 1.3,
+          "appear": "grabs"
+        }
+      ],
+      "sfx": [
+        {
+          "at": "starts+0.15",
+          "name": "clank"
+        },
+        {
+          "at": "starts+0.75",
+          "name": "clank"
+        },
+        {
+          "at": "starts+1.35",
+          "name": "clank"
+        }
+      ]
+    }
+  ]
+}

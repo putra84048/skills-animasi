@@ -1,0 +1,7 @@
+QC EP012 16 dtk (engine) — 11/26/2026, 1:51:24 PM
+stream|codec_name=h264|width=1080|height=1920|avg_frame_rate=30/1
+stream|codec_name=aac|avg_frame_rate=0/0
+format|duration=16.100000
+Loudness I:         -15.9 LUFS   (target -16 LUFS)
+Frame hitam/macet: tidak ada
+Lembar frame: EP012_16dtk_engine_QC_sheet.jpg

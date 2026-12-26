@@ -1,0 +1,1530 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 134 root.json
+{
+  "marker": "PusakaFilms",
+  "import": "import { PusakaFilms } from \"./kits/pusaka/Films.tsx\";",
+  "element": "<PusakaFilms />"
+}
+
+==== 30295 src/kits/pusaka/alam.tsx
+// PUSAKA kit — the land a historic place stands on (KIT.md): a slope, forest, a volcano with a living ash column,
+// rolling mist in layers, falling ash, a lava stream that follows the ground, and the "sinar-x" shell of the mountain.
+// 1 unit = 1 m. Uphill is −z. Every component is a pure function of its props (pass film seconds as `t`).
+// Additive and see-through pieces sit on FX_LAYER so the depth passes (AO, depth of field) never see them.
+
+import React, { useLayoutEffect, useMemo } from "react";
+import {
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Points, PointsMaterial, Quaternion, ShaderMaterial,
+  SphereGeometry, Sprite, SpriteMaterial, Vector3, type Material,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FX_LAYER } from "../../core/render/Post.tsx";
+import { rng, tileTex } from "../infrastruktur/outdoor.tsx";
+
+export const sstep = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// ---- ground ---------------------------------------------------------------------------------------------------------
+/** The slope: flat below `foot` (z ≥ foot), rising toward −z by `grade`; rolling outside the half-width `clear`. */
+export type Slope = { foot: number; grade: number; clear: number };
+export const slopeY = (s: Slope, x: number, z: number) =>
+  Math.max(0, s.foot - z) * s.grade + sstep(s.clear, s.clear + 70, Math.abs(x)) * (Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) * 7 + Math.sin(x * 0.063 + z * 0.05) * 2.2);
+
+const grassTex = (base: string, dry: number, seed: number) => tileTex(512, 512, 16, 16, (g) => {
+  const r = rng(seed);
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 26000; k++) {
+    const v = r(), d = r() < dry;
+    g.fillStyle = d ? `rgba(${150 + v * 50 | 0},${130 + v * 40 | 0},80,${0.1 + r() * 0.2})` : `rgba(${40 + v * 50 | 0},${70 + v * 60 | 0},${30 + v * 20 | 0},${0.12 + r() * 0.25})`;
+    g.fillRect(r() * 512, r() * 512, 1 + r() * 2, 2 + r() * 7);
+  }
+});
+export const useLandMats = () => useMemo(() => ({
+  grass: new MeshStandardMaterial({ map: grassTex("#465a2e", 0.12, 11), roughness: 1 }),
+  court: new MeshStandardMaterial({ map: grassTex("#5d5c40", 0.4, 23), roughness: 1 }),
+}), []);
+
+/** The ground mesh: dense near the origin, 5 km across. */
+export const Lereng: React.FC<{ slope: Slope; mat: Material }> = ({ slope, mat }) => {
+  const geo = useMemo(() => {
+    const g = new PlaneGeometry(2, 2, 280, 280);
+    g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position, uv = g.attributes.uv, f = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 2.2) * 2600;
+    for (let i = 0; i < p.count; i++) { const x = f(p.getX(i)), z = f(p.getZ(i)) + 20; p.setXYZ(i, x, slopeY(slope, x, z), z); uv.setXY(i, x, z); }
+    g.computeVertexNormals();
+    return g;
+  }, [slope]);
+  return <mesh geometry={geo} material={mat} receiveShadow />;
+};
+
+// ---- merged, vertex-coloured geometry (parts of trees, shrines, pavilions) -------------------------------------------
+export type Part = [BufferGeometry, Matrix4 | null, string];
+export const M4 = (x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, sz = 1) =>
+  new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ry), new Vector3(sx, sy, sz));
+export const gabung = (parts: Part[]) => {
+  const out = parts.map(([g0, m, col]) => {
+    const g = g0.index ? g0.toNonIndexed() : g0.clone();
+    if (m) g.applyMatrix4(m);
+    const c = new Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute("color", new BufferAttribute(a, 3));
+    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(k)) g.deleteAttribute(k);
+    return g;
+  });
+  return mergeGeometries(out, false)!;
+};
+const _o = new Object3D();
+/** One geometry placed many times: [x, y, z, rotY, scale, scaleY?, tint?]. */
+export const Tebar: React.FC<{ geo: BufferGeometry; mat: Material; at: number[][]; shadow?: boolean }> = ({ geo, mat, at, shadow = true }) => {
+  const im = useMemo(() => {
+    const m = new InstancedMesh(geo, mat, at.length);
+    at.forEach(([x, y, z, ry = 0, s = 1, sy = s, tint = 1], i) => {
+      _o.position.set(x, y, z); _o.rotation.set(0, ry, 0); _o.scale.set(s, sy, s); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix);
+      m.setColorAt(i, new Color(tint, tint, tint * 0.94));
+    });
+    m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false;
+    return m;
+  }, [geo, mat, at, shadow]);
+  return <primitive object={im} />;
+};
+
+// ---- forest ---------------------------------------------------------------------------------------------------------
+const treeGeo = (seed: number) => {
+  const r = rng(seed);
+  const blob = (rad: number, x: number, y: number, z: number, sy: number, c: string): Part => [new IcosahedronGeometry(rad, 1), M4(x, y, z, r() * 3, 1, sy, 1), c];
+  return gabung([
+    [new CylinderGeometry(0.25, 0.5, 5, 6), M4(0, 2.5, 0), "#2a211b"],
+    blob(3.0, 0, 6.6, 0, 0.7, "#2f4423"), blob(2.6, 2.4, 5.2, 1.0, 0.65, "#263a1f"), blob(2.8, -2.2, 5.6, -1.2, 0.62, "#364d27"), blob(2.2, 0.5, 8.3, -0.5, 0.7, "#40592c"),
+    blob(2.3, -0.8, 4.8, 2.3, 0.6, "#22331c"), blob(2.1, 1.2, 4.6, -2.4, 0.6, "#2a3f21"), blob(1.7, -2.6, 7.4, 0.9, 0.7, "#3a5229"), blob(1.6, 2.2, 7.6, -1.1, 0.7, "#334a25"),
+  ]);
+};
+/** Trees over the slope; `skip(x, z)` keeps the site, the paths and anything else clear. */
+export const Hutan: React.FC<{ slope: Slope; n?: number; span?: number; seed?: number; skip: (x: number, z: number) => boolean }> = ({ slope, n = 3000, span = 1500, seed = 1963, skip }) => {
+  const geo = useMemo(() => treeGeo(seed), [seed]);
+  const mat = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), []);
+  const at = useMemo(() => {
+    const r = rng(seed + 7), out: number[][] = [];
+    for (let k = 0; k < n * 12 && out.length < n; k++) {
+      const x = (r() - 0.5) * span, z = 300 - r() * span;
+      if (skip(x, z) || (Math.abs(x) > 300 && r() < 0.3)) continue;
+      const s = 1.1 + r() * 0.9;
+      out.push([x, slopeY(slope, x, z) - 0.3, z, r() * 6.3, s, s * (0.85 + r() * 0.5), 0.75 + r() * 0.5]);
+    }
+    return out;
+  }, [slope, n, span, seed, skip]);
+  return <Tebar geo={geo} mat={mat} at={at} />;
+};
+
+/** Grass blades for a low opening shot: a foreground layer that sways. `box` = [x0, x1, z0, z1]. */
+export const Rumput: React.FC<{ slope: Slope; box: [number, number, number, number]; n?: number; t: number; skip?: (x: number, z: number) => boolean }> = ({ slope, box, n = 14000, t, skip }) => {
+  const { im, blades } = useMemo(() => {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, 0, 1, 0], 3));
+    g.computeVertexNormals();
+    const m = new InstancedMesh(g, new MeshStandardMaterial({ roughness: 1, side: DoubleSide }), n);
+    m.frustumCulled = false;
+    const r = rng(77), b: { x: number; z: number; y: number; h: number; ry: number; m: number; f: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      let x = 0, z = 0;
+      for (let k = 0; k < 20; k++) { x = lerp(box[0], box[1], r()); z = lerp(box[2], box[3], r()); if (!skip?.(x, z)) break; }
+      b.push({ x, z, y: slopeY(slope, x, z), h: 0.18 + r() * r() * 0.55, ry: r() * 6.3, m: (r() - 0.5) * 0.5, f: r() * 6.3 });
+      m.setColorAt(i, new Color().setHSL(0.22 + r() * 0.1, 0.3 + r() * 0.2, 0.05 + r() * 0.09));
+    }
+    return { im: m, blades: b };
+  }, [slope, box, n, skip]);
+  useLayoutEffect(() => {
+    blades.forEach((b, i) => { _o.position.set(b.x, b.y, b.z); _o.rotation.set(b.m + Math.sin(t * 1.7 + b.x * 0.25 + b.f) * 0.16, b.ry, Math.sin(t * 1.3 + b.z * 0.3) * 0.12); _o.scale.set(0.7, b.h, 1); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); });
+    im.instanceMatrix.needsUpdate = true;
+  });
+  return <primitive object={im} />;
+};
+
+// ---- soft billboard texture (mist, ash, smoke) -----------------------------------------------------------------------
+let puffTex: CanvasTexture | null = null;
+export const puff = () => {
+  if (puffTex) return puffTex;
+  const n = 256, c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d")!, d = g.createImageData(n, n), r = rng(41);
+  const grids = [4, 8, 16, 32].map((s) => ({ s, v: Array.from({ length: (s + 1) * (s + 1) }, r) }));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let v = 0, a = 0.5;
+    for (const { s, v: L } of grids) {
+      const fx = (i / n) * s, fy = (j / n) * s, ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, at = (p: number, q: number) => L[(q % (s + 1)) * (s + 1) + (p % (s + 1))];
+      v += a * lerp(lerp(at(ix, iy), at(ix + 1, iy), tx), lerp(at(ix, iy + 1), at(ix + 1, iy + 1), tx), ty); a *= 0.5;
+    }
+    const rr = Math.hypot(i / n - 0.5, j / n - 0.5) * 2, k = (j * n + i) * 4;
+    d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = 255 * Math.min(1, Math.max(0, (v - 0.28) * 2.6)) * Math.min(1, Math.max(0, 1 - rr * rr));
+  }
+  g.putImageData(d, 0, 0);
+  return (puffTex = new CanvasTexture(c));
+};
+const sprite = (color: string, order: number, additive = false) => {
+  const s = new Sprite(new SpriteMaterial({ map: puff(), color: new Color(color), transparent: true, depthWrite: false, fog: false, blending: additive ? AdditiveBlending : undefined }));
+  s.layers.set(FX_LAYER); s.renderOrder = order;
+  return s;
+};
+
+const KABUT_FRONT: [number, number, number, number] = [-70, 100, 96, 206], KABUT_MID: [number, number, number, number] = [-350, 350, -570, -150];
+/** Rolling mist in three layers (in front of the lens, behind the subject, far): [x, y, z, size][] per layer. */
+export const Kabut: React.FC<{ slope: Slope; t: number; color: string; warm: string; amount?: number; seed?: number; front?: [number, number, number, number]; mid?: [number, number, number, number] }> =
+  ({ slope, t, color, warm, amount = 1, seed = 5, front = KABUT_FRONT, mid = KABUT_MID }) => {
+    const items = useMemo(() => {
+      const r = rng(seed), out: { s: Sprite; x: number; y: number; z: number; v: number; rot: number; w: number; a: number }[] = [];
+      for (let i = 0; i < 84; i++) {
+        const layer = i < 18 ? 0 : i < 56 ? 1 : 2;
+        const box = layer === 0 ? front : layer === 1 ? mid : [-1300, 1300, -1950, -650];
+        const x = lerp(box[0], box[1], r()), z = lerp(box[2], box[3], r()), size = layer === 0 ? 20 + r() * 26 : layer === 1 ? 60 + r() * 80 : 170 + r() * 200;
+        const s = sprite(r() < 0.5 ? color : warm, 5);
+        s.material.rotation = (r() - 0.5) * 0.3;
+        out.push({ s, x, z, y: slopeY(slope, 0, z) + size * (layer === 0 ? 0.1 + r() * 0.1 : 0.05 + r() * 0.08), v: 1.2 + r() * 2.5, rot: (r() - 0.5) * 0.25, w: size, a: (layer === 0 ? 0.26 : layer === 1 ? 0.42 : 0.55) * (0.6 + r() * 0.5) });
+      }
+      return out;
+    }, [slope, color, warm, seed, front, mid]);
+    useLayoutEffect(() => {
+      for (const k of items) { k.s.position.set(k.x + t * k.v, k.y, k.z + t * k.v * 0.3); k.s.scale.set(k.w * 2.1, k.w * 0.55, 1); k.s.material.opacity = k.a * amount; }
+    });
+    return <>{items.map((k, i) => <primitive key={i} object={k.s} />)}</>;
+  };
+
+/** Ash (or dust, pollen, snow) drifting down through a box around the site. `amount` 0…1. */
+export const HujanAbu: React.FC<{ t: number; amount?: number; box?: [number, number, number, number, number]; color?: string }> = ({ t, amount = 0.5, box = [-120, 140, -120, 260, 110], color = "#E8DDD0" }) => {
+  const N = 1400;
+  const { pts, seeds } = useMemo(() => {
+    const r = rng(9), g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(N * 3), 3));
+    const dot = document.createElement("canvas"); dot.width = dot.height = 64;
+    const c = dot.getContext("2d")!, gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+    const p = new Points(g, new PointsMaterial({ color: new Color(color), size: 0.45, map: new CanvasTexture(dot), transparent: true, depthWrite: false, fog: false }));
+    p.frustumCulled = false; p.layers.set(FX_LAYER);
+    return { pts: p, seeds: Array.from({ length: N }, () => [r(), r(), r(), r()]) };
+  }, [color]);
+  useLayoutEffect(() => {
+    const a = pts.geometry.attributes.position.array as Float32Array, w = box[1] - box[0], d = box[3] - box[2], h = box[4];
+    seeds.forEach(([p, q, c, e], i) => { a[i * 3] = box[0] + ((p * w + t * (1.5 + e * 2)) % w); a[i * 3 + 1] = h - ((q * h + t * (2.2 + c * 2.5)) % h); a[i * 3 + 2] = box[2] + c * d + Math.sin(t * 0.7 + p * 9) * 0.8; });
+    pts.geometry.attributes.position.needsUpdate = true;
+    (pts.material as PointsMaterial).opacity = 0.3 + 0.6 * amount; (pts.material as PointsMaterial).size = 0.4 + 0.55 * amount;
+  });
+  return <primitive object={pts} />;
+};
+
+// ---- the volcano ----------------------------------------------------------------------------------------------------
+export type Volcano = { x: number; z: number; radius: number; height: number };
+const profile = (v: Volcano, rf: number) => v.height * Math.pow(1 - rf, 1.75);
+export const peakOf = (v: Volcano): [number, number, number] => [v.x, profile(v, 0.045), v.z];
+/** Height of the flank at distance `r` from the axis (for things that roll or flow down it). */
+export const flankY = (v: Volcano, r: number) => profile(v, Math.min(1, r / v.radius));
+
+const volcanoGeo = (v: Volcano, haze: string) => {
+  const NR = 44, NA = 128, P: number[] = [], K: number[] = [], I: number[] = [], rock = new Color("#2E2A30"), green = new Color("#2C3A28"), far = new Color(haze);
+  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
+    const a = (i / NA) * Math.PI * 2, rf = 1 - j / NR, r = v.radius * rf;
+    const gully = Math.abs(Math.sin(a * 19 + Math.sin(a * 5) * 2.2)) * 0.6 + Math.abs(Math.sin(a * 47 + 1)) * 0.4;
+    let y = profile(v, rf) * (1 - 0.2 * gully * sstep(0.03, 0.45, rf) * (1 - sstep(0.75, 1, rf)));
+    if (rf < 0.045) y = profile(v, 0.045) - 60 * (1 - rf / 0.045);
+    P.push(v.x + Math.cos(a) * r, y, v.z + Math.sin(a) * r);
+    const c = green.clone().lerp(rock, sstep(0.25, 0.6, 1 - rf)).multiplyScalar(0.8 + 0.3 * gully).lerp(far, 0.22);
+    K.push(c.r, c.g, c.b);
+  }
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("color", new Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals();
+  return g;
+};
+
+/**
+ * A stratovolcano on the horizon with an ash column. `burst` 0…1 swells the column and the crater glow (an
+ * eruption), `flash` adds the instant of the blast, `xray` 0…1 thins the flank and shows the conduit and chamber
+ * (`rise` 0…1 = magma climbing the conduit).
+ */
+export const GunungApi: React.FC<{ v: Volcano; t: number; haze: string; burst?: number; flash?: number; xray?: number; rise?: number; glow?: string; cool?: string; wind?: number }> =
+  ({ v, t, haze, burst = 0, flash = 0, xray = 0, rise = 0, glow = "#FF6A2A", cool = "#7FE3FF", wind = 1 }) => {
+    const peak = peakOf(v), DEPTH = v.height * 1.05;
+    const parts = useMemo(() => {
+      const geo = volcanoGeo(v, haze), r = rng(31);
+      const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide, transparent: true });
+      const body = new Mesh(geo, mat); body.frustumCulled = false;
+      const shell = new Mesh(geo, new ShaderMaterial({
+        transparent: true, depthTest: false, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, uniforms: { uC: { value: new Color(cool) }, uK: { value: 0 }, uBase: { value: v.height * 0.25 } },
+        vertexShader: "varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vY = position.y; vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+        fragmentShader: "uniform vec3 uC; uniform float uK; uniform float uBase; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0); gl_FragColor = vec4(uC * (f * 0.3 + 0.012) * uK * smoothstep(uBase, uBase * 2.4, vY), 1.0); }",
+      }));
+      shell.frustumCulled = false; shell.layers.set(FX_LAYER); shell.renderOrder = 20;
+      const hot = (c: string, k: number) => new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, blending: AdditiveBlending, side: DoubleSide });
+      const mMagma = hot("#E0481A", 1.1), mCore = hot("#FF9A3A", 1.5);
+      const conduit = new Mesh(new CylinderGeometry(v.radius * 0.02, v.radius * 0.04, DEPTH, 14, 8, true), mMagma); conduit.position.set(peak[0], peak[1] - DEPTH / 2, peak[2]);
+      const chamber = new Mesh(new SphereGeometry(v.radius * 0.1, 24, 14), mMagma); chamber.scale.set(1.5, 0.5, 1.1); chamber.position.set(peak[0], peak[1] - DEPTH + v.radius * 0.13, peak[2]);
+      const cg = new CylinderGeometry(v.radius * 0.009, v.radius * 0.015, DEPTH, 10, 1); cg.translate(0, DEPTH / 2, 0);
+      const core = new Mesh(cg, mCore); core.position.set(peak[0], peak[1] - DEPTH, peak[2]);
+      for (const m of [conduit, chamber, core]) { m.layers.set(FX_LAYER); m.renderOrder = 21; m.frustumCulled = false; }
+      const column = Array.from({ length: 34 }, (_, i) => ({ s: sprite("#241F21", 3), i, a: r() * 6.3, b: r(), c: r() }));
+      const ember = sprite(glow, 2, true);
+      return { body, mat, shell, mMagma, mCore, conduit, chamber, core, column, ember };
+    }, [v, haze, cool, glow]);
+    useLayoutEffect(() => {
+      const dark = new Color("#241F21"), lit = new Color("#7A6157"), hotc = new Color("#C97A4A");
+      parts.column.forEach((o) => {
+        const h = ((((o.i + t * 0.22) % 34) + 34) % 34) / 31, m = o.s.material;
+        const lean = Math.pow(h, 1.6) * v.height * 0.85 * wind, w = v.height * (0.22 + Math.pow(h, 0.8) * 0.86) * (1 + 0.75 * burst);
+        o.s.position.set(peak[0] + lean + Math.sin(o.a + h * 5) * 60 * (0.3 + h), peak[1] + 40 + h * v.height * 1.43 * (1 + 0.25 * burst) + Math.cos(o.a * 2) * 40, peak[2] + Math.cos(o.a) * 80 * h);
+        o.s.scale.set(w * (0.85 + o.b * 0.4), w * (0.75 + o.c * 0.4), 1);
+        m.rotation = o.a + t * (0.03 + o.b * 0.04) * (o.c < 0.5 ? 1 : -1);
+        m.opacity = sstep(0, 0.05, h) * (1 - sstep(0.8, 1.08, h)) * (0.82 + 0.16 * burst);
+        m.color.copy(dark).lerp(lit, 0.25 + 0.5 * o.b * h + 0.2 * h).lerp(hotc, (1 - sstep(0, 0.18, h)) * (0.55 + 0.3 * flash));
+      });
+      parts.ember.position.set(peak[0], peak[1] + 20, peak[2]);
+      parts.ember.scale.set(v.height * 0.4 * (1 + 1.1 * burst + 2.2 * flash), v.height * 0.18 * (1 + 1.3 * burst + 2.6 * flash), 1);
+      parts.ember.material.opacity = Math.min(1, 0.75 + 0.2 * Math.sin(t * 5.3) * Math.sin(t * 2.1) + flash);
+      parts.ember.material.color.set(glow).multiplyScalar(6);
+      parts.mat.opacity = 1 - 0.6 * xray;
+      (parts.shell.material as ShaderMaterial).uniforms.uK.value = xray;
+      parts.mMagma.opacity = 0.26 * xray; parts.mCore.opacity = 0.7 * xray;
+      parts.core.scale.y = Math.max(0.001, rise);
+      parts.shell.visible = parts.conduit.visible = parts.chamber.visible = parts.core.visible = xray > 0.002;
+    });
+    return (
+      <>
+        <primitive object={parts.body} /><primitive object={parts.shell} /><primitive object={parts.conduit} /><primitive object={parts.chamber} /><primitive object={parts.core} />
+        {parts.column.map((o) => <primitive key={o.i} object={o.s} />)}
+        <primitive object={parts.ember} />
+      </>
+    );
+  };
+
+/** A hot ash cloud rolling down the flank toward `toward` (radians, 0 = +x, π/2 = +z). `k` 0…1 = how far it has come. */
+export const AwanPanas: React.FC<{ v: Volcano; t: number; k: number; fade?: number; toward?: number; reach?: number }> = ({ v, t, k, fade = 0, toward = 1.2, reach = 0.86 }) => {
+  const items = useMemo(() => { const r = rng(53); return Array.from({ length: 26 }, (_, j) => ({ s: sprite("#8A7C74", 4), j, a: r(), b: r(), c: r() })); }, []);
+  useLayoutEffect(() => {
+    for (const o of items) {
+      const q = Math.min(1, Math.max(0, k - o.j * 0.02));
+      o.s.visible = q > 0 && fade < 1;
+      if (!o.s.visible) continue;
+      const r = Math.pow(q, 0.75) * v.radius * reach * (0.55 + 0.45 * o.a), ang = toward + (o.b - 0.5) * 0.8, size = v.height * (0.23 + q * 0.6 * (0.7 + o.c * 0.6));
+      o.s.position.set(v.x + Math.cos(ang) * r, flankY(v, r) + 50 + q * 130, v.z + Math.sin(ang) * r);
+      o.s.scale.set(size * 1.35, size * 0.8, 1);
+      o.s.material.rotation = o.a * 6 + t * 0.12 * (o.c - 0.5);
+      o.s.material.opacity = sstep(0, 0.06, q) * 0.9 * (1 - fade);
+    }
+  });
+  return <>{items.map((o) => <primitive key={o.j} object={o.s} />)}</>;
+};
+
+// ---- a stream that follows the ground (lava, a flood, a road being laid) -------------------------------------------
+/** Sample a path through [x, z] points (Catmull-Rom). */
+export const jalur = (pts: [number, number][], per = 28) => {
+  const n = pts.length, g = (j: number) => pts[Math.max(0, Math.min(n - 1, j))], out: [number, number][] = [];
+  const cr = (a: number, b: number, c: number, d: number, k: number) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k);
+  for (let i = 0; i < n - 1; i++) for (let q = 0; q < per; q++) { const k = q / per; out.push([cr(g(i - 1)[0], g(i)[0], g(i + 1)[0], g(i + 2)[0], k), cr(g(i - 1)[1], g(i)[1], g(i + 1)[1], g(i + 2)[1], k)]); }
+  out.push(pts[n - 1]);
+  return out;
+};
+export const dekat = (path: [number, number][], x: number, z: number, d: number) => path.some((p) => Math.abs(p[0] - x) < d && Math.abs(p[1] - z) < d);
+
+/** A glowing stream along `path`: `head` 0…1 = how far its front has come, `cool` 0…1 = crusted over. */
+export const Aliran: React.FC<{ slope: Slope; path: [number, number][]; t: number; head: number; cool?: number; width?: number; color?: string }> = ({ slope, path, t, head, cool = 0, width = 10, color = "#FF6A2A" }) => {
+  const mesh = useMemo(() => {
+    const P: number[] = [], U: number[] = [], I: number[] = [], n = path.length;
+    for (let i = 0; i < n; i++) {
+      const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], p = path[i], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
+      for (const q of [-1, 0, 1]) { const x = p[0] - (dz / L) * (width / 2) * q, z = p[1] + (dx / L) * (width / 2) * q; P.push(x, slopeY(slope, x, z) + 1.5 + (q ? 0 : 0.7), z); U.push(i / (n - 1), 0.5 + q * 0.5); }
+    }
+    for (let i = 0; i < n - 1; i++) for (let q = 0; q < 2; q++) { const a = i * 3 + q, b = a + 3; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("uv", new Float32BufferAttribute(U, 2)); g.setIndex(I);
+    const m = new Mesh(g, new ShaderMaterial({
+      transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uHead: { value: 0 }, uT: { value: 0 }, uCool: { value: 0 }, uC: { value: new Color(color) } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: /* glsl */ `uniform float uHead; uniform float uT; uniform float uCool; uniform vec3 uC; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+        void main(){
+          if (vUv.x > uHead) discard;
+          float e = abs(vUv.y - 0.5) * 2.0, n = fbm(vec2(vUv.x * 110.0 - uT * 0.8, vUv.y * 5.0));
+          float edge = smoothstep(1.0, 0.5 + 0.35 * n, e), core = smoothstep(0.34, 0.72, n + (1.0 - e) * 0.42) * edge, front = smoothstep(0.05, 0.0, uHead - vUv.x);
+          vec3 crust = vec3(0.03, 0.026, 0.026), hot = uC * (1.1 + 2.4 * core + 4.0 * front) + vec3(1.0, 0.7, 0.25) * core * core * 1.2;
+          vec3 c = mix(crust, hot * (1.0 - 0.94 * uCool), clamp(core * 0.85 + 0.22 + front, 0.0, 1.0));
+          c = mix(c, crust * 1.5 + vec3(0.06, 0.012, 0.0) * core, uCool * 0.85);
+          gl_FragColor = vec4(c, smoothstep(1.0, 0.78, e + 0.12 * n));
+        }`,
+    }));
+    m.frustumCulled = false; m.layers.set(FX_LAYER); m.renderOrder = 1;
+    return m;
+  }, [slope, path, width, color]);
+  useLayoutEffect(() => {
+    const u = (mesh.material as ShaderMaterial).uniforms;
+    u.uHead.value = head; u.uT.value = t; u.uCool.value = cool; mesh.visible = head > 0;
+  });
+  return <primitive object={mesh} />;
+};
+
+/** A few birds circling above the site (life in a still landscape). */
+export const Burung: React.FC<{ t: number; center: [number, number, number]; n?: number }> = ({ t, center, n = 16 }) => {
+  const im = useMemo(() => {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute([0, 0, 0, -1.4, 0.5, -0.25, -0.1, 0, 0.35, 0, 0, 0, 1.4, 0.5, -0.25, 0.1, 0, 0.35], 3));
+    g.computeVertexNormals();
+    const m = new InstancedMesh(g, new MeshBasicMaterial({ color: "#1c1a1e", side: DoubleSide }), n); m.frustumCulled = false;
+    return m;
+  }, [n]);
+  useLayoutEffect(() => {
+    for (let i = 0; i < n; i++) {
+      const a = t * (0.2 + hash(i) * 0.12) + i * 0.45, r = 30 + hash(i + 9) * 50;
+      _o.position.set(center[0] + Math.cos(a) * r, center[1] + hash(i + 3) * 30 + Math.sin(t + i) * 1.5, center[2] + Math.sin(a) * r * 0.7);
+      _o.rotation.set(0, -a, Math.sin(t * 2 + i) * 0.2); _o.scale.set(1.2, Math.sin(t * 9 + i * 1.7) * 1.2, 1.2); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  });
+  return <primitive object={im} />;
+};
+
+// ---- air you can see: wind through a building, vapour off water, flashes of a fight ------------------------------------
+/** Wind drawn as streaks crossing a box from +z to −z (through whatever stands in it). `box` = [x0, x1, y0, y1, zFrom, zTo]. */
+export const Angin: React.FC<{ t: number; o: number; box: [number, number, number, number, number, number]; color?: string; n?: number; speed?: number }> = ({ t, o, box, color = "#BFEFFF", n = 150, speed = 16 }) => {
+  const im = useMemo(() => {
+    const m = new InstancedMesh(new CylinderGeometry(0.07, 0.07, 1, 5).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: AdditiveBlending }), n);
+    m.frustumCulled = false; m.layers.set(FX_LAYER);
+    return m;
+  }, [color, n]);
+  useLayoutEffect(() => {
+    const span = box[4] - box[5];
+    for (let i = 0; i < n; i++) {
+      const f = ((t * speed * (0.7 + hash(i + 2) * 0.6) + hash(i) * span) % span) / span, len = 3 + hash(i + 5) * 5;
+      _o.position.set(lerp(box[0], box[1], hash(i + 7)), lerp(box[2], box[3], hash(i + 11)) + Math.sin(f * 9 + i) * 0.35, box[4] - f * span);
+      _o.rotation.set(0, 0, 0); _o.scale.set(1, 1, len * Math.sin(Math.PI * f)); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true; (im.material as MeshBasicMaterial).opacity = 0.75 * o; im.visible = o > 0.01;
+  });
+  return <primitive object={im} />;
+};
+
+/** Vapour rising off a strip of water: soft puffs from y0 to y1 along [x0, x1] at depth z. */
+export const Uap: React.FC<{ t: number; o: number; x0: number; x1: number; y0: number; y1: number; z: number; color?: string; n?: number }> = ({ t, o, x0, x1, y0, y1, z, color = "#CFEFF5", n = 44 }) => {
+  const items = useMemo(() => Array.from({ length: n }, (_, i) => ({ s: sprite(color, 6), i })), [color, n]);
+  useLayoutEffect(() => {
+    for (const { s, i } of items) {
+      const f = (t * (0.16 + hash(i + 3) * 0.1) + hash(i)) % 1, size = 2.2 + f * 3.2;
+      s.position.set(lerp(x0, x1, hash(i + 9)) + Math.sin(t * 0.8 + i) * 0.5, lerp(y0, y1, f), z + hash(i + 4) * 1.2);
+      s.scale.set(size * 1.3, size, 1); s.material.rotation = i + t * 0.1; s.material.opacity = 0.34 * o * Math.sin(Math.PI * f); s.visible = o > 0.01;
+    }
+  });
+  return <>{items.map((k) => <primitive key={k.i} object={k.s} />)}</>;
+};
+
+/** Short flashes and drifting smoke at given points (a fight seen from far away). `o` 0…1. */
+export const Kilat: React.FC<{ t: number; o: number; at: [number, number, number][]; color?: string; size?: number }> = ({ t, o, at, color = "#FFC56A", size = 1.6 }) => {
+  const items = useMemo(() => at.map((p, i) => ({ p, i, f: sprite(color, 7, true), s: sprite("#3A3634", 6) })), [at, color]);
+  useLayoutEffect(() => {
+    for (const { p, i, f, s } of items) {
+      const slot = Math.floor(t * 9 + i * 3.7), on = hash(slot * 13.1 + i * 7.3) > 0.72 ? 1 : 0, age = (t * (0.25 + hash(i) * 0.15) + hash(i + 2)) % 1;
+      f.position.set(p[0], p[1], p[2]); f.scale.set(size, size * 0.8, 1); f.material.opacity = on * o; f.material.color.set(color).multiplyScalar(5); f.visible = o > 0.01;
+      s.position.set(p[0] + age * 4, p[1] + 0.6 + age * 6, p[2]); s.scale.set(1.5 + age * 4, 1.2 + age * 3.4, 1); s.material.opacity = 0.3 * o * Math.sin(Math.PI * age); s.visible = o > 0.01;
+    }
+  });
+  return <>{items.map((k) => <React.Fragment key={k.i}><primitive object={k.f} /><primitive object={k.s} /></React.Fragment>)}</>;
+};
+
+==== 17140 src/kits/pusaka/bangunan/lawangsewu.tsx
+// PUSAKA structure 2 — a colonial railway head office in the tropics (Lawang Sewu, Semarang): two long wings in an L
+// with arcaded galleries on both floors and a door behind every arch, a corner entrance between twin water towers,
+// hipped clay-tile roofs, and a basement of vaulted chambers that can hold water. The ground in front of wing A is a
+// block of its own: sink it (`sink` metres) and the section under the facade stands open (PUSAKA's real cut).
+// 1 unit = 1 m. Wing A runs along −x with its facade on z = 0 (facing +z); wing B runs along −z with its facade on
+// x = 0 (facing +x); the entrance stands at the outer corner. Proportions are illustrative, not surveyed.
+
+import React, { useMemo } from "react";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, TorusGeometry, type Material } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { rng, tileTex, worldBox } from "../../infrastruktur/outdoor.tsx";
+import { M4, Tebar, gabung, type Part } from "../alam.tsx";
+
+export const LS = {
+  wing: 75, depth: 16, bay: 3.75, bays: 20, gallery: 2.9,
+  plinth: 1.2, floor: 5.7, get eave() { return this.plinth + this.floor * 2; }, roof: 5.2,
+  tower: 21, towerR: 3.3, towers: [[4.2, -6.2], [-6.2, 4.2]] as [number, number][],
+  basement: 4.0, water: 1.3,
+};
+const EAVE = LS.eave;
+/** true on the building's footprint, its plaza and the tram line (keep trees and houses out) */
+export const diLawangSewu = (x: number, z: number) => (x > -96 && x < 70 && z > -96 && z < 70);
+
+const plaster = () => tileTex(512, 512, LS.bay, LS.floor, (g) => {
+  const r = rng(1907);
+  g.fillStyle = "#E6DCC4"; g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 2600; k++) { g.fillStyle = `rgba(${r() < 0.5 ? "90,70,40" : "255,250,235"},${r() * 0.07})`; g.fillRect(r() * 512, r() * 512, 2 + r() * 20, 1 + r() * 4); }
+  g.fillStyle = "#3d3027"; g.fillRect(176, 110, 160, 330); g.fillStyle = "#6b5138"; for (let j = 0; j < 12; j++) g.fillRect(184, 122 + j * 26, 144, 14);
+  g.fillStyle = "#F4EEDF"; g.fillRect(160, 96, 192, 14); g.fillRect(160, 440, 192, 16);
+  for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(60,50,30,${0.04 + r() * 0.08})`; g.fillRect(r() * 512, 440 + r() * 60, 3 + r() * 6, 30 + r() * 40); }
+});
+const tiles = () => tileTex(256, 256, 2, 2, (g) => {
+  const r = rng(11);
+  g.fillStyle = "#9A4A2E"; g.fillRect(0, 0, 256, 256);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = r(); g.fillStyle = `hsl(${12 + v * 10},${48 + v * 14}%,${30 + v * 12}%)`; g.fillRect(i * 32 + (j % 2) * 16 - 16, j * 32, 30, 30); g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(i * 32 + (j % 2) * 16 - 16, j * 32 + 28, 32, 4); }
+});
+const paving = () => tileTex(512, 512, 6, 6, (g) => {
+  const r = rng(3);
+  g.fillStyle = "#8f8a80"; g.fillRect(0, 0, 512, 512);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = r(); g.fillStyle = `hsl(36,${6 + v * 6}%,${46 + v * 14}%)`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); }
+  for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(30,30,25,${r() * 0.1})`; g.fillRect(r() * 512, r() * 512, 1 + r() * 4, 1 + r() * 4); }
+});
+const strata = () => tileTex(512, 512, 8, 8, (g) => {
+  const r = rng(5), bands = ["#6f5a44", "#7d6549", "#5c4a39", "#8a7355", "#4e4034"];
+  for (let j = 0; j < 512; j++) { g.fillStyle = bands[Math.min(4, (j / 512) * 5 | 0)]; g.fillRect(0, 511 - j, 512, 1); }
+  for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(${r() < 0.5 ? "20,15,10" : "200,180,150"},${r() * 0.14})`; g.fillRect(r() * 512, r() * 512, 1 + r() * 6, 1 + r() * 3); }
+  for (let k = 0; k < 160; k++) { g.fillStyle = `hsl(30,10%,${40 + r() * 25}%)`; g.beginPath(); g.ellipse(r() * 512, r() * 512, 2 + r() * 7, 1.5 + r() * 4, r() * 3, 0, 7); g.fill(); }
+});
+const brick = () => tileTex(256, 256, 2, 2, (g) => {
+  const r = rng(8);
+  g.fillStyle = "#3b2a22"; g.fillRect(0, 0, 256, 256);
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 5; i++) { const v = r(); g.fillStyle = `hsl(${12 + v * 8},${36 + v * 12}%,${26 + v * 12}%)`; g.fillRect(i * 64 + (j % 2) * 32 - 32 + 2, j * 16 + 2, 60, 12); }
+});
+export const useLawangMats = () => useMemo(() => ({
+  wall: new MeshStandardMaterial({ map: plaster(), roughness: 0.9 }),
+  parts: new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide }),
+  roof: new MeshStandardMaterial({ map: tiles(), roughness: 0.8, side: DoubleSide }),
+  plaza: new MeshStandardMaterial({ map: paving(), roughness: 0.95 }),
+  soil: new MeshStandardMaterial({ map: strata(), roughness: 1 }),
+  brick: new MeshStandardMaterial({ map: brick(), roughness: 0.95 }),
+  water: new MeshStandardMaterial({ color: "#2E7F8C", roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.82 }),
+  dark: new MeshStandardMaterial({ color: "#191512", roughness: 1 }),
+  iron: new MeshStandardMaterial({ color: "#1b1d1f", roughness: 0.6, metalness: 0.7 }),
+}), []);
+export type LawangMats = ReturnType<typeof useLawangMats>;
+
+/** one bay of a wing, facade on z = 0 facing +z, centred on x = 0: back wall is the wing's own wall, this is the gallery */
+const bayGeo = () => {
+  const { bay: W, floor: F, plinth: P0, gallery: G } = LS, D: Part[] = [
+    [new BoxGeometry(W, P0, 0.9), M4(0, P0 / 2, -0.45), "#6A645E"], [new BoxGeometry(W, 0.3, G), M4(0, P0 + F, -G / 2), "#D9CFB8"],
+    [new BoxGeometry(W, 0.45, 1.1), M4(0, EAVE + 0.1, -0.35), "#F3EEE2"],
+  ];
+  for (const f of [0, 1]) {
+    const y = P0 + f * F;
+    D.push([new BoxGeometry(0.62, 3.3, 0.62), M4(-W / 2, y + 1.65, -0.31), "#F3EEE2"], [new BoxGeometry(0.8, 0.22, 0.8), M4(-W / 2, y + 3.3, -0.31), "#FFFFFF"]);
+    D.push([new TorusGeometry(W / 2 - 0.31, 0.2, 6, 18, Math.PI), M4(0, y + 3.3, -0.31), "#F3EEE2"]);
+    D.push([new BoxGeometry(W, 0.85, 0.5), M4(0, y + F - 0.55, -0.31), "#EDE5D2"]);
+    D.push([new BoxGeometry(1.5, 3.3, 0.12), M4(0, y + 1.65, -G + 0.1), "#5B3A22"], [new BoxGeometry(1.5, 0.5, 0.12), M4(0, y + 3.6, -G + 0.1), "#C9B48A"], [new BoxGeometry(0.06, 3.3, 0.16), M4(0, y + 1.65, -G + 0.14), "#2E1D12"]);
+    if (f) D.push([new BoxGeometry(W - 0.62, 0.12, 0.2), M4(0, y + 1.0, -0.2), "#F3EEE2"], ...[-1.2, -0.6, 0, 0.6, 1.2].map((x): Part => [new BoxGeometry(0.12, 0.9, 0.12), M4(x, y + 0.5, -0.2), "#E8DFCB"]));
+  }
+  return gabung(D);
+};
+const towerGeo = () => {
+  const { tower: H, towerR: R } = LS, D: Part[] = [[new CylinderGeometry(R, R * 1.06, H, 8, 1), M4(0, H / 2, 0, Math.PI / 8), "#E9DFC8"]];
+  for (const y of [LS.plinth, LS.plinth + LS.floor, EAVE, H - 0.4]) D.push([new CylinderGeometry(R * 1.1, R * 1.1, 0.4, 8, 1), M4(0, y, 0, Math.PI / 8), "#F3EEE2"]);
+  for (let k = 0; k < 8; k++) for (const y of [4.2, 9.9, 15.6]) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; D.push([new BoxGeometry(0.9, 2.6, 0.2), M4(Math.sin(a) * R * 0.94, y, Math.cos(a) * R * 0.94, a), "#2A2622"]); }
+  D.push([new SphereGeometry(R * 1.02, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M4(0, H, 0, 0, 1, 1.25, 1), "#4A4F52"], [new CylinderGeometry(0.5, 0.8, 1.6, 8), M4(0, H + R * 1.25 + 0.6, 0), "#E9DFC8"], [new CylinderGeometry(0.03, 0.3, 2.2, 6), M4(0, H + R * 1.25 + 2.4, 0), "#C9A24A"]);
+  return gabung(D);
+};
+/** a hipped roof over the rectangle [x0, x1] × [z0, z1], eaves at `y`, ridge `h` higher; UVs in metres down the slope */
+const hipRoof = (x0: number, x1: number, z0: number, z1: number, y: number, h: number) => {
+  const lx = x1 - x0, lz = z1 - z0, alongX = lx >= lz, half = (alongX ? lz : lx) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const r0 = alongX ? [x0 + half, cz] : [cx, z0 + half], r1 = alongX ? [x1 - half, cz] : [cx, z1 - half];
+  const c = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], P: number[] = [], U: number[] = [];
+  const tri = (a: number[], b: number[], d: number[]) => { for (const p of [a, b, d]) { P.push(p[0], p[2] ?? y, p[1]); U.push(alongX ? p[0] : p[1], (p[2] ?? y) * 1.4); } };
+  const R0 = [r0[0], r0[1], y + h], R1 = [r1[0], r1[1], y + h];
+  if (alongX) { tri(c[0], c[1], R1); tri(c[0], R1, R0); tri(c[2], c[3], R0); tri(c[2], R0, R1); tri(c[3], c[0], R0); tri(c[1], c[2], R1); }
+  else { tri(c[1], c[2], R1); tri(c[1], R1, R0); tri(c[3], c[0], R0); tri(c[3], R0, R1); tri(c[0], c[1], R0); tri(c[2], c[3], R1); }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("uv", new Float32BufferAttribute(U, 2)); g.computeVertexNormals();
+  return g;
+};
+
+/** The building, its basement and the ground. `sink` = how far the block in front of wing A has dropped (0 = closed). */
+export const LawangSewu: React.FC<{ M: LawangMats; land: Material; sink?: number; water?: number; bars?: number }> = ({ M, land, sink = 0, water = 1, bars = 0 }) => {
+  const G = useMemo(() => {
+    const { wing: L, depth: D, bay: W, bays: N, gallery: GA, basement: B } = LS;
+    const bodies = mergeGeometries([
+      worldBox(-L - 3, 0, 0, EAVE, -D, -GA), worldBox(-D, -GA, 0, EAVE, -L - 3, -D), // wing bodies behind the galleries
+      worldBox(-L - 3, -L, 0, EAVE, -GA, 0), worldBox(-GA, 0, 0, EAVE, -L - 3, -L), // end pavilions closing the galleries
+      worldBox(-GA - 6, 0.6, 0, EAVE + 2.4, -GA - 6, 0.6), // the corner block between the towers
+    ], false)!;
+    const roofs = mergeGeometries([
+      hipRoof(-L - 4, 1, -D - 1, 1, EAVE + 0.3, LS.roof), hipRoof(-D - 1, 1, -L - 4, -D + 1, EAVE + 0.3, LS.roof), hipRoof(-GA - 7, 1.6, -GA - 7, 1.6, EAVE + 2.7, 4.2),
+    ], false)!;
+    const baysA = Array.from({ length: N }, (_, i) => [-L + W / 2 + i * W, 0, 0]);
+    const baysB = Array.from({ length: N }, (_, i) => [0, 0, -L + W / 2 + i * W, Math.PI / 2]);
+    // the corner entrance: steps, a tall dark arch on the diagonal, a white surround
+    const entry = gabung([
+      [new BoxGeometry(9, 0.4, 5), M4(2.4, 0.2, 2.4, Math.PI / 4), "#8f8a80"], [new BoxGeometry(7, 0.8, 3.4), M4(1.5, 0.6, 1.5, Math.PI / 4), "#9a958b"],
+      [new BoxGeometry(3.2, 6.4, 0.5), M4(0.75, 4.4, 0.75, Math.PI / 4), "#231a14"], [new TorusGeometry(1.75, 0.3, 6, 18, Math.PI), M4(0.8, 7.6, 0.8, Math.PI / 4), "#F3EEE2"],
+      [new BoxGeometry(0.5, 6.4, 0.6), M4(2.0, 4.4, -0.4, Math.PI / 4), "#F3EEE2"], [new BoxGeometry(0.5, 6.4, 0.6), M4(-0.4, 4.4, 2.0, Math.PI / 4), "#F3EEE2"],
+      [new BoxGeometry(6.4, 0.5, 1.0), M4(0.8, 10.6, 0.8, Math.PI / 4), "#F3EEE2"], [new BoxGeometry(2.4, 2.2, 0.4), M4(0.9, 12.6, 0.9, Math.PI / 4), "#2A2622"],
+    ]);
+    // basement under wing A: brick piers every two bays, vault ribs, a floor, a back wall; open toward +z
+    const piers: BufferGeometry[] = [], ribs: Part[] = [];
+    for (let i = 0; i <= N / 2; i++) { const x = -L + i * W * 2; piers.push(worldBox(x - 0.5, x + 0.5, -B, 0, -D, 0.5)); if (i < N / 2) ribs.push([new TorusGeometry(W - 0.5, 0.28, 6, 18, Math.PI), M4(x + W, -B + 1.9, 0.3, 0, 1, 0.62, 1), "#7A4A36"]); }
+    const shell = mergeGeometries([worldBox(-L - 3, 0.6, -B - 0.5, -B, -D, 0.5), worldBox(-L - 3, 0.6, -B, 0, -D - 0.5, -D), worldBox(-L - 3, -L - 0.5, -B, 0, -D, 0.5), worldBox(0.1, 0.6, -B, 0, -D, 0.5), ...piers], false)!;
+    const ground = [worldBox(0.6, 420, -14, 0, -420, 420), worldBox(-420, -96, -14, 0, -420, 420), worldBox(-96, 0.6, -14, 0, -420, -D - 0.5), worldBox(-96, -L - 3, -14, 0, -D - 0.5, 0.6)];
+    const under = worldBox(-L - 3, 0.6, -14, -B - 0.5, -D - 0.5, 0.6);
+    const front = worldBox(-96, 0.6, -14, 0, 0.6, 420);
+    const iron: BufferGeometry[] = []; for (let x = -L + 0.7; x < -0.2; x += 0.42) { if (Math.abs(((x + L) % (W * 2)) - 0) < 0.55 || Math.abs(((x + L) % (W * 2)) - W * 2) < 0.55) continue; iron.push(new BoxGeometry(0.09, 1, 0.09).translate(x, 0.5, 0.56)); }
+    for (const y of [0.25, 0.6, 0.92]) iron.push(new BoxGeometry(L, 0.012, 0.07).translate(-L / 2, y, 0.56));
+    return { iron: mergeGeometries(iron, false)!, bodies, roofs, baysA, baysB, entry, shell, ribs: gabung(ribs), ground, under, front, bay: bayGeo(), tower: towerGeo(), pool: worldBox(-L - 2.5, 0.1, -B, -B + LS.water, -D, 0.45) };
+  }, []);
+  const groundMats = useMemo(() => [M.soil, M.soil, M.plaza, M.soil, M.soil, M.soil], [M]);
+  M.water.opacity = 0.82 * Math.min(1, Math.max(0, water) * 3); // drains by fading, never by popping out
+  return (
+    <group>
+      <mesh geometry={G.bodies} material={M.wall} castShadow receiveShadow />
+      <mesh geometry={G.roofs} material={M.roof} castShadow receiveShadow />
+      <Tebar geo={G.bay} mat={M.parts} at={G.baysA} />
+      <Tebar geo={G.bay} mat={M.parts} at={G.baysB} />
+      <Tebar geo={G.tower} mat={M.parts} at={LS.towers.map(([x, z]) => [x, 0, z])} />
+      <mesh geometry={G.entry} material={M.parts} castShadow receiveShadow />
+      <mesh geometry={G.shell} material={M.brick} receiveShadow />
+      <mesh geometry={G.ribs} material={M.parts} />
+      <mesh geometry={G.under} material={M.soil} />
+      {bars > 0.01 ? <mesh geometry={G.iron} material={M.iron} position={[0, -LS.basement, 0]} scale={[1, (LS.basement - 0.25) * bars, 1]} /> : null}
+      {water > 0.002 ? <mesh geometry={G.pool} material={M.water} position={[0, (Math.min(1, water * 1.5) - 1) * LS.water * 0.6, 0]} /> : null}
+      {G.ground.map((g, i) => <mesh key={i} geometry={g} material={groundMats} receiveShadow />)}
+      <mesh geometry={G.front} material={groundMats} position={[0, -sink, 0]} receiveShadow />
+      {[[0, -3210, 6840, 5580], [0, 3210, 6840, 5580], [-3210, 0, 5580, 840], [3210, 0, 5580, 840]].map(([x, z, w, d], i) => <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[x, -0.06, z]} material={land} receiveShadow><planeGeometry args={[w, d]} /></mesh>)}
+    </group>
+  );
+};
+
+/** Low houses with clay roofs around the site: the old town as a backdrop. `skip(x, z)` keeps the plaza clear. */
+export const KotaLama: React.FC<{ n?: number; seed?: number; skip: (x: number, z: number) => boolean }> = ({ n = 420, seed = 21, skip }) => {
+  const geo = useMemo(() => gabung([[new BoxGeometry(9, 4.2, 7), M4(0, 2.1, 0), "#E4DAC4"], [new CylinderGeometry(0.4, 6.6, 3.2, 4, 1), M4(0, 5.8, 0, Math.PI / 4, 1, 1, 0.82), "#96492F"], [new BoxGeometry(1.2, 2.2, 0.1), M4(0, 1.1, 3.52), "#4A3324"]]), []);
+  const mat = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), []);
+  const at = useMemo(() => {
+    const r = rng(seed), out: number[][] = [];
+    for (let k = 0; k < n * 20 && out.length < n; k++) {
+      const x = Math.round(((r() - 0.5) * 1300) / 16) * 16 + (r() - 0.5) * 3, z = Math.round(((r() - 0.5) * 1300) / 14) * 14 + (r() - 0.5) * 3;
+      if (skip(x, z) || r() < 0.35) continue;
+      out.push([x, 0, z, (r() * 4 | 0) * Math.PI / 2, 0.9 + r() * 0.5, 0.9 + r() * 0.7, 0.8 + r() * 0.35]);
+    }
+    return out;
+  }, [n, seed, skip]);
+  return <Tebar geo={geo} mat={mat} at={at} />;
+};
+
+/** A sandbag barricade with a line of fighters behind it, along x at `z` (a street fight seen from far away). */
+export const Barikade: React.FC<{ z: number; x0: number; x1: number }> = ({ z, x0, x1 }) => {
+  const G = useMemo(() => {
+    const r = rng(45), bags: number[][] = [], men: number[][] = [];
+    for (let row = 0; row < 3; row++) for (let x = x0 + (row % 2) * 0.45; x < x1; x += 0.92) { if (r() < 0.06 * row) continue; bags.push([x, row * 0.33, z + (r() - 0.5) * 0.12, (r() - 0.5) * 0.2, 1, 1, 0.8 + r() * 0.3]); }
+    for (let x = x0 + 1.2; x < x1; x += 2.1 + r() * 1.2) men.push([x, 0, z + 1.1 + r() * 0.8, Math.PI + (r() - 0.5) * 0.5, 1, 0.78 + r() * 0.22, 0.8 + r() * 0.4]);
+    return {
+      bags, men, bag: gabung([[new BoxGeometry(0.9, 0.32, 0.5), M4(0, 0.16, 0), "#A8966E"]]),
+      man: gabung([[new CylinderGeometry(0.2, 0.26, 1.15, 6), M4(0, 0.58, 0), "#5A5A46"], [new SphereGeometry(0.17, 8, 6), M4(0, 1.36, 0), "#3A2A20"], [new BoxGeometry(0.34, 0.1, 0.34), M4(0, 1.5, 0), "#2E2E26"], [new BoxGeometry(0.06, 0.06, 1.1), M4(0.18, 1.05, -0.5), "#2A2018"]]),
+    };
+  }, [z, x0, x1]);
+  const mat = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), []);
+  return (<><Tebar geo={G.bag} mat={mat} at={G.bags} /><Tebar geo={G.man} mat={mat} at={G.men} /></>);
+};
+
+/** A tram line on the plaza: two rails on sleepers in a gravel bed, along x at `z`. */
+export const RelTrem: React.FC<{ z: number; x0?: number; x1?: number }> = ({ z, x0 = -300, x1 = 300 }) => {
+  const G = useMemo(() => {
+    const sl: number[][] = []; for (let x = x0; x < x1; x += 0.7) sl.push([x, 0, z]);
+    return { sl, sleeper: gabung([[new BoxGeometry(0.24, 0.14, 2.3), M4(0, 0.09, 0), "#4a3a2c"]]), rails: mergeGeometries([worldBox(x0, x1, 0.14, 0.3, z - 0.6, z - 0.53), worldBox(x0, x1, 0.14, 0.3, z + 0.53, z + 0.6)], false)!, bed: worldBox(x0, x1, 0.0, 0.07, z - 1.6, z + 1.6) };
+  }, [z, x0, x1]);
+  const M = useMemo(() => ({ wood: new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), steel: new MeshStandardMaterial({ color: "#8d9296", roughness: 0.35, metalness: 0.8 }), bed: new MeshStandardMaterial({ color: "#6f6a62", roughness: 1 }) }), []);
+  return (<><mesh geometry={G.bed} material={M.bed} receiveShadow /><Tebar geo={G.sleeper} mat={M.wood} at={G.sl} shadow={false} /><mesh geometry={G.rails} material={M.steel} castShadow receiveShadow /></>);
+};
+
+==== 15205 src/kits/pusaka/bangunan/pura.tsx
+// PUSAKA structure 1 — a terraced Balinese temple on a slope (pura): stone terraces, the main stair with its statue
+// rows, split gates (candi bentar), tiered shrines (meru), open pavilions (bale), walls with capped piers, ceremonial
+// umbrellas (tedung), banners (umbul-umbul), pilgrims and a seated congregation.
+// 1 unit = 1 m, uphill is −z, the stair foot is at z = PURA.foot. This file shows HOW a PUSAKA structure is written —
+// measured parts that can be counted, one stone texture in world metres, repeated elements instanced. Write a new
+// file like it for another subject (candi, benteng, keraton, kapal); never bend a script to fit this one.
+
+import React, { useLayoutEffect, useMemo } from "react";
+import { BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, Color, type BufferGeometry, type Material } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { rng, tileTex, worldBox } from "../../infrastruktur/outdoor.tsx";
+import { M4, Tebar, gabung, slopeY, type Part, type Slope } from "../alam.tsx";
+
+export const PURA = {
+  terraces: 7, foot: 80, grade: 0.12,
+  /** top of terrace k, its front edge (z) and its half width */
+  top: (k: number) => 7 + 3.2 * k, front: (k: number) => 50 - 26 * k, half: (k: number) => 46 - 2.5 * k,
+  depth: 26, rise: 7 / 30,
+};
+export const PURA_SLOPE: Slope = { foot: PURA.foot, grade: PURA.grade, clear: 50 };
+/** true inside the temple's footprint and its approach (keep forest and grass out) */
+export const diPura = (x: number, z: number) => (Math.abs(x) < PURA.half(0) + 9 && z < 96 && z > -146) || (Math.abs(x) < 15 && z >= PURA.foot);
+
+const { top: TOP, front: ZF, half: HW } = PURA;
+/** [terrace, x, metres behind the terrace's front edge, tiers] */
+export const MERU: [number, number, number, number][] = [
+  [6, -8, 13, 11], [6, 9, 14, 11], [6, -23, 12, 9], [6, 24, 13, 7], [5, 0, 15, 11], [5, -16, 12, 9], [5, 16, 13, 9], [5, -28, 10, 5], [5, 28, 11, 7],
+  [4, -11, 13, 7], [4, 12, 12, 9], [4, -27, 11, 5], [4, 27, 13, 5], [4, 0, 17, 7], [3, -20, 13, 5], [3, 21, 12, 7], [3, -33, 10, 3], [3, 33, 12, 3], [2, -29, 14, 3], [2, 30, 13, 5],
+];
+export const meruHeight = (n: number) => 4.2 + n * 1.25 + 1.2;
+export const meruAt = (i: number): [number, number, number] => [MERU[i][1], TOP(MERU[i][0]), ZF(MERU[i][0]) - MERU[i][2]];
+
+const stoneTex = () => tileTex(512, 512, 8, 8, (g) => {
+  const r = rng(1963);
+  g.fillStyle = "#2b2927"; g.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 16; row++) { let x = -((row * 37) % 60); while (x < 512) { const w = 46 + r() * 50, v = r(); g.fillStyle = `hsl(${24 + v * 14},${5 + v * 7}%,${24 + v * 16}%)`; g.fillRect(x + 1, row * 32 + 1, w - 2, 30); x += w; } }
+  for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(${r() < 0.5 ? "10,10,10" : "190,185,175"},${r() * 0.12})`; g.fillRect(r() * 512, r() * 512, 1 + r() * 3, 1 + r() * 3); }
+  for (let k = 0; k < 150; k++) { const x = r() * 512, y = r() * 512, rr = 6 + r() * 26, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(${70 + r() * 30 | 0},${96 + r() * 30 | 0},48,.5)`); gr.addColorStop(1, "rgba(70,96,48,0)"); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+});
+const thatchTex = () => tileTex(256, 256, 1, 1, (g) => {
+  const r = rng(7);
+  g.fillStyle = "#d8d8d8"; g.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(${r() < 0.5 ? "0,0,0" : "255,255,255"},${r() * 0.16})`; g.fillRect(r() * 256, r() * 256, 1, 4 + r() * 14); }
+  for (let j = 0; j < 256; j += 16) { g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, j, 256, 3); }
+});
+export const usePuraMats = () => useMemo(() => {
+  const stone = stoneTex(), thatch = thatchTex(); thatch.repeat.set(1, 1);
+  return {
+    stone: new MeshStandardMaterial({ map: stone, bumpMap: stone, bumpScale: 0.6, roughness: 0.92 }),
+    pale: new MeshStandardMaterial({ map: stone, bumpMap: stone, bumpScale: 0.4, roughness: 0.9, color: "#C9C2B8" }),
+    statue: new MeshStandardMaterial({ map: stone, roughness: 0.95, color: "#8C867E" }),
+    parts: new MeshStandardMaterial({ vertexColors: true, map: thatch, roughness: 0.9, side: DoubleSide }),
+    gate: new MeshStandardMaterial({ vertexColors: true, map: stone, bumpMap: stone, bumpScale: 0.5, roughness: 0.9, side: DoubleSide }),
+    cloth: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide }),
+  };
+}, []);
+export type PuraMats = ReturnType<typeof usePuraMats>;
+
+/** boxes given as [cx, cy, cz, w, h, d] → one mesh with world-metre UVs */
+const boxes = (list: number[][]) => mergeGeometries(list.map(([x, y, z, w, h, d]) => worldBox(x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2)), false)!;
+
+const gateGeo = () => {
+  const D: Part[] = [];
+  for (let i = 0; i < 11; i++) {
+    const w = 5.4 - i * 0.44, d = 4.8 - i * 0.32;
+    D.push([new BoxGeometry(w, 1.5, d), M4(1.7 + w / 2, i * 1.5 + 0.75, 0), i % 2 ? "#5d5852" : "#524d48"]);
+    D.push([new BoxGeometry(w + 0.5, 0.28, d + 0.5), M4(1.7 + (w + 0.5) / 2, i * 1.5 + 1.5, 0), "#746d64"]);
+    if (i < 8) D.push([new BoxGeometry(0.5, 0.9, d + 0.9), M4(1.7 + w + 0.1, i * 1.5 + 1.0, 0), "#6a645c"]);
+  }
+  D.push([new BoxGeometry(0.7, 1.6, 0.7), M4(2.2, 17.3, 0), "#746d64"], [new BoxGeometry(4, 4.6, 1.4), M4(9.1, 2.3, 0), "#524d48"], [new BoxGeometry(4.4, 0.4, 1.8), M4(9.1, 4.8, 0), "#746d64"]);
+  return gabung(D);
+};
+const meruGeo = (n: number) => {
+  const D: Part[] = [
+    [new BoxGeometry(4.4, 1.0, 4.4), M4(0, 0.5, 0), "#8f887f"], [new BoxGeometry(3.6, 0.8, 3.6), M4(0, 1.4, 0), "#a39b90"], [new BoxGeometry(2.3, 2.5, 2.3), M4(0, 3.0, 0), "#a8703f"],
+    [new BoxGeometry(2.5, 0.2, 2.5), M4(0, 2.2, 0), "#d6a23e"], [new BoxGeometry(1.0, 1.6, 0.12), M4(0, 2.8, 1.16), "#5a2c18"],
+  ];
+  const r0 = 2.6 + n * 0.14;
+  for (let i = 0; i < n; i++) {
+    const r = r0 + (1.25 - r0) * (n > 1 ? i / (n - 1) : 0), y = 4.2 + i * 1.25;
+    D.push([new CylinderGeometry(r * 0.52, r, 0.9, 4, 1), M4(0, y + 0.45, 0, Math.PI / 4), i % 2 ? "#3a302c" : "#2e2623"]);
+    D.push([new CylinderGeometry(r * 1.02, r * 1.02, 0.1, 4, 1), M4(0, y + 0.03, 0, Math.PI / 4), "#5a4a3e"]);
+    D.push([new BoxGeometry(r * 0.62, 0.36, r * 0.62), M4(0, y + 1.07, 0), "#8a5a30"]);
+  }
+  D.push([new CylinderGeometry(0.04, 0.3, 1.2, 6), M4(0, 4.2 + n * 1.25 + 0.5, 0), "#d6a23e"]);
+  return gabung(D);
+};
+const baleGeo = () => {
+  const D: Part[] = [[new BoxGeometry(6.2, 0.9, 4.6), M4(0, 0.45, 0), "#8f887f"], [new BoxGeometry(5.6, 0.25, 4), M4(0, 1.0, 0), "#b89a6a"]];
+  for (const x of [-2.6, 0, 2.6]) for (const z of [-1.8, 1.8]) D.push([new CylinderGeometry(0.13, 0.15, 2.7, 6), M4(x, 2.4, z), "#8a5a30"]);
+  D.push([new BoxGeometry(6, 0.22, 4.4), M4(0, 3.8, 0), "#6a4326"], [new CylinderGeometry(0.5, 4.9, 2.3, 4, 1), M4(0, 5.05, 0, Math.PI / 4, 1, 1, 0.8), "#4a342a"], [new CylinderGeometry(0.05, 0.2, 0.7, 5), M4(0, 6.5, 0), "#d6a23e"]);
+  return gabung(D);
+};
+const tedungGeo = () => gabung([[new CylinderGeometry(0.05, 0.05, 3.2, 5), M4(0, 1.6, 0), "#c9b28a"], [new ConeGeometry(1.05, 0.5, 12), M4(0, 3.35, 0), "#ffffff"], [new CylinderGeometry(1.05, 1.05, 0.3, 12, 1, true), M4(0, 2.95, 0), "#e8e8e8"]]);
+export const personGeo = () => gabung([[new CylinderGeometry(0.2, 0.27, 1.15, 6), M4(0, 0.58, 0), "#7F796E"], [new SphereGeometry(0.17, 8, 6), M4(0, 1.36, 0), "#3A2A20"], [new BoxGeometry(0.3, 0.12, 0.3), M4(0, 1.5, 0), "#8B8579"]]);
+
+const _o = new Object3D();
+
+/** The temple. `t` = film seconds (banners and pilgrims move); `crowd` adds the seated congregation. */
+export const Pura: React.FC<{ M: PuraMats; court: Material; t: number; crowd?: boolean; seed?: number }> = ({ M, court, t, crowd = true, seed = 1963 }) => {
+  const G = useMemo(() => {
+    const r = rng(seed), NT = PURA.terraces, RISE = PURA.rise;
+    const terraceSides: BufferGeometry[] = [], terraceTops: number[][] = [], steps: number[][] = [], walls: number[][] = [], piers: number[][] = [], statues: number[][] = [];
+    for (let k = 0; k < NT; k++) {
+      terraceSides.push(worldBox(-HW(k), HW(k), TOP(k) - 18, TOP(k) - 0.02, ZF(k) - PURA.depth, ZF(k)));
+      terraceTops.push([0, TOP(k) - 0.01, ZF(k) - PURA.depth / 2, HW(k) * 2, 0.02, PURA.depth]);
+    }
+    for (let i = 0; i < 30; i++) steps.push([0, ((i + 1) * RISE) / 2, PURA.foot - i - 0.5, 16, (i + 1) * RISE, 1]);
+    for (let k = 1; k < NT; k++) for (let j = 0; j < 13; j++) { const h = ((j + 1) * 3.2) / 13; steps.push([0, TOP(k - 1) + h / 2, ZF(k) + 7 - j * 0.54 - 0.27, 8, h, 0.54]); }
+    for (let i = 0; i < 10; i++) for (const s of [-1, 1]) { const h = (3 * i + 3) * RISE + 1.1, z = PURA.foot - 3 * i - 1.5; walls.push([s * 9.2, h / 2, z, 2.4, h, 3]); statues.push([s * 9.2, h + 0.85, z, 0.8, 1.7, 0.8], [s * 9.2, h + 1.95, z, 0.55, 0.5, 0.55]); }
+    for (let k = 1; k < NT; k++) for (const s of [-1, 1]) { walls.push([s * 4.6, TOP(k - 1) + 1.9, ZF(k) + 3.5, 1.2, 3.8, 7]); statues.push([s * 4.6, TOP(k - 1) + 4.4, ZF(k) + 6.4, 0.6, 1.2, 0.6]); }
+    for (let k = 0; k < NT; k++) {
+      const open = k ? 5.4 : 10.6, len = HW(k) - open, y = TOP(k);
+      for (const s of [-1, 1]) {
+        walls.push([s * (open + len / 2), y + 0.8, ZF(k) - 0.5, len, 1.6, 0.9], [s * (HW(k) - 0.45), y + 0.8, ZF(k) - 13, 0.9, 1.6, 26]);
+        for (let x = open + 0.6; x <= HW(k); x += (len - 0.6) / Math.round(len / 5.5)) { piers.push([s * x, y + 1.25, ZF(k) - 0.5, 1.2, 2.5, 1.2]); statues.push([s * x, y + 2.65, ZF(k) - 0.5, 1.5, 0.3, 1.5], [s * x, y + 3.05, ZF(k) - 0.5, 0.6, 0.6, 0.6]); }
+        for (let z = 6.5; z < 26; z += 6.5) piers.push([s * (HW(k) - 0.45), y + 1.25, ZF(k) - z, 1.2, 2.5, 1.2]);
+      }
+    }
+    const bale: number[][] = [];
+    for (let k = 0; k < 5; k++) for (let n = 0; n < 7; n++) {
+      const x = (n % 2 ? 1 : -1) * (k === 2 || k === 3 ? 27 + r() * (HW(k) - 33) : 11 + r() * (HW(k) - 18)), dz = 9 + r() * 13;
+      if (MERU.some((m) => m[0] === k && Math.hypot(m[1] - x, m[2] - dz) < 7.5) || bale.some((b) => b[5] === k && Math.hypot(b[0] - x, b[6] - dz) < 8)) continue;
+      bale.push([x, TOP(k), ZF(k) - dz, r() < 0.5 ? 0 : Math.PI / 2, 1, k, dz]);
+    }
+    const tedung: number[][] = [];
+    MERU.forEach(([k, x, dz, n], i) => { if (n >= 5) for (const s of [-1, 1]) tedung.push([x + s * 2.9, TOP(k), ZF(k) - dz + 3.2, r() * 3, 0.95 + r() * 0.25, 1, (i + s) % 3 ? 1 : 0]); });
+    for (const s of [-1, 1]) tedung.push([s * 5.2, TOP(0), 46, 0, 1, 1, 1], [s * 7.4, TOP(0), 46.6, 0, 1.1, 1, 0]);
+    const seated: number[][] = [];
+    for (const k of [2, 3]) for (let row = 0; row < 8; row++) for (let x = -24; x <= 24; x += 1.5) { if (Math.abs(x) < 4.6 || r() < 0.12) continue; seated.push([x + (r() - 0.5) * 0.5, TOP(k), ZF(k) - 8.5 - row * 1.75 + (r() - 0.5) * 0.4, (r() - 0.5) * 0.5, 1.1, 0.72 + r() * 0.12, 1.25 + r() * 0.4]); }
+    const walkers = Array.from({ length: 28 }, () => ({ x: (r() - 0.5) * 12, f: r() * 30, v: 0.35 + r() * 0.25 }));
+    return {
+      sides: mergeGeometries(terraceSides, false)!, tops: boxes(terraceTops), steps: boxes(steps), walls: boxes(walls), piers: boxes(piers), statues: boxes(statues),
+      path: boxes([[0, -0.08, 115, 15, 0.3, 70]]), gate: gateGeo(), meru: [3, 5, 7, 9, 11].map((n) => ({ n, geo: meruGeo(n), at: MERU.filter((m) => m[3] === n).map(([k, x, dz]) => [x, TOP(k), ZF(k) - dz]) })),
+      baleGeo: baleGeo(), bale, tedungGeo: tedungGeo(), tedung, person: personGeo(), seated, walkers,
+    };
+  }, [seed]);
+
+  // umbrellas: white and yellow
+  const tedungMesh = useMemo(() => {
+    const m = new InstancedMesh(G.tedungGeo, M.cloth, G.tedung.length);
+    G.tedung.forEach(([x, y, z, ry, s, , w], i) => { _o.position.set(x, y, z); _o.rotation.set(0, ry, 0); _o.scale.setScalar(s); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); m.setColorAt(i, new Color(w ? "#F2EAD8" : "#E3B23C")); });
+    m.castShadow = true;
+    return m;
+  }, [G, M]);
+  // pilgrims climbing the main stair
+  const walkMesh = useMemo(() => { const m = new InstancedMesh(G.person, M.cloth, G.walkers.length); m.castShadow = true; m.frustumCulled = false; return m; }, [G, M]);
+  useLayoutEffect(() => {
+    G.walkers.forEach((o, i) => { const s = Math.min(29.9, o.f * 0.5 + t * o.v * 0.42); /* climbs once; no one jumps back to the foot */ _o.position.set(o.x, Math.ceil(s) * PURA.rise, PURA.foot - s); _o.rotation.set(0, 0, 0); _o.scale.setScalar(1); _o.updateMatrix(); walkMesh.setMatrixAt(i, _o.matrix); });
+    walkMesh.instanceMatrix.needsUpdate = true;
+  });
+  const gates: [number, number, number][] = [[TOP(0), 48.5, 0.74], [TOP(1), ZF(1) - 1.5, 0.5], [TOP(3), ZF(3) - 1.5, 0.46]];
+
+  return (
+    <group>
+      <mesh geometry={G.sides} material={M.stone} castShadow receiveShadow />
+      <mesh geometry={G.tops} material={court} receiveShadow />
+      <mesh geometry={G.path} material={M.pale} receiveShadow />
+      <mesh geometry={G.steps} material={M.pale} castShadow receiveShadow />
+      <mesh geometry={G.walls} material={M.stone} castShadow receiveShadow />
+      <mesh geometry={G.piers} material={M.pale} castShadow receiveShadow />
+      <mesh geometry={G.statues} material={M.statue} castShadow receiveShadow />
+      {gates.map(([y, z, s]) => [-1, 1].map((sx) => <mesh key={`${z}${sx}`} geometry={G.gate} material={M.gate} position={[0, y, z]} scale={[sx * s, s, s]} castShadow receiveShadow />))}
+      {G.meru.map((m) => <Tebar key={m.n} geo={m.geo} mat={M.parts} at={m.at} />)}
+      <Tebar geo={G.baleGeo} mat={M.parts} at={G.bale.map((b) => b.slice(0, 5))} />
+      <primitive object={tedungMesh} />
+      <primitive object={walkMesh} />
+      {crowd ? <Tebar geo={G.person} mat={M.cloth} at={G.seated} /> : null}
+      <Umbul t={t} />
+    </group>
+  );
+};
+
+/** Tall bamboo banners beside the main stair; the cloth is reshaped from `t`. */
+const Umbul: React.FC<{ t: number }> = ({ t }) => {
+  const list = useMemo(() => [78, 68, 58].flatMap((z, a) => [-1, 1].map((s, b) => {
+    const x = s * 11.6, y0 = slopeY(PURA_SLOPE, x, z) + 1.5, g = new PlaneGeometry(0.95, 7.6, 2, 22);
+    return { x, y0, z, g, base: Float32Array.from(g.attributes.position.array), f: a * 1.7 + b, color: ["#F2EAD8", "#E3B23C", "#C4392B"][(a + b) % 3] };
+  })), []);
+  const pole = useMemo(() => new MeshStandardMaterial({ color: "#b59a5a", roughness: 0.7 }), []);
+  const cloth = useMemo(() => list.map((l) => new MeshStandardMaterial({ color: l.color, roughness: 0.85, side: DoubleSide })), [list]);
+  useLayoutEffect(() => {
+    for (const { g, base, f } of list) {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const v = 0.5 - base[i * 3 + 1] / 7.6; p.setXYZ(i, base[i * 3] + Math.sin(v * 6 - t * 4.2 + f) * v * 0.55 + v * v * 0.9, base[i * 3 + 1], Math.cos(v * 5 - t * 3.6 + f) * v * 0.4); }
+      p.needsUpdate = true; g.computeVertexNormals();
+    }
+  });
+  return (
+    <>
+      {list.map((l, i) => (
+        <group key={i} position={[l.x, l.y0, l.z]}>
+          <mesh position={[0, 5.25, 0]} material={pole} castShadow><cylinderGeometry args={[0.04, 0.09, 10.5, 5]} /></mesh>
+          <mesh position={[0, 6.6, 0]} geometry={l.g} material={cloth[i]} castShadow />
+        </group>
+      ))}
+    </>
+  );
+};
+
+==== 12500 src/kits/pusaka/example/Besakih.tsx
+// PUSAKA example — "Pura Besakih, 1963" (a temple on a volcano's slope; the eruption passes beside it). Narrated:
+// every time below comes from the script through `voice()`, so the film follows the reading. Copy the STRUCTURE
+// (script → anchors T → camera path and events → overlay), never the subject, the numbers, the set or the timings.
+// Six beats on the four views: plan → front elevation → perspective → side elevation (what it is) → the court on
+// the day → the mountain square on (inside it, the blast) → plan again for the near miss → perspective, plan out.
+
+import React, { useMemo } from "react";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { Vector3 } from "three";
+import { ease, remap } from "../../../core/motion/easing.ts";
+import { CameraRig, Post } from "../../../core/render/Post.tsx";
+import { Stage3D } from "../../../core/film/Stage3D.tsx";
+import { wideFov } from "../../../core/film/frame.ts";
+import { projector } from "../../../core/type/project.ts";
+import { useSoundPlan, type SoundCue } from "../../../core/sound/plan.ts";
+import { Outdoor } from "../../infrastruktur/outdoor.tsx";
+import { Aliran, AwanPanas, Burung, GunungApi, HujanAbu, Hutan, Kabut, Lereng, dekat, jalur, lerp, peakOf, sstep, useLandMats, type Volcano } from "../alam.tsx";
+import { MERU, PURA, PURA_SLOPE, Pura, diPura, meruAt, meruHeight, usePuraMats } from "../bangunan/pura.tsx";
+import { GRADE, Judul, Pandangan, SUASANA, Sambung, Skin, Sumber, Teks, engsel, garisDenah, labelSvg, labelText, pandang, potongan, useFonts, voice, win, type Bidikan, type Pt, type V3 } from "../tampilan.tsx";
+import { BESAKIH_VO, BESAKIH_VO_SECONDS } from "./besakih.vo.ts";
+
+// ---- the script is the clock ----------------------------------------------------------------------------------------
+const SCRIPT = `Tahun 1963, Gunung Agung meletus. Di lerengnya, berdiri pura terbesar di Bali.
+Namanya Besakih. 23 pura, bertingkat menaiki lereng. Berabad-abad, ini pura utama raja-raja Gelgel dan Klungkung.
+Saat itu, upacara besar sedang berlangsung. Eka Dasa Rudra. Digelar 100 tahun sekali.
+17 Maret, gunung meledak. Awan panas menyapu desa-desa. Lebih dari 1.000 orang tewas.
+Aliran lava turun ke arah pura. Lalu lewat di sampingnya. Hanya beberapa meter.
+Pura tetap berdiri. Bagi orang Bali, itu bukan kebetulan.`;
+const S = voice(SCRIPT, BESAKIH_VO, { duration: BESAKIH_VO_SECONDS }); // no recording yet: voice(SCRIPT, null)
+const CAPS = S.caps();
+const T = {
+  agung: S.at("Gunung Agung"), lereng: S.at("Di lerengnya"), terbesar: S.at("terbesar"),
+  nama: S.at("Namanya"), pura23: S.at("23 pura"), abad: S.at("Berabad-abad"),
+  upacara: S.at("Saat itu"), eka: S.at("Eka Dasa"),
+  maret: S.at("17 Maret"), meledak: S.at("meledak"), awan: S.at("Awan panas"), tewas: S.at("Lebih dari"),
+  lava: S.at("Aliran lava"), lewat: S.at("Lalu lewat"), meter: S.at("Hanya beberapa"),
+  tetap: S.at("Pura tetap"), bali: S.at("Bagi orang"),
+};
+export const BESAKIH_SECONDS = Math.round((S.end + 2.0) * 10) / 10;
+const END = BESAKIH_SECONDS, MOOD = SUASANA.senjaAbu;
+const KEY_WORDS = ["1963", "agung", "meletus", "terbesar", "bali", "besakih", "23", "gelgel", "klungkung", "eka", "dasa", "rudra", "100", "17", "maret", "meledak", "1.000", "lava", "meter", "berdiri", "kebetulan"];
+
+// ---- the place ------------------------------------------------------------------------------------------------------
+const GUNUNG: Volcano = { x: -140, z: -3500, radius: 2900, height: 1050 };
+const PEAK = peakOf(GUNUNG);
+const LAVA = jalur([[-150, -900], [-60, -640], [30, -440], [62, -300], [46, -190], [41, -128], [47, -40], [55, 40], [64, 110], [84, 200], [118, 330], [150, 460]]);
+const hutanSkip = (x: number, z: number) => (Math.abs(x) < 36 && z > 80) || (x < -40 && x > -330 && z > -160 && z < 100) || diPura(x, z) || dekat(LAVA, x, z, 13) || (x > 14 && x < 130 && z > 120) || (Math.abs(x) < 52 && z > 82 && z < 170);
+const XRAY = T.maret + 0.6; // the mountain turns see-through just before the blast
+
+const AIM: V3 = [-3, 26, -40], FAR: V3 = [190, 150, 400], NEAR: V3 = [176, 140, 376];
+const PLAN: [number, number][] = [[-46, 50], [46, 50], [31, -132], [-31, -132]];
+// The views, in order. Hard cuts between them (except `sambung`); every move belongs to something in the picture:
+// the place is found from far away on a long lens, the axis is flown up the stairs and through the split gate, the
+// camera tilts up with the magma, and the plan follows the lava front until it passes the wall.
+const C_PLAN: V3 = [0, 10, -40], C_FRONT: V3 = [0, 30, -40];
+const headAt = (t: number) => (t < T.lava ? 0 : lerp(0, 0.5, ease.inOut(remap(t, T.lava, T.lewat))) + 0.5 * ease.out(remap(t, T.lewat, T.tetap - 0.4)));
+const lavaPoint = (t: number): V3 => {
+  const f = Math.min(headAt(t), 0.6) * (LAVA.length - 1), i = Math.floor(f), a = LAVA[i], b = LAVA[Math.min(LAVA.length - 1, i + 1)], k = f - i;
+  return [a[0] + (b[0] - a[0]) * k - 16, Math.max(0, 80 - (a[1] + (b[1] - a[1]) * k)) * 0.12, a[1] + (b[1] - a[1]) * k];
+};
+const VIEWS: Bidikan[] = [
+  { a: 0, nama: "TAMPAK JAUH", halus: "tiba", dari: [[0, 20, 650], [0, 76, -60], 22], ke: [[0, 22, 565], [0, 73, -60], 22] },
+  { a: T.agung - 0.1, nama: "TAMPAK DEPAN", masuk: "atas", dari: [[0, 9, 196], C_FRONT, 28], ke: [[0, 11, 172], C_FRONT, 28] },
+  { a: T.lereng + 0.3, nama: "PERSPEKTIF", masuk: "atas", dari: [FAR, AIM, 28], ke: [NEAR, AIM, 28] },
+  { a: T.nama, nama: "SUMBU PURA", masuk: "atas", halus: "io", dari: [[0, 6, 108], [0, 20, -10], 32], ke: [[0, 31, -26], [0, 45, -150], 32] },
+  { a: T.upacara, nama: "PERSPEKTIF", masuk: "kanan", tirai: "#F2EAD8", dari: [[0, 70, 172], [0, 16, -20], 26], ke: [[0, 60, 142], [0, 16, -20], 26] },
+  { a: T.maret, nama: "TAMPAK GUNUNG", masuk: "atas", tirai: "#3A3033", jalur: (_k, t) => [[0, 42, 290], [-120, 200 + 270 * ease.inOut(remap(t, XRAY, T.meledak + 0.3)), -3000], 30] },
+  { a: T.lava, nama: "DENAH", masuk: "bawah", tirai: "#5A4038", jalur: (_k, t) => { const c = lavaPoint(t); return [[c[0], c[1] + 330, c[2] + 1.4], c, 28]; } },
+  { a: T.tetap, nama: "PERSPEKTIF", masuk: "atas", tirai: "#F0C894", dari: [NEAR, AIM, 28], ke: [FAR, AIM, 28] },
+  { a: T.bali + 0.4, nama: "DENAH", masuk: "atas", halus: "io", jalur: engsel([C_FRONT, C_PLAN], [222, 540], 0, [-5, 89.4]) },
+];
+export const BESAKIH_CUTS = potongan(VIEWS);
+
+// ---- sound: every cue from a time the picture already uses ----------------------------------------------------------
+const CUES: SoundCue[] = [
+  ...BESAKIH_CUTS.map((c): SoundCue => ({ t: c, kind: "whoosh", g: -13, dur: 0.6 })),
+  { t: 0.1, kind: "boom", g: -6, prompt: "single deep temple gong with long warm decay" }, { t: T.lereng - 0.7, kind: "whoosh", g: -6 },
+  { t: T.pura23, kind: "pop", g: -4 }, { t: T.eka, kind: "ding", g: -6 },
+  { t: XRAY, kind: "riser", dur: T.meledak + 0.3 - XRAY, g: -8 }, { t: T.meledak + 0.3, kind: "boom", prompt: "distant volcanic eruption, deep blast then low rumble" },
+  { t: T.lava + 2.1, kind: "slide", dur: 1.0, g: -6, prompt: "slow lava flow, low crackle and hiss" }, { t: T.meter, kind: "pop", g: -4 },
+  { t: T.tetap + 1.3, kind: "boom", g: -8, prompt: "single deep temple gong with long warm decay" },
+];
+const SOUND = { duration: END, place: "alam" as const, cues: CUES, music: [{ t: 0, mood: "misteri" as const }, { t: T.maret, mood: "tegang" as const }, { t: T.tetap, mood: "hangat" as const }] };
+
+export const Besakih: React.FC = () => {
+  useSoundPlan(SOUND);
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ready = useFonts();
+  const L = useLandMats(), M = usePuraMats();
+  const look = useMemo(() => ({ ...MOOD, hazeNear: 300, hazeFar: 6500 }), []);
+
+  // the event, all from the anchors
+  const blast = T.meledak + 0.3;
+  const burst = sstep(blast, blast + 1.4, t) * (1 - 0.5 * sstep(T.tetap + 0.5, END - 2, t));
+  const flash = sstep(blast, blast + 0.3, t) * Math.exp(-Math.max(0, t - blast - 0.3) * 2.2); // swells over a third of a second, never in one frame
+  const xray = sstep(XRAY, XRAY + 0.7, t) * (1 - sstep(blast + 1.0, blast + 1.9, t));
+  const ash = sstep(blast, blast + 2.6, t) * (1 - 0.8 * sstep(T.tetap - 0.4, T.tetap + 4, t));
+  const head = headAt(t);
+  const gold = sstep(T.tetap, T.tetap + 3, t);
+  const s0 = pandang(VIEWS, t, END, { exposure: 1.0 - 0.2 * ash + 0.18 * flash + 0.08 * gold });
+  const shot = width > height ? { ...s0, fov: wideFov(s0.fov) } : s0;
+  const dark = 1 - sstep(0, 0.45, t) * (1 - sstep(END - 0.4, END, t));
+
+  return (
+    <Stage3D
+      background="#0b121b"
+      overlay={(_k, lay) => {
+        const proj = projector(shot, lay.w, lay.h);
+        const P = (x: number, y: number, z: number): Pt => proj(new Vector3(x, y, z));
+        const capY = lay.h * 0.765, last = VIEWS[VIEWS.length - 1].a;
+        const planO = sstep(last + 1.6, last + 2.3, t), plan = PLAN.map(([x, z]) => P(x, PURA.top(3), z));
+        const m = meruAt(4), labels: { id: string; p: Pt; dx: number; dy: number; text: string; a: number; b: number; color?: string }[] = [
+          { id: "gunung", p: P(PEAK[0] - 260, PEAK[1] - 190, PEAK[2]), dx: -120, dy: 200, text: "Gunung Agung", a: T.lereng + 1.2, b: T.nama - 0.3 },
+          { id: "meru", p: P(m[0], m[1] + meruHeight(MERU[4][3]) - 3, m[2]), dx: -170, dy: -150, text: "meru", a: T.terbesar + 0.2, b: T.nama - 0.3 },
+          { id: "23", p: P(0, PURA.top(3) + 6, PURA.front(3) - 13), dx: 150, dy: -210, text: "23 pura", a: T.pura23, b: T.pura23 + 3.2 },
+          { id: "eka", p: P(-10, PURA.top(3) + 2, PURA.front(3) - 14), dx: 120, dy: -230, text: "Eka Dasa Rudra", a: T.eka, b: T.maret - 0.5 },
+          { id: "tgl", p: P(PEAK[0] - 320, PEAK[1] - 260, PEAK[2]), dx: 150, dy: 200, text: "17 Maret 1963", a: T.maret + 1.1, b: T.awan + 1.6 },
+          { id: "meter", p: P(42.5, PURA.top(3) + 1.5, -41), dx: -230, dy: -210, text: "beberapa meter", a: T.meter, b: T.tetap - 0.5 },
+        ];
+        return (
+          <Skin mood={MOOD} dark={dark}>
+            {ash > 0.01 ? <div style={{ position: "absolute", inset: 0, background: "rgb(96,70,66)", mixBlendMode: "multiply", opacity: ash * (t >= T.lava ? 0.24 : 0.42) }} /> : null}
+            {gold > 0.01 ? <div style={{ position: "absolute", inset: 0, background: "rgb(255,196,120)", mixBlendMode: "soft-light", opacity: gold * 0.35 }} /> : null}
+            <Pandangan t={t} nama={shot.nama} nomor={shot.nomor} sejak={shot.sejak} mood={MOOD} lay={lay} />
+            <Judul t={t} a={0.45} b={T.agung + 1.4} big={"PURA\nBESAKIH"} small="BALI · 1963" mood={MOOD} lay={lay} />
+            <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {garisDenah("pura", plan, ease.inOut(remap(t, last + 1.8, last + 3.2)), planO, MOOD.accent)}
+              {labels.map((l) => labelSvg(l.id, l.p, l.dx, l.dy, win(t, l.a, l.b), ease.out(remap(t, l.a, l.a + 0.6)), l.color ?? MOOD.accent))}
+            </svg>
+            {labels.map((l) => labelText(l.id, l.p, l.dx, l.dy, l.text, win(t, l.a, l.b), ease.out(remap(t, l.a, l.a + 0.6)), l.color ?? MOOD.accent))}
+            <Sambung t={t} views={VIEWS} mood={MOOD} lay={lay} />
+            <Teks caps={CAPS} t={t} y={capY} mood={MOOD} keyWords={KEY_WORDS} />
+            <Sumber text="ILUSTRASI · Bull. Volcanology 2012 · Wikipedia: Besakih" o={win(t, T.lava, T.tetap - 0.4)} lay={lay} />
+          </Skin>
+        );
+      }}
+    >
+      {ready ? (
+        <>
+          <Outdoor look={look} shadow={{ center: [0, 16, -30], half: 170, depth: 900 }} t={t} />
+          <Lereng slope={PURA_SLOPE} mat={L.grass} />
+          <Hutan slope={PURA_SLOPE} skip={hutanSkip} />
+          <Pura M={M} court={L.court} t={t} />
+          <GunungApi v={GUNUNG} t={t} haze={MOOD.haze} burst={burst} flash={flash} xray={xray} rise={ease.inOut(remap(t, XRAY + 0.2, blast))} cool={MOOD.cool} />
+          <AwanPanas v={GUNUNG} t={t} k={(t - T.awan) / 6.5} fade={sstep(T.tetap - 1, T.tetap + 2.5, t)} />
+          <Aliran slope={PURA_SLOPE} path={LAVA} t={t} head={head} cool={sstep(T.tetap + 0.3, T.tetap + 4.5, t)} />
+          <Kabut slope={PURA_SLOPE} t={t} color={MOOD.mist} warm={MOOD.mistWarm} />
+          <HujanAbu t={t} amount={0.45 + 0.5 * ash} />
+          <Burung t={t} center={[-10, 52, -30]} />
+          <CameraRig shot={shot} near={0.5} far={9000} />
+          <Post shot={shot} frame={frame} aoRadius={1.2} hd={GRADE.tealEmas} />
+        </>
+      ) : null}
+    </Stage3D>
+  );
+};
+
+==== 2358 src/kits/pusaka/example/besakih.vo.ts
+// Word times of the pilot's narration (ElevenLabs "Fikri", six clips joined at their scene starts, 49.6 s).
+// A film with its own voice imports the JSON of `npm run vo` instead and passes vo.words and vo.duration to voice().
+import type { Word } from "../tampilan.tsx";
+
+export const BESAKIH_VO_SECONDS = 49.6;
+export const BESAKIH_VO: Word[] = [
+  { t: 0.5, w: "Tahun" }, { t: 0.83, w: "1963," }, { t: 3.27, w: "Gunung" }, { t: 3.72, w: "Agung" }, { t: 4.11, w: "meletus." },
+  { t: 5.47, w: "Di" }, { t: 5.64, w: "lerengnya," }, { t: 6.46, w: "berdiri" }, { t: 6.96, w: "pura" }, { t: 7.27, w: "terbesar" },
+  { t: 7.83, w: "di" }, { t: 8.02, w: "Bali." }, { t: 8.9, w: "Namanya" }, { t: 9.54, w: "Besakih." }, { t: 10.74, w: "23" },
+  { t: 11.56, w: "pura," }, { t: 12.08, w: "bertingkat" }, { t: 12.67, w: "menaiki" }, { t: 13.09, w: "lereng." }, { t: 14.25, w: "Berabad-abad," },
+  { t: 15.13, w: "ini" }, { t: 15.38, w: "pura" }, { t: 15.7, w: "utama" }, { t: 16.08, w: "raja-raja" }, { t: 16.71, w: "Gelgel" },
+  { t: 17.15, w: "dan" }, { t: 17.4, w: "Klungkung." }, { t: 18.64, w: "Saat" }, { t: 18.95, w: "itu," }, { t: 19.26, w: "upacara" },
+  { t: 19.75, w: "besar" }, { t: 20.12, w: "sedang" }, { t: 20.55, w: "berlangsung." }, { t: 22.57, w: "Eka" }, { t: 22.89, w: "Dasa" },
+  { t: 23.29, w: "Rudra." }, { t: 24.3, w: "Digelar" }, { t: 24.8, w: "100" }, { t: 25.3, w: "tahun" }, { t: 25.67, w: "sekali." },
+  { t: 26.72, w: "17" }, { t: 27.39, w: "Maret," }, { t: 28.02, w: "gunung" }, { t: 28.45, w: "meledak." }, { t: 29.33, w: "Awan" },
+  { t: 29.7, w: "panas" }, { t: 30.14, w: "menyapu" }, { t: 30.72, w: "desa-desa." }, { t: 32.47, w: "Lebih" }, { t: 32.97, w: "dari" },
+  { t: 33.4, w: "1.000" }, { t: 34.0, w: "orang" }, { t: 34.52, w: "tewas." }, { t: 35.5, w: "Aliran" }, { t: 35.95, w: "lava" },
+  { t: 36.28, w: "turun" }, { t: 36.66, w: "ke" }, { t: 36.86, w: "arah" }, { t: 37.18, w: "pura." }, { t: 38.68, w: "Lalu" },
+  { t: 38.97, w: "lewat" }, { t: 39.33, w: "di" }, { t: 39.5, w: "sampingnya." }, { t: 40.64, w: "Hanya" }, { t: 40.93, w: "beberapa" },
+  { t: 41.37, w: "meter." }, { t: 42.48, w: "Pura" }, { t: 42.81, w: "tetap" }, { t: 43.22, w: "berdiri." }, { t: 45.33, w: "Bagi" },
+  { t: 45.62, w: "orang" }, { t: 45.97, w: "Bali," }, { t: 46.61, w: "itu" }, { t: 46.81, w: "bukan" }, { t: 47.1, w: "kebetulan." },
+];
+
+==== 15854 src/kits/pusaka/example/LawangSewu.tsx
+// PUSAKA example 2 — "Lawang Sewu, 1907" (a railway head office in Semarang that stayed cool without machines; the
+// ground in front is cut away and the water basement stands open; in 1942 the same section becomes a prison).
+// Narrated: every time below comes from the script through `voice()`. Copy the STRUCTURE (script → anchors T →
+// camera path and events → overlay), never the subject, the numbers, the set or the timings.
+// Six beats: hook on the tram rails → the whole L → along the doors (the count) → wind through the wing, the water
+// towers → the real cut: basement, water, vapour → 1942–45: drained, barred, a fight on the square → restored.
+
+import React, { useMemo } from "react";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { MeshStandardMaterial, Vector3 } from "three";
+import { ease, remap } from "../../../core/motion/easing.ts";
+import { CameraRig, Post } from "../../../core/render/Post.tsx";
+import { Stage3D } from "../../../core/film/Stage3D.tsx";
+import { wideFov } from "../../../core/film/frame.ts";
+import { projector } from "../../../core/type/project.ts";
+import { useSoundPlan, type SoundCue } from "../../../core/sound/plan.ts";
+import { Outdoor } from "../../infrastruktur/outdoor.tsx";
+import { Angin, Burung, Hutan, Kabut, Kilat, Tebar, Uap, lerp, sstep, useLandMats, type Slope } from "../alam.tsx";
+import { personGeo } from "../bangunan/pura.tsx";
+import { Barikade, KotaLama, LS, LawangSewu, RelTrem, diLawangSewu, useLawangMats } from "../bangunan/lawangsewu.tsx";
+import { GRADE, Judul, Pandangan, RelWaktu, SUASANA, Sambung, Skin, Sumber, Teks, engsel, garisDenah, labelSvg, labelText, pandang, potongan, ukurSvg, ukurText, useFonts, voice, win, type Bidikan, type Pt, type V3 } from "../tampilan.tsx";
+import { LS_SCRIPT, LS_VO, LS_VO_SECONDS } from "./lawangsewu.vo.ts";
+
+// ---- the script is the clock ----------------------------------------------------------------------------------------
+const S = voice(LS_SCRIPT, LS_VO, { duration: LS_VO_SECONDS }); // no recording yet: voice(LS_SCRIPT, null)
+const CAPS = S.caps();
+const T = {
+  kota: S.at("di Semarang"), pintu: S.at("seribu pintu"), tanpa: S.at("Tanpa pendingin"),
+  kantor: S.at("Ini kantor"), sebut: S.at("Orang menyebutnya"), padahal: S.at("Padahal"), ratusan: S.at("empat ratusan"),
+  hiasan: S.at("Pintu setinggi"), angin: S.at("Angin masuk"), keluar: S.at("keluar di"), menara: S.at("Di tiap menara"), liter: S.at("7.000 liter"),
+  rahasia: S.at("Rahasia kedua"), ruang: S.at("Ruang bawah"), uap: S.at("Air menguap"), dingin: S.at("ikut dingin"),
+  jepang: S.at("Tahun 1942"), penjara: S.at("Ruang air itu"), okt: S.at("Oktober"), tempur: S.at("bertempur"),
+  kosong: S.at("Gedungnya"), pugar: S.at("Dipugar"), y2011: S.at("tahun 2011"), seratus: S.at("Seratus"),
+};
+export const LAWANGSEWU_SECONDS = Math.round((S.end + 2.2) * 10) / 10;
+const END = LAWANGSEWU_SECONDS, MOOD = SUASANA.pagiKota;
+const KEY_WORDS = ["1907", "semarang", "seribu", "pintu", "sejuk", "kereta", "api", "lawang", "sewu", "ratusan", "angin", "7.000", "liter", "bawah", "lantai", "air", "menguap", "dingin", "1942", "jepang", "penjara", "1945", "lima", "hari", "dipugar", "2011", "seratus", "berdiri"];
+const YEARS = [
+  { at: 0, year: 1904, note: "MULAI DIBANGUN" }, { at: T.kota + 0.2, year: 1907, note: "SELESAI" }, { at: T.jepang, year: 1942, note: "JEPANG MASUK" },
+  { at: T.okt, year: 1945, note: "LIMA HARI" }, { at: T.y2011 - 0.6, year: 2011, note: "DIRESMIKAN LAGI" },
+];
+
+// ---- the place and its events ---------------------------------------------------------------------------------------
+const DATAR: Slope = { foot: 0, grade: 0, clear: 1e6 };
+const TREM_Z = 34;
+const skip = (x: number, z: number) => diLawangSewu(x, z) || Math.abs(z - TREM_Z) < 8 || (x < -90 && x > -215 && z > -55 && z < 195) || (x < 70 && x > -215 && z > 60 && z < 195) || (x > 40 && z > 40 && Math.abs(x - z) < 70 && x + z < 620);
+const CUT = T.rahasia + 0.6, CLOSE = T.okt;
+const sinkAt = (t: number) => (t >= CLOSE ? 0 : 8.5 * ease.inOut(remap(t, CUT, CUT + 1.7))); // closed again on the cut to the square
+const waterAt = (t: number) => ease.inOut(remap(t, T.ruang + 0.5, T.ruang + 2.0)) - ease.inOut(remap(t, T.penjara, T.penjara + 1.8));
+const barsAt = (t: number) => ease.out(remap(t, T.penjara + 0.9, T.penjara + 1.9)) * (t >= CLOSE ? 0 : 1);
+const BARI_Z = 42;
+const FIGHT: [number, number, number][] = [...Array.from({ length: 14 }, (_, i): [number, number, number] => [-70 + i * 4.6, 1.35, BARI_Z - 0.4]), ...Array.from({ length: 12 }, (_, i): [number, number, number] => [-72 + i * 6.1, i % 2 ? 9.3 : 3.6, -0.2])];
+
+const MIST_FRONT: [number, number, number, number] = [10, 110, 40, 120], MIST_MID: [number, number, number, number] = [-420, 300, -520, -130];
+const AIM: V3 = [-24, 5, -28], FAR: V3 = [263, 118, 175], NEAR: V3 = [240, 108, 160];
+const PLAN: [number, number][] = [[-78, 0.6], [0.6, 0.6], [0.6, -78], [-16, -78], [-16, -16], [-78, -16]];
+// The views, in order. Hard cuts between them (except `sambung`); every move belongs to something in the picture:
+// the place is found from far away on a long lens, the gallery is walked, the tower is climbed, the camera sinks with
+// the ground into the section, rises with the vapour, and tracks along the barricade.
+const C_PLAN: V3 = [-30, 0, -30], C_FRONT: V3 = [0, 11.5, 0];
+const VIEWS: Bidikan[] = [
+  { a: 0, nama: "TAMPAK JAUH", halus: "tiba", dari: [[335, 17, 335], [0, 14, 0], 24], ke: [[285, 16, 285], [0, 14, 0], 24] },
+  { a: T.kota + 0.45, nama: "TAMPAK DEPAN", masuk: "kanan", dari: [[94, 14, 94], C_FRONT, 26], ke: [[84, 13.5, 84], C_FRONT, 26] },
+  { a: T.tanpa - 0.1, nama: "PERSPEKTIF", masuk: "atas", dari: [FAR, AIM, 28], ke: [NEAR, AIM, 28] },
+  { a: T.kantor, nama: "SELASAR", masuk: "kiri", dari: [[-11, 3.0, -1.7], [-46, 3.1, -1.7], 42], ke: [[-50, 3.0, -1.7], [-85, 3.1, -1.7], 42] },
+  { a: T.padahal - 0.2, nama: "TAMPAK SAYAP", masuk: "kiri", halus: "tiba", dari: [[-18, 7.5, 62], [-18, 7.5, 0], 28], ke: [[-52, 7.5, 62], [-52, 7.5, 0], 28] },
+  { a: T.hiasan, nama: "POTONGAN MELINTANG", masuk: "kanan", dari: [[-176, 9, 22], [-78, 8.5, 22], 28], ke: [[-176, 9, -30], [-78, 8.5, -30], 28] },
+  { a: T.menara - 0.3, nama: "TAMPAK MENARA", masuk: "atas", halus: "io", dari: [[58, 6, 58], [-1, 6, -1], 26], ke: [[58, 22, 58], [-1, 19.5, -1], 26] },
+  { a: T.rahasia, nama: "POTONGAN A–A", masuk: "bawah", jalur: (_k, t) => { const y = 5 - 0.72 * sinkAt(t); return [[-40, y, 86 - 1.2 * sinkAt(t)], [-40, y - 2.6, 0], 28]; } },
+  { a: T.uap - 0.2, nama: "DETAIL", masuk: "atas", tirai: "#E4F4F6", halus: "io", dari: [[-38, -0.9, 38], [-38, -2.7, 0], 30], ke: [[-38, 1.0, 36], [-38, 1.9, 0], 30] },
+  { a: T.jepang, nama: "POTONGAN A–A", masuk: "bawah", tirai: "#2B3442", dari: [[-50, 0.4, 46], [-50, -1.7, 0], 30], ke: [[-49, 0.3, 43.5], [-49, -1.75, 0], 30] },
+  { a: T.okt, nama: "TAMPAK PELATARAN", masuk: "kanan", tirai: "#6E6A64", dari: [[-82, 2.7, 68], [-78, 5.5, 0], 34], ke: [[-24, 2.7, 68], [-20, 5.5, 0], 34] },
+  { a: T.kosong, nama: "TAMPAK DEPAN", masuk: "kiri", tirai: "#8C8C8A", dari: [[86, 13.5, 86], C_FRONT, 26], ke: [[92, 14, 92], C_FRONT, 26] },
+  { a: T.pugar + 0.5, nama: "PERSPEKTIF", masuk: "atas", tirai: "#F1D7A8", dari: [NEAR, AIM, 28], ke: [FAR, AIM, 28] },
+  { a: T.seratus + 0.4, nama: "DENAH", masuk: "atas", halus: "io", jalur: engsel([C_FRONT, C_PLAN], [125, 430], 45, [5, 89.4]) },
+];
+export const LAWANGSEWU_CUTS = potongan(VIEWS);
+
+// ---- sound: every cue from a time the picture already uses ----------------------------------------------------------
+const CUES: SoundCue[] = [
+  ...LAWANGSEWU_CUTS.map((c): SoundCue => ({ t: c, kind: "whoosh", g: -13, dur: 0.6 })),
+  { t: 0.15, kind: "boom", g: -8 }, { t: T.tanpa - 0.4, kind: "whoosh", g: -6 }, { t: T.kantor + 0.9, kind: "whoosh", g: -8 },
+  ...Array.from({ length: 9 }, (_, i): SoundCue => ({ t: T.padahal + 0.1 + i * 0.14, kind: "tick", g: -7 })), { t: T.ratusan + 0.5, kind: "ding", g: -4 },
+  { t: T.angin, kind: "whoosh", g: -5, dur: 1.2 }, { t: T.liter, kind: "pop", g: -3 },
+  { t: CUT, kind: "blade", dur: 0.4 }, { t: CUT + 0.2, kind: "boom", g: -4 }, { t: CUT + 1.7, kind: "thump", g: -3 }, { t: T.ruang + 0.6, kind: "slide", dur: 1.3, g: -6, prompt: "water slowly filling a stone cellar" },
+  { t: T.uap + 0.2, kind: "sparkle", g: -6 }, { t: T.jepang, kind: "boom", g: -5 }, { t: T.penjara + 0.9, kind: "impact-hard", g: -3, prompt: "heavy iron prison gate slamming shut, echo" },
+  { t: CLOSE + 1.6, kind: "thump", g: -4 }, ...[0.3, 1.0, 1.5, 2.4].map((d): SoundCue => ({ t: T.tempur + d, kind: "impact-soft", g: -8, prompt: "distant single rifle shot echoing across a square" })),
+  { t: T.pugar + 0.2, kind: "riser", dur: 1.6, g: -10 }, { t: T.y2011, kind: "ding", g: -4 }, { t: T.seratus + 1.6, kind: "boom", g: -9 },
+];
+const SOUND = {
+  duration: END, place: "luar" as const, cues: CUES,
+  music: [{ t: 0, mood: "penasaran" as const }, { t: T.rahasia, mood: "kagum" as const }, { t: T.jepang, mood: "tegang" as const }, { t: T.pugar, mood: "hangat" as const }],
+};
+
+export const LawangSewuFilm: React.FC = () => {
+  useSoundPlan(SOUND);
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ready = useFonts();
+  const L = useLandMats(), M = useLawangMats();
+  const look = useMemo(() => ({ ...MOOD, hazeNear: 220, hazeFar: 4200 }), []);
+  const people = useMemo(() => ({ geo: personGeo(), mat: new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), at: Array.from({ length: 22 }, (_, i) => [9 + ((i * 37) % 40), 0, -74 + ((i * 53) % 52), i, 1, 1, 1.5]) }), []);
+
+  const war = sstep(T.jepang, T.jepang + 1.6, t) * (1 - sstep(T.kosong - 0.4, T.kosong + 0.8, t)); // the dark years
+  const grey = sstep(T.kosong, T.kosong + 1.0, t) * (1 - sstep(T.pugar + 0.2, T.pugar + 1.8, t)); // left empty
+  const gold = sstep(T.pugar + 0.4, T.pugar + 2.6, t);
+  const s0 = pandang(VIEWS, t, END, { exposure: 1.02 - 0.22 * war - 0.08 * grey + 0.06 * gold });
+  const shot = width > height ? { ...s0, fov: wideFov(s0.fov) } : s0;
+  const dark = 1 - sstep(0, 0.45, t) * (1 - sstep(END - 0.45, END, t));
+  const sink = sinkAt(t), water = waterAt(t), bars = barsAt(t);
+  const wind = win(t, T.angin - 0.2, T.menara - 0.3, 0.5), steam = win(t, T.uap, T.jepang - 0.2, 0.6), fight = t >= T.okt && t < T.kosong ? win(t, T.okt + 0.3, T.kosong, 0.4) : 0;
+  const count = Math.round(lerp(1000, 429, ease.inOut(remap(t, T.padahal + 0.1, T.ratusan + 0.5))));
+
+  return (
+    <Stage3D
+      background="#0b121b"
+      overlay={(_k, lay) => {
+        const proj = projector(shot, lay.w, lay.h);
+        const P = (x: number, y: number, z: number): Pt => proj(new Vector3(x, y, z));
+        const [tx, tz] = LS.towers[0];
+        const capY = lay.h * 0.765, last = VIEWS[VIEWS.length - 1].a, planO = sstep(last + 1.8, last + 2.5, t);
+        const plan = PLAN.map(([x, z]) => P(x, LS.eave + 0.4, z));
+        const uA = P(tx - LS.towerR - 0.6, LS.tower - 6.5, tz + 1.5), uB = P(tx - LS.towerR - 0.6, LS.tower, tz + 1.5), uO = win(t, T.liter - 0.2, T.rahasia - 0.3);
+        const cO = win(t, T.sebut + 1.9, T.hiasan - 0.3), cP: Pt = [330, 450];
+        const labels = [
+          { id: "nis", p: P(-36, 4.4, -2.75), dx: -150, dy: -230, text: "kantor pusat NIS", a: T.kantor + 0.5, b: T.sebut - 0.2, color: MOOD.accent },
+          { id: "angin", p: P(-60, 9, 22), dx: 150, dy: -190, text: "angin", a: T.angin + 0.3, b: T.menara - 0.4, color: MOOD.cool },
+          { id: "ruang", p: P(-48, -1.2, 0.6), dx: 150, dy: -260, text: "ruang bawah tanah", a: T.ruang, b: T.uap - 0.1, color: MOOD.accent },
+          { id: "air", p: P(-33, -LS.basement + LS.water - 0.1, 0.5), dx: 120, dy: 150, text: "air", a: T.ruang + 1.9, b: T.jepang - 0.3, color: MOOD.cool },
+          { id: "dingin", p: P(-41, LS.plinth + 0.2, -0.2), dx: 140, dy: -210, text: "lantai ikut dingin", a: T.dingin - 0.6, b: T.jepang - 0.3, color: MOOD.cool },
+          { id: "penjara", p: P(-48, -1.6, 0.6), dx: 140, dy: -240, text: "penjara", a: T.penjara + 1.6, b: CLOSE, color: MOOD.accent },
+          { id: "lima", p: P(-40, 1.5, 52), dx: 150, dy: -230, text: "Oktober 1945", a: T.okt + 1.6, b: T.kosong - 0.3, color: MOOD.accent },
+        ];
+        return (
+          <Skin mood={MOOD} dark={dark}>
+            {war > 0.01 ? <div style={{ position: "absolute", inset: 0, background: "rgb(74,92,116)", mixBlendMode: "multiply", opacity: war * 0.44 }} /> : null}
+            {grey > 0.01 ? <div style={{ position: "absolute", inset: 0, backdropFilter: `saturate(${1 - 0.8 * grey}) brightness(${1 - 0.12 * grey})` }} /> : null}
+            {gold > 0.01 ? <div style={{ position: "absolute", inset: 0, background: "rgb(255,204,128)", mixBlendMode: "soft-light", opacity: gold * 0.32 }} /> : null}
+            <Judul t={t} a={0.45} b={T.pintu + 0.9} big={"LAWANG\nSEWU"} small="SEMARANG · 1907" mood={MOOD} lay={lay} />
+            <Pandangan t={t} nama={shot.nama} nomor={shot.nomor} sejak={shot.sejak} mood={MOOD} lay={lay} />
+            <RelWaktu t={t} years={YEARS} mood={MOOD} lay={lay} a={T.pintu + 1.2} b={END - 0.6} />
+            <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {garisDenah("L", plan, ease.inOut(remap(t, last + 2.0, last + 3.6)), planO, MOOD.accent)}
+              {ukurSvg("tangki", uA, uB, uO, ease.out(remap(t, T.liter - 0.2, T.liter + 0.4)), MOOD.accent)}
+              {labels.map((l) => labelSvg(l.id, l.p, l.dx, l.dy, win(t, l.a, l.b), ease.out(remap(t, l.a, l.a + 0.6)), l.color))}
+            </svg>
+            {ukurText("tangki", uA, uB, "7.000", "liter", "AIR DI TIAP MENARA", uO, MOOD.accent, "left", 30)}
+            {ukurText("pintu", cP, cP, t < T.padahal ? "1.000?" : `±${count}`, "", "LUBANG PINTU", cO, MOOD.accent)}
+            {labels.map((l) => labelText(l.id, l.p, l.dx, l.dy, l.text, win(t, l.a, l.b), ease.out(remap(t, l.a, l.a + 0.6)), l.color))}
+            <Sambung t={t} views={VIEWS} mood={MOOD} lay={lay} />
+            <Teks caps={CAPS} t={t} y={capY} mood={MOOD} keyWords={KEY_WORDS} />
+            <Sumber text="ILUSTRASI · proporsi disederhanakan · sumber di naskah" o={win(t, CUT + 1.8, T.jepang - 0.3)} lay={lay} />
+          </Skin>
+        );
+      }}
+    >
+      {ready ? (
+        <>
+          <Outdoor look={look} shadow={{ center: [-28, 6, -20], half: 150, depth: 800 }} t={t} />
+          <LawangSewu M={M} land={L.grass} sink={sink} water={water} bars={bars} />
+          <RelTrem z={TREM_Z} x0={0.6} x1={300} /><RelTrem z={TREM_Z} x0={-300} x1={-96} />
+          <group position={[0, -sink, 0]}><RelTrem z={TREM_Z} x0={-96} x1={0.6} /></group>
+          <KotaLama skip={skip} />
+          <Hutan slope={DATAR} skip={skip} n={900} span={1400} seed={1907} />
+          <Tebar geo={people.geo} mat={people.mat} at={people.at} />
+          <Angin t={t} o={wind} box={[-80, -76, 2.5, 11, 46, -52]} color={MOOD.cool} n={70} />
+          <Angin t={t} o={wind * 0.6} box={[-70, -6, 2.5, 11, 46, -52]} color={MOOD.cool} n={110} />
+          <Uap t={t} o={steam} x0={-72} x1={-6} y0={-LS.basement + LS.water} y1={LS.plinth + 3.5} z={0.9} color="#E4F4F6" />
+          {fight > 0 ? <Barikade z={BARI_Z} x0={-74} x1={-8} /> : null}
+          <Kilat t={t} o={fight} at={FIGHT} />
+          <Angin t={t} o={fight * 0.9} box={[-70, -10, 1.6, 8.5, BARI_Z - 1, 0.5]} color="#FFD9A0" n={9} speed={75} />
+          <Kabut slope={DATAR} t={t} color={MOOD.mist} warm={MOOD.mistWarm} amount={0.55 + 0.35 * grey} front={MIST_FRONT} mid={MIST_MID} />
+          <Burung t={t} center={[-20, 46, -20]} n={12} />
+          <CameraRig shot={shot} near={0.3} far={7000} />
+          <Post shot={shot} frame={frame} aoRadius={1.0} hd={GRADE.tealEmas} />
+        </>
+      ) : null}
+    </Stage3D>
+  );
+};
+
+==== 3816 src/kits/pusaka/example/lawangsewu.vo.ts
+// Word times of the narration (ElevenLabs "Fikri", six clips joined at their beat starts, 60.75 s), placed from each
+// clip's own pauses. A film with its own voice imports the JSON of `npm run vo` and passes vo.words to voice().
+import type { Word } from "../tampilan.tsx";
+
+export const LS_VO_SECONDS = 60.75;
+export const LS_SCRIPT = `Tahun 1907, di Semarang berdiri gedung seribu pintu. Tanpa pendingin, tapi dalamnya sejuk.
+Ini kantor pusat perusahaan kereta api. Orang menyebutnya Lawang Sewu, seribu pintu. Padahal lubang pintunya cuma empat ratusan.
+Pintu setinggi itu bukan hiasan. Angin masuk dari satu sisi, keluar di sisi lain. Di tiap menara, 7.000 liter air.
+Rahasia kedua ada di bawah lantai. Ruang bawah tanahnya bisa digenangi air. Air menguap, lantai di atasnya ikut dingin.
+Tahun 1942, Jepang datang. Ruang air itu dijadikan penjara. Oktober 1945, pemuda kereta api bertempur di sini lima hari.
+Gedungnya sempat terbengkalai. Dipugar, lalu diresmikan lagi tahun 2011. Seratus tahun lebih, masih berdiri.`;
+export const LS_VO: Word[] = [
+  { t: 0.4, w: "Tahun" }, { t: 0.73, w: "1907," }, { t: 2.55, w: "di" }, { t: 2.73, w: "Semarang" }, { t: 3.27, w: "berdiri" },
+  { t: 3.75, w: "gedung" }, { t: 4.16, w: "seribu" }, { t: 4.58, w: "pintu." }, { t: 5.73, w: "Tanpa" }, { t: 6.05, w: "pendingin," },
+  { t: 6.96, w: "tapi" }, { t: 7.3, w: "dalamnya" }, { t: 7.92, w: "sejuk." }, { t: 8.81, w: "Ini" }, { t: 9.05, w: "kantor" },
+  { t: 9.47, w: "pusat" }, { t: 9.83, w: "perusahaan" }, { t: 10.48, w: "kereta" }, { t: 10.9, w: "api." }, { t: 12.42, w: "Orang" },
+  { t: 12.79, w: "menyebutnya" }, { t: 13.53, w: "Lawang" }, { t: 13.97, w: "Sewu," }, { t: 14.69, w: "seribu" }, { t: 15.18, w: "pintu." },
+  { t: 16.42, w: "Padahal" }, { t: 16.9, w: "lubang" }, { t: 17.31, w: "pintunya" }, { t: 17.85, w: "cuma" }, { t: 18.15, w: "empat" },
+  { t: 18.5, w: "ratusan." }, { t: 19.59, w: "Pintu" }, { t: 19.95, w: "setinggi" }, { t: 20.49, w: "itu" }, { t: 20.74, w: "bukan" },
+  { t: 21.1, w: "hiasan." }, { t: 22.17, w: "Angin" }, { t: 22.5, w: "masuk" }, { t: 22.84, w: "dari" }, { t: 23.12, w: "satu" },
+  { t: 23.4, w: "sisi," }, { t: 24.03, w: "keluar" }, { t: 24.4, w: "di" }, { t: 24.56, w: "sisi" }, { t: 24.83, w: "lain." },
+  { t: 26.7, w: "Di" }, { t: 26.87, w: "tiap" }, { t: 27.16, w: "menara," }, { t: 27.92, w: "7.000" }, { t: 28.57, w: "liter" },
+  { t: 28.92, w: "air." }, { t: 29.83, w: "Rahasia" }, { t: 30.42, w: "kedua" }, { t: 30.86, w: "ada" }, { t: 31.15, w: "di" },
+  { t: 31.37, w: "bawah" }, { t: 31.81, w: "lantai." }, { t: 33.16, w: "Ruang" }, { t: 33.47, w: "bawah" }, { t: 33.77, w: "tanahnya" },
+  { t: 34.23, w: "bisa" }, { t: 34.49, w: "digenangi" }, { t: 35.0, w: "air." }, { t: 35.82, w: "Air" }, { t: 36.03, w: "menguap," },
+  { t: 36.82, w: "lantai" }, { t: 37.22, w: "di" }, { t: 37.39, w: "atasnya" }, { t: 37.84, w: "ikut" }, { t: 38.13, w: "dingin." },
+  { t: 39.29, w: "Tahun" }, { t: 39.6, w: "1942," }, { t: 41.88, w: "Jepang" }, { t: 42.24, w: "datang." }, { t: 43.33, w: "Ruang" },
+  { t: 43.69, w: "air" }, { t: 43.92, w: "itu" }, { t: 44.16, w: "dijadikan" }, { t: 44.76, w: "penjara." }, { t: 46.01, w: "Oktober" },
+  { t: 46.41, w: "1945," }, { t: 47.7, w: "pemuda" }, { t: 48.09, w: "kereta" }, { t: 48.48, w: "api" }, { t: 48.71, w: "bertempur" },
+  { t: 49.27, w: "di" }, { t: 49.43, w: "sini" }, { t: 49.71, w: "lima" }, { t: 49.99, w: "hari." }, { t: 51.07, w: "Gedungnya" },
+  { t: 51.6, w: "sempat" }, { t: 51.97, w: "terbengkalai." }, { t: 53.23, w: "Dipugar," }, { t: 54.25, w: "lalu" }, { t: 54.54, w: "diresmikan" },
+  { t: 55.19, w: "lagi" }, { t: 55.49, w: "tahun" }, { t: 55.84, w: "2011." }, { t: 57.77, w: "Seratus" }, { t: 58.31, w: "tahun" },
+  { t: 58.72, w: "lebih," }, { t: 59.59, w: "masih" }, { t: 59.95, w: "berdiri." },
+];
+
+==== 1142 src/kits/pusaka/Films.tsx
+// PUSAKA kit — registers the example film (new-project.mjs adds <PusakaFilms /> to src/Root.tsx).
+// Register your own film the same way: a Preview (540 × 960 @ 30) and a Final (1080 × 1920 @ 60) of one component.
+import React from "react";
+import { Composition } from "remotion";
+import { PRESETS } from "../../core/film/frame.ts";
+import { Besakih, BESAKIH_SECONDS } from "./example/Besakih.tsx";
+import { LawangSewuFilm, LAWANGSEWU_SECONDS } from "./example/LawangSewu.tsx";
+
+const { preview, final } = PRESETS;
+const FILMS: [string, React.FC, number][] = [["Besakih", Besakih, BESAKIH_SECONDS], ["LawangSewu", LawangSewuFilm, LAWANGSEWU_SECONDS]];
+
+export const PusakaFilms: React.FC = () => (
+  <>
+    {FILMS.map(([id, C, s]) => (
+      <React.Fragment key={id}>
+        <Composition id={`${id}Preview`} component={C} durationInFrames={Math.round(s * preview.fps)} fps={preview.fps} width={preview.width} height={preview.height} />
+        <Composition id={`${id}Final`} component={C} durationInFrames={Math.round(s * final.fps)} fps={final.fps} width={final.width} height={final.height} />
+      </React.Fragment>
+    ))}
+  </>
+);
+
+==== 23185 src/kits/pusaka/tampilan.tsx
+// PUSAKA kit — the look (KIT.md): the four moods a film can take, the camera path, and the overlay skin.
+// The skin has NO boxes: a title block in condensed capitals with a mono line, labels that are a glowing dot + an elbow line + mono capitals,
+// word captions near the subject, a soft dark veil behind text where the picture is bright. Everything is a pure
+// function of `t` (film seconds) and lays out on the 1080 × 1920 overlay of Stage3D.
+
+import React, { useEffect, useState } from "react";
+import { continueRender, delayRender, staticFile } from "remotion";
+import { ease, remap } from "../../core/motion/easing.ts";
+import type { Shot } from "../../core/render/Post.tsx";
+import type { OutdoorLook } from "../infrastruktur/outdoor.tsx";
+import type { Cap } from "../../core/film/naskah.ts";
+
+export { voice, type Cap, type Voice, type Word } from "../../core/film/naskah.ts";
+
+// ---- moods: one per film; note the one used in the film's plan so the next film differs --------------------------------
+export type Mood = OutdoorLook & { ink: string; accent: string; cool: string; mist: string; mistWarm: string; veil: string };
+const base = { envIntensity: 0.55, clouds: 0.5, hazeNear: 260, hazeFar: 9000 };
+export const SUASANA: Record<string, Mood> = {
+  /** late afternoon under ash: warm low sun from the side, violet sky (volcano, fire, siege) */
+  senjaAbu: { ...base, clouds: 0.3, envIntensity: 0.9, sunAz: 312, sunEl: 17, sunIntensity: 4.6, sunColor: "#FFBE7C", skyTop: "#47527A", skyHorizon: "#EBAA7A", haze: "#A89A96", ink: "#FFF4E2", accent: "#F0B35A", cool: "#7FE3FF", mist: "#A89A96", mistWarm: "#FFC68E", veil: "7,11,18" },
+  /** dawn in mist: cool blue shadows, peach horizon (ships, rivers, rice terraces) */
+  fajarKabut: { ...base, sunAz: 70, sunEl: 10, sunIntensity: 3.6, sunColor: "#FFC88A", skyTop: "#203556", skyHorizon: "#EDB58C", haze: "#B9A3A0", ink: "#FFF4E2", accent: "#FFC27A", cool: "#9FE8FF", mist: "#B9B4BE", mistWarm: "#FFD2A0", veil: "7,11,18" },
+  /** clear noon on stone: hard shadows, deep sky (candi, benteng, keraton) */
+  siangBatu: { ...base, clouds: 0.35, sunAz: 40, sunEl: 24, sunIntensity: 4.4, sunColor: "#FFE9C4", skyTop: "#3C6FB0", skyHorizon: "#D9C7A6", haze: "#C9BFA8", ink: "#FFF7EA", accent: "#F0B35A", cool: "#8FE0FF", mist: "#D8CDB8", mistWarm: "#F2D9A8", veil: "20,14,8" },
+  /** blue hour with lamps: moonlit, warm windows (ports, towns, palaces at night) */
+  malamLampu: { ...base, clouds: 0.25, envIntensity: 0.35, sunAz: 320, sunEl: 20, sunIntensity: 1.3, sunColor: "#9DB8E8", skyTop: "#0A1424", skyHorizon: "#3A4A6A", haze: "#3A4660", ink: "#EAF3FF", accent: "#FFC86B", cool: "#7FE3FF", mist: "#56627C", mistWarm: "#8A7A6A", veil: "4,8,16" },
+};
+/** a clear morning over a town: long gold light, teal shade (stations, offices, squares, harbours) */
+SUASANA.pagiKota = { ...base, clouds: 0.16, envIntensity: 0.95, sunAz: 80, sunEl: 21, sunIntensity: 4.4, sunColor: "#FFD9A0", skyTop: "#3B86C4", skyHorizon: "#F1D7A8", haze: "#BFD0CF", ink: "#FFF6E6", accent: "#F2B544", cool: "#7FD8E8", mist: "#C9D6D4", mistWarm: "#F6DDB0", veil: "6,14,18" };
+
+// ---- grading: the house grade is teal shade + gold light with firm contrast (pass to <Post hd={GRADE.tealEmas} />) ----
+export const GRADE = {
+  tealEmas: { split: { shadow: [-0.034, 0.006, 0.04] as [number, number, number], highlight: [0.034, 0.016, -0.03] as [number, number, number] }, contrast: 0.42 },
+  alami: { split: { shadow: [-0.004, 0.004, 0.008] as [number, number, number], highlight: [0.006, 0.006, -0.004] as [number, number, number] }, contrast: 0.3 },
+  arsip: { split: { shadow: [0.012, 0.006, -0.004] as [number, number, number], highlight: [0.016, 0.01, -0.014] as [number, number, number] }, contrast: 0.16 },
+};
+export const SUASANA_GELAP = { skyTop: "#131218", skyHorizon: "#8C4A2C", haze: "#4C4240", sun: 0.5 };
+
+// ---- camera: the four views of a working drawing, cut hard from one to the next -------------------------------------
+// PUSAKA never floats on one long path. A film is a list of held views, each named like a sheet of a drawing set:
+// DENAH (straight down), TAMPAK (square on), POTONGAN (square on a cut), PERSPEKTIF (high three-quarter). Within a
+// view the camera only pushes or tracks in a straight line, on a long lens, as if on a tripod and rails. No drift.
+export type V3 = [number, number, number];
+export type Pose = [V3, V3, number?];
+/**
+ * One view. `dari` → `ke` is a straight push or track; `jalur(k, t)` replaces it with a move that belongs to something
+ * in the picture (see the makers below: `engsel`, `ikut`). `halus` = how the move starts and lands. `sambung` = this
+ * view continues the previous one without a cut (give it a `jalur` that starts where the last one ended).
+ */
+export type Arah = "kanan" | "kiri" | "atas" | "bawah";
+/** `masuk` = which way the sheet sweeps when this view comes in (follow what moves in it); `tirai` = its colour (from the scene). */
+export type Bidikan = { a: number; nama: string; dari?: Pose; ke?: Pose; jalur?: (k: number, t: number) => Pose; halus?: "lurus" | "tiba" | "lepas" | "io"; sambung?: boolean; masuk?: Arah; tirai?: string };
+const D2R = Math.PI / 180, l3 = (a: V3, c: V3, k: number): V3 => [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k];
+/** The shot at `t`: which view is up, and where its move has got to. `end` closes the last view. */
+export const pandang = (views: Bidikan[], t: number, end: number, o: { exposure?: number } = {}): Shot & { nama: string; nomor: number; sejak: number } => {
+  let i = 0; while (i < views.length - 1 && t >= views[i + 1].a) i++;
+  const v = views[i], b = i < views.length - 1 ? views[i + 1].a : end, lin = Math.min(1, Math.max(0, (t - v.a) / Math.max(0.001, b - v.a)));
+  const k = v.halus === "io" ? ease.inOut(lin) : v.halus === "tiba" ? ease.out(lin) : v.halus === "lepas" ? ease.in(lin) : lin;
+  let pose: Pose;
+  if (v.jalur) pose = v.jalur(k, t);
+  else { const [p0, s0, f0 = 28] = v.dari!, [p1, s1, f1 = f0] = v.ke ?? v.dari!; pose = [l3(p0, p1, k), l3(s0, s1, k), f0 + (f1 - f0) * k]; }
+  const [pos, target, fov = 28] = pose;
+  let nomor = 0; for (let q = 0; q <= i; q++) if (!views[q].sambung) nomor++;
+  return { pos, target, fov, focus: Math.hypot(target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]), aperture: 0, maxBlur: 0, exposure: o.exposure ?? 1, nama: v.nama, nomor, sejak: v.a };
+};
+/** The planned cuts of a film (pass to render-final --cuts=…); views marked `sambung` are not cuts. */
+export const potongan = (views: Bidikan[]) => views.slice(1).filter((v) => !v.sambung).map((v) => Math.round(v.a * 1000) / 1000);
+
+// ---- moves that belong to the subject ---------------------------------------------------------------------------------
+/** "Lipat gambar": the camera swings on a hinge around the subject, e.g. from the plan (elevation 89.4°) down to the
+ *  front elevation (≈5°), like a drawing folded up from the table. `az` = which side it lands on (0 = +z, 90 = +x). */
+export const engsel = (poros: [V3, V3], jarak: [number, number], az: number, el: [number, number], fov = 28) => (k: number): Pose => {
+  const c = l3(poros[0], poros[1], k), d = jarak[0] + (jarak[1] - jarak[0]) * k, e = (el[0] + (el[1] - el[0]) * k) * D2R, a = az * D2R;
+  return [[c[0] + d * Math.cos(e) * Math.sin(a), c[1] + d * Math.sin(e), c[2] + d * Math.cos(e) * Math.cos(a)], c, fov];
+};
+/** "Ikut": the camera keeps a fixed offset from a point that moves (a lava front, rising water, a walker); `titik(t)`
+ *  is that point, `dari` the offset of the lens from it. */
+export const ikut = (titik: (t: number) => V3, dari: V3, fov = 28) => (_k: number, t: number): Pose => { const c = titik(t); return [[c[0] + dari[0], c[1] + dari[1], c[2] + dari[2]], c, fov]; };
+
+/** A plan view: straight down on (x, z) from `h` metres, north (−z) up. */
+export const denah = (x: number, z: number, h: number): Pose => [[x, h, z + h * 0.004], [x, 0, z], 28];
+
+// ---- type -----------------------------------------------------------------------------------------------------------
+export const DISPLAY = "PusakaDisplay", MONO = "PusakaMono", SANS = "PusakaSans";
+let fontsReady: Promise<void> | null = null;
+const loadFonts = () => {
+  if (fontsReady) return fontsReady;
+  if (typeof document === "undefined") return (fontsReady = Promise.resolve());
+  const faces = [
+    new FontFace(DISPLAY, `url(${staticFile("fonts/BarlowCondensed-ExtraBold.ttf")})`, { weight: "800" }),
+    new FontFace(MONO, `url(${staticFile("fonts/JetBrainsMono-Var.ttf")})`, { weight: "100 800" }),
+    new FontFace(SANS, `url(${staticFile("fonts/PlusJakartaSans_800ExtraBold.ttf")})`, { weight: "800" }),
+    new FontFace(SANS, `url(${staticFile("fonts/PlusJakartaSans_700Bold.ttf")})`, { weight: "700" }),
+  ];
+  fontsReady = Promise.all(faces.map(async (f) => { await f.load(); (document.fonts as unknown as { add(f: FontFace): void }).add(f); })).then(() => undefined);
+  return fontsReady;
+};
+export const useFonts = () => {
+  const [handle] = useState(() => delayRender("pusaka fonts"));
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const done = () => { setReady(true); continueRender(handle); }; loadFonts().then(done, done); }, [handle]);
+  return ready;
+};
+
+export type Pt = [number, number];
+export type Lay = { w: number; h: number; wide: boolean };
+export const win = (t: number, a: number, b: number, f = 0.35) => Math.min(ease.out(remap(t, a, a + f)), 1 - ease.in(remap(t, b - f, b)));
+const SHADOW = "0 3px 4px rgba(6,9,15,.85), 0 0 26px rgba(6,9,15,.7)";
+
+/** Everything 2D sits in this. `dark` 0…1 dips the whole picture to black (the only transition into and out of a film). */
+export const Skin: React.FC<{ children: React.ReactNode; mood: Mood; dark?: number }> = ({ children, mood, dark = 0 }) => (
+  <div style={{ position: "absolute", inset: 0, fontFamily: SANS, color: mood.ink }}>
+    {children}
+    {dark > 0.001 ? <div style={{ position: "absolute", inset: 0, background: "#04070c", opacity: dark }} /> : null}
+  </div>
+);
+
+/** A soft dark veil centred at `y` (behind a title or the captions). Never a box. */
+export const Selubung: React.FC<{ y: number; o: number; mood: Mood; h?: number }> = ({ y, o, mood, h = 560 }) =>
+  o > 0.01 ? <div style={{ position: "absolute", left: -140, width: 1360, top: y - h / 2, height: h, opacity: o, background: `radial-gradient(ellipse 50% 44% at 50% 50%, rgba(${mood.veil},.6), rgba(${mood.veil},0) 100%)` }} /> : null;
+
+/** The opening title, set like the title block of a drawing: an accent rule, a mono line (place · year), then the
+ *  name in tight condensed capitals, left-aligned. Each line rises from behind its own baseline. */
+export const Judul: React.FC<{ t: number; a: number; b: number; big: string; small: string; mood: Mood; lay: Lay }> = ({ t, a, b, big, small, mood, lay }) => {
+  const o = win(t, a, b, 0.45);
+  if (o <= 0.01) return null;
+  const top = lay.wide ? 90 : 250, lines = big.split("\n"), up = (d: number) => `translateY(${(1 - ease.out(remap(t, a + d, a + d + 0.55))) * 105}%)`;
+  return (
+    <>
+      <Selubung y={top + 200} o={o} mood={mood} h={620} />
+      <div style={{ position: "absolute", left: 64, right: 170, top, opacity: o }}>
+        <div style={{ width: 96 * ease.out(remap(t, a, a + 0.5)), height: 8, background: mood.accent, boxShadow: "0 2px 10px rgba(0,0,0,.5)" }} />
+        <div style={{ overflow: "hidden", marginTop: 18 }}><div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 32, letterSpacing: "0.16em", color: mood.accent, textShadow: SHADOW, transform: up(0.1) }}>{small}</div></div>
+        {lines.map((l, i) => (
+          <div key={l} style={{ overflow: "hidden", marginTop: i ? -14 : 6 }}>
+            <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: lay.wide ? 170 : 216, lineHeight: 1, letterSpacing: "-0.005em", textTransform: "uppercase", textShadow: SHADOW, transform: up(0.2 + i * 0.12) }}>{l}</div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+};
+
+/** A label on a projected point: glowing dot, elbow line, mono capitals (the note on a drawing). `dx`, `dy` = where the text sits from the point. */
+export const labelSvg = (id: string, p: Pt, dx: number, dy: number, o: number, k: number, color: string) => {
+  if (o <= 0.01) return null;
+  const mid: Pt = [p[0] + dx * 0.45, p[1] + dy], end: Pt = [p[0] + dx, p[1] + dy];
+  const len1 = Math.hypot(mid[0] - p[0], mid[1] - p[1]), len2 = Math.abs(end[0] - mid[0]), tot = len1 + len2;
+  return (
+    <g key={`l-${id}`} opacity={o} style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.6))" }}>
+      <polyline points={`${p[0]},${p[1]} ${mid[0]},${mid[1]} ${end[0]},${end[1]}`} fill="none" stroke={color} strokeWidth={3} strokeDasharray={tot} strokeDashoffset={tot * (1 - k)} />
+      <circle cx={p[0]} cy={p[1]} r={16} fill={color} opacity={0.28} /><circle cx={p[0]} cy={p[1]} r={7} fill={color} />
+    </g>
+  );
+};
+export const labelText = (id: string, p: Pt, dx: number, dy: number, text: string, o: number, k: number, color: string, size = 36) =>
+  o > 0.01 ? (
+    <div key={`t-${id}`} style={{ position: "absolute", left: p[0] + dx + (dx > 0 ? 14 : -14), top: p[1] + dy, transform: `translate(${dx > 0 ? "0" : "-100%"}, -50%)`, opacity: o * ease.out(remap(k, 0.5, 1)), fontFamily: MONO, fontWeight: 700, fontSize: size, letterSpacing: "0.08em", textTransform: "uppercase", color, whiteSpace: "nowrap", textShadow: SHADOW }}>{text}</div>
+  ) : null;
+
+/** Word captions with no box: said words in ink, the spoken word and every key word in the accent. `y` follows the subject. */
+export const Teks: React.FC<{ caps: Cap[]; t: number; y: number; mood: Mood; keyWords?: string[] }> = ({ caps, t, y, mood, keyWords = [] }) => {
+  const cap = caps.find((c) => t >= c.a - 0.05 && t < c.b + 0.14) as (Cap & { at?: number[] }) | undefined;
+  if (!cap) return null;
+  const words = cap.text.split(" "), o = win(t, cap.a - 0.05, cap.b + 0.14, 0.1);
+  const isKey = (w: string) => keyWords.includes(w.toLowerCase().replace(/[^a-z0-9.]/g, "").replace(/\.$/, ""));
+  return (
+    <>
+      <Selubung y={y} o={o * 0.9} mood={mood} h={420} />
+      <div style={{ position: "absolute", left: 90, right: 160, top: y, transform: "translateY(-50%)", textAlign: "center", fontWeight: 800, fontSize: 60, lineHeight: 1.25, opacity: o, textShadow: SHADOW }}>
+        {words.map((w, i) => {
+          const s = cap.at?.[i] ?? cap.a + ((cap.b - cap.a) * i) / words.length;
+          const said = t >= s - 0.03;
+          return <span key={i} style={{ display: "inline-block", margin: "0 9px", color: isKey(w) ? mood.accent : mood.ink, opacity: said ? 1 : 0.42, transform: `translateY(${said ? 0 : 6}px)` }}>{w}</span>;
+        })}
+      </div>
+    </>
+  );
+};
+
+/** The source line of a fact, small and quiet at the bottom of the safe area. */
+export const Sumber: React.FC<{ text: string; o: number; lay: Lay }> = ({ text, o, lay }) =>
+  o > 0.01 ? <div style={{ position: "absolute", left: 90, right: 160, top: lay.wide ? 1010 : 1650, textAlign: "center", fontWeight: 700, fontSize: 24, letterSpacing: "0.04em", opacity: o * 0.8, textShadow: SHADOW }}>{text}</div> : null;
+
+// ---- PUSAKA's own marks: the time rail and the engineer's measure ---------------------------------------------------
+export type Tahun = { at: number; year: number; note?: string };
+/** The time rail: a thin line down the left edge with the film's years on it; the marker slides to the year being told. */
+export const RelWaktu: React.FC<{ t: number; years: Tahun[]; mood: Mood; lay: Lay; a?: number; b?: number }> = ({ t, years, mood, lay, a = 0, b = 1e9 }) => {
+  const o = win(t, a, b, 0.6);
+  if (o <= 0.01 || lay.wide) return null;
+  const y0 = 560, y1 = 1240, lo = years[0].year, hi = years[years.length - 1].year, yOf = (yr: number) => y0 + ((yr - lo) / Math.max(1, hi - lo)) * (y1 - y0);
+  let i = 0; while (i < years.length - 1 && t >= years[i + 1].at) i++;
+  const cur = years[i], prev = years[Math.max(0, i - 1)], k = ease.inOut(remap(t, cur.at, cur.at + 0.8));
+  const my = yOf(prev.year) + (yOf(cur.year) - yOf(prev.year)) * (i === 0 ? 1 : k), shown = Math.round(prev.year + (cur.year - prev.year) * (i === 0 ? 1 : k));
+  return (
+    <div style={{ position: "absolute", left: 0, top: 0, width: 300, height: lay.h, opacity: o }}>
+      <div style={{ position: "absolute", left: 58, top: y0, width: 3, height: y1 - y0, background: "rgba(255,255,255,.34)", boxShadow: "0 0 10px rgba(0,0,0,.5)" }} />
+      {years.map((y) => <div key={y.year} style={{ position: "absolute", left: 50, top: yOf(y.year) - 1.5, width: 19, height: 3, background: t >= y.at ? mood.accent : "rgba(255,255,255,.5)" }} />)}
+      <div style={{ position: "absolute", left: 48, top: my - 11, width: 22, height: 22, borderRadius: 11, background: mood.accent, boxShadow: `0 0 18px ${mood.accent}` }} />
+      <div style={{ position: "absolute", left: 84, top: my, transform: "translateY(-50%)", fontFamily: DISPLAY, fontWeight: 800, fontSize: 56, color: mood.accent, textShadow: SHADOW, fontVariantNumeric: "tabular-nums" }}>{shown}</div>
+      {cur.note ? <div style={{ position: "absolute", left: 86, top: my + 30, fontFamily: MONO, fontWeight: 700, fontSize: 21, letterSpacing: "0.1em", opacity: ease.out(remap(t, cur.at + 0.5, cur.at + 0.9)), textShadow: SHADOW }}>{cur.note}</div> : null}
+    </div>
+  );
+};
+
+/** The engineer's measure: a gold dimension line between two projected points with diamond ends (SVG) … */
+export const ukurSvg = (id: string, a: Pt, b: Pt, o: number, k: number, color: string) => {
+  if (o <= 0.01) return null;
+  const e: Pt = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], d = (p: Pt) => `M ${p[0]} ${p[1] - 9} L ${p[0] + 9} ${p[1]} L ${p[0]} ${p[1] + 9} L ${p[0] - 9} ${p[1]} Z`;
+  return (
+    <g key={`u-${id}`} opacity={o} style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.65))" }}>
+      <line x1={a[0]} y1={a[1]} x2={e[0]} y2={e[1]} stroke={color} strokeWidth={3} strokeDasharray="14 7" />
+      <path d={d(a)} fill={color} /><path d={d(e)} fill={color} />
+    </g>
+  );
+};
+/** … and its value: the number large in serif, the unit small beside it, what it measures under it. */
+export const ukurText = (id: string, a: Pt, b: Pt, value: string, unit: string, what: string, o: number, color: string, side: "left" | "right" = "right", dy = 0) =>
+  o > 0.01 ? (
+    <div key={`uv-${id}`} style={{ position: "absolute", left: (a[0] + b[0]) / 2 + (side === "right" ? 22 : -22), top: (a[1] + b[1]) / 2 + dy, transform: `translate(${side === "right" ? "0" : "-100%"}, -50%)`, opacity: o, textShadow: SHADOW, whiteSpace: "nowrap", textAlign: side === "right" ? "left" : "right" }}>
+      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 92, lineHeight: 1, color }}>{value}<span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, marginLeft: 10, textTransform: "uppercase" }}>{unit}</span></div>
+      <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 23, letterSpacing: "0.1em", marginTop: 4 }}>{what}</div>
+    </div>
+  ) : null;
+
+/** The view tag: sheet number and view name in mono, with the corner marks of a drawing sheet. Re-set on every cut. */
+export const Pandangan: React.FC<{ t: number; nama: string; nomor: number; sejak: number; mood: Mood; lay: Lay; hide?: number }> = ({ t, nama, nomor, sejak, mood, lay, hide = 0 }) => {
+  const k = ease.out(remap(t, sejak, sejak + 0.35)), o = (1 - hide) * k, m = 46, L = 38, c = "rgba(255,255,255,.55)";
+  const corner = (x: number, y: number, sx: number, sy: number) => <path key={`${x}${y}`} d={`M ${x} ${y + sy * L} L ${x} ${y} L ${x + sx * L} ${y}`} fill="none" stroke={c} strokeWidth={3} />;
+  return (
+    <>
+      <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, opacity: 0.9 * (1 - hide) }}>
+        {corner(m, m + 120, 1, 1)}{corner(lay.w - m, m + 120, -1, 1)}{corner(m, lay.h - m - 250, 1, -1)}{corner(lay.w - m, lay.h - m - 250, -1, -1)}
+      </svg>
+      <div style={{ position: "absolute", left: 64, top: lay.wide ? 960 : 1578, opacity: o, transform: `translateX(${(1 - k) * -16}px)`, display: "flex", alignItems: "center", gap: 12, fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: "0.14em", textShadow: SHADOW }}>
+        <span style={{ width: 12, height: 12, background: mood.accent, flex: "none" }} />
+        <span style={{ color: mood.accent }}>{String(nomor).padStart(2, "0")}</span><span>{nama}</span>
+      </div>
+    </>
+  );
+};
+
+/** A plan line that draws itself over projected points (the outline of the subject seen from above). */
+export const garisDenah = (id: string, pts: Pt[], k: number, o: number, color: string, closed = true) => {
+  if (o <= 0.01 || k <= 0.001) return null;
+  const all = closed ? [...pts, pts[0]] : pts; let len = 0;
+  for (let i = 1; i < all.length; i++) len += Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1]);
+  return <polyline key={`g-${id}`} points={all.map((p) => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth={4} strokeDasharray={len} strokeDashoffset={len * (1 - k)} opacity={o} style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.6))" }} />;
+};
+
+/**
+ * "Ganti lembar": how one view hands over to the next. A sheet of mist with an accent line on its leading edge sweeps
+ * the frame; the cut sits under it at the moment it covers everything. The sweep runs the way the incoming view moves
+ * (`masuk`) and takes its colour from the scene (`tirai`, default the mood's mist). `lama` = seconds on each side.
+ */
+export const Sambung: React.FC<{ t: number; views: Bidikan[]; mood: Mood; lay: Lay; lama?: number }> = ({ t, views, mood, lay, lama = 0.34 }) => {
+  const v = views.find((x, i) => i > 0 && !x.sambung && Math.abs(t - x.a) < lama);
+  if (!v) return null;
+  const arah = v.masuk ?? "atas", col = v.tirai ?? mood.mist, s = ease.inOut(remap(t, v.a - lama, v.a + lama));
+  const vert = arah === "atas" || arah === "bawah", fwd = arah === "kanan" || arah === "bawah", dim = vert ? lay.h : lay.w, size = dim * 3, off = (fwd ? -3 + 4 * s : 1 - 4 * s) * dim; /* from fully off one side, over the whole frame at s = 0.5, off the other side */
+  const grad = `linear-gradient(${vert ? "to bottom" : "to right"}, transparent 0%, ${col} 30%, ${col} 70%, transparent 100%)`;
+  const edge = fwd ? 0.7 : 0.3; // where the leading edge of the opaque part sits in the band
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+      <div style={{ position: "absolute", ...(vert ? { left: 0, width: lay.w, top: off, height: size } : { top: 0, height: lay.h, left: off, width: size }), background: grad }}>
+        <div style={{ position: "absolute", inset: 0, opacity: 0.1, backgroundImage: "linear-gradient(rgba(0,0,0,.9) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.9) 1px, transparent 1px)", backgroundSize: "54px 54px", maskImage: grad, WebkitMaskImage: grad }} />
+        <div style={{ position: "absolute", ...(vert ? { left: 0, right: 0, top: `${edge * 100}%`, height: 5 } : { top: 0, bottom: 0, left: `${edge * 100}%`, width: 5 }), background: mood.accent, boxShadow: `0 0 22px ${mood.accent}` }} />
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,2452 @@
+Kreatorlab Motion 3D - packed source files of this folder. Do not edit by hand.
+The skill upload in the Claude app accepts at most 200 files, so the source files are packed here.
+`node <skill folder>/new-project.mjs <project folder> --kit=<style>` unpacks them into the project.
+Format: per file one line with four '=' signs, the byte length and the path, then exactly that many bytes.
+
+==== 162 root.json
+{
+  "marker": "InfrastrukturFilms",
+  "import": "import { InfrastrukturFilms } from \"./kits/infrastruktur/Films.tsx\";",
+  "element": "<InfrastrukturFilms />"
+}
+
+==== 19840 src/kits/infrastruktur/example/Jembatan.tsx
+// INFRASTRUKTUR example — "Gelagar jembatan kok cuma numpang di tiangnya?" (a girder bridge over a river at a city
+// edge; the structure seen from below, one span lifted off its bearing pads, a pad opened, thermal movement).
+// A planned read (no recording): every time below comes from the script through `voice()`.
+// Structure: script → anchors T → rig keys and events from T → overlay. Facts and sources: see FACTS below.
+
+import React, { useMemo } from "react";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { Vector3 } from "three";
+import { shotAt } from "../../../core/camera/director.ts";
+import { ease, remap } from "../../../core/motion/easing.ts";
+import { keys } from "../../../core/motion/track.ts";
+import { CameraRig, Post, type Shot } from "../../../core/render/Post.tsx";
+import { Stage3D } from "../../../core/film/Stage3D.tsx";
+import { wideFov } from "../../../core/film/frame.ts";
+import { projector } from "../../../core/type/project.ts";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import { cameraWhooshes, useSoundPlan, type SoundCue } from "../../../core/sound/plan.ts";
+import { Outdoor, suasana } from "../outdoor.tsx";
+import { Buildings, Hills, Land, std, Trees, useSiteMats, Village } from "../site.tsx";
+import { Car, Truck } from "../kendaraan.tsx";
+import { HERO, JEMB, JembatanGelagar, JY, Tepian, useJembMats } from "../struktur/jembatan.tsx";
+import {
+  Captions, Header, NumberCard, ORG, Pin, Skin, SummaryCard, Tags, arrowSvg, dimSvg, dimValue, leaderChip, leaderSvg, summaryIn, useFonts, voice, win, type Pt,
+} from "../skin.tsx";
+
+// ---- facts (every number on screen) ---------------------------------------------------------------------------------
+// · A laminated elastomeric bearing = alternate layers of elastomer and steel reinforcement bonded together; it carries
+//   the load and accommodates translation (by shear) and rotation — WisDOT Bridge Manual ch. 27 (27.2.1), AASHTO LRFD
+//   sec. 14; Indonesian product standard SNI 3967:2013 (tipe polos dan tipe berlapis).
+// · Example pad (WisDOT ch. 27, design example E27-1): 15 × 24 in, total height 5 in (±13 cm), 7 internal elastomer
+//   layers of 1/2 in (±13 mm), 8 steel plates of 1/8 in (±3 mm). The model is built to these sizes.
+// · Thermal expansion of concrete ≈ 6 × 10⁻⁶ /°F ≈ 10 × 10⁻⁶ /°C (AASHTO LRFD 5.4.2.2, quoted in WisDOT ch. 27; "about
+//   10 millionths per °C", range 7–12, Penn State CE 584). Worked example: 30 m × 30 °C × 0,00001 = 9 mm.
+// · The 30 m span and the 30 °C rise are the example's own inputs, shown as such ("contoh hitung"). Movement and the
+//   joint gap are drawn larger than life and tagged.
+
+// ---- the script is the clock ------------------------------------------------------------------------------------------
+const SCRIPT = `Gelagar jembatan ini cuma numpang di tiangnya. Di antaranya ada bantalan karet. Kita angkat satu bentang.
+Isinya karet berlapis pelat baja. Kena panas, beton memanjang: tiga puluh meter, naik tiga puluh derajat, nambah
+sekitar sembilan mili. Bantalannya ikut miring, celah di atas menyempit. Jadi jembatan boleh gerak, tanpa retak.`;
+const S = voice(SCRIPT, null);
+const CAPS = S.caps();
+const T = {
+  pad: S.at("Di antaranya"), rubber: S.at("bantalan karet"), lift: S.at("Kita angkat"), sec: S.at("Isinya"), layers: S.at("karet berlapis"),
+  plate: S.at("pelat baja"), heat: S.at("Kena panas"), span: S.at("tiga puluh meter"), deg: S.at("naik tiga puluh"), nine: S.at("nambah"),
+  shear: S.at("Bantalannya"), joint: S.at("celah"), sum: S.at("Jadi"),
+};
+export const JEMBATAN_SECONDS = Math.round((S.end + 2.4) * 10) / 10;
+const END = JEMBATAN_SECONDS, SUM = T.sum + 0.4;
+
+const BEATS = [
+  { a: 0, kicker: "JEMBATAN GELAGAR · TEPI KOTA", title: "Gelagar jembatan kok cuma *numpang* di tiangnya?" },
+  { a: T.pad, kicker: "DI BAWAH LANTAI · KEPALA TIANG", title: "Di antaranya: *bantalan karet*" },
+  { a: T.lift, kicker: "SATU BENTANG · DIANGKAT", title: "Kita *angkat* dulu" },
+  { a: T.sec, kicker: "BANTALAN · DIBELAH", title: "Karet *berlapis baja*" },
+  { a: T.heat, kicker: "KENA PANAS", title: "Beton *memanjang*" },
+  { a: T.shear, kicker: "DI ATAS TIANG", title: "Bantalannya *ikut miring*" },
+  { a: T.joint, kicker: "SAMBUNGAN MUAI · DI LANTAI", title: "Celahnya *menyempit*" },
+];
+
+// ---- the site and its events ------------------------------------------------------------------------------------------
+const { pad: PAD, hero: H0 } = JEMB;
+const PX = H0.pier, HX = HERO.x, HZ = HERO.z; // the hero pier and the hero pad (outer girder, −x side of the pier)
+const ZF = HZ + PAD.w / 2; // the pad's front face
+const PAD_TOP = JY.seat, PAD_BOT = JY.padBot;
+const E = (t: number, a: number, b: number) => ease.inOut(remap(t, a, b));
+const liftAt = (t: number) => 0.8 * (E(t, T.lift + 0.1, T.lift + 1.0) - E(t, T.heat + 0.5, T.heat + 1.4));
+const openAt = (t: number) => 0.42 * (E(t, T.sec - 0.1, T.sec + 0.55) - E(t, T.heat - 0.05, T.heat + 0.5));
+const GROW = 0.035; // drawn movement of each span end (the real one is a few millimetres: tagged)
+const growK = (t: number) => 0.65 * E(t, T.shear + 0.2, T.shear + 1.05) + 0.35 * E(t, T.joint + 0.8, T.joint + 1.7);
+const truckX = (t: number) => 26 - 13 * t; // toward −x on the near lane
+const CARS = [{ x0: -28, v: 15, c: 0 }, { x0: -62, v: 15.5, c: 1 }]; // toward +x on the far lane, off the bridge before the lift
+
+// camera: tx ty tz az el dist fov (az 0 = from +z, negative = from the −x side; the sun stands behind the camera)
+const SEC_X = HX + PAD.l / 2 - 0.049; // the cut face fills the left of the frame, the pad's +x edge stands at x ≈ 800 px
+const RIG = keys(
+  [0, 0, 5, 0, -56, 12, 165, 34],
+  [T.pad - 1.7, -11, -2.6, 2, -47, 4, 54, 33],
+  [T.pad - 0.3, -18, -2.4, 1.0, -50, -20, 13, 38],
+  [T.pad + 1.15, PX - 0.12, -1.95, 4.0, -22, -2, 5.5, 26, "hold"],
+  [T.lift + 0.05, PX - 0.12, -1.95, 4.0, -22, -2, 5.5, 26, "hold"],
+  [T.lift + 1.05, HX, -1.9, 3.3, -32, 19, 5.2, 26, "hold"],
+  [T.sec - 0.2, HX, -1.9, 3.3, -32, 19, 5.2, 26, "hold"],
+  [T.sec + 0.55, SEC_X, -1.92, HZ, 0, 0.6, 2.3, 8.3, "hold"],
+  [T.heat + 0.3, SEC_X, -1.92, HZ, 0, 0.6, 2.3, 8.3, "hold"],
+  [T.heat + 1.6, 4, -1, 0, -75, 20, 62, 30, "hold"],
+  [T.shear - 0.85, 4, -1, 0, -75, 20, 62, 30, "hold"],
+  [T.shear + 0.1, PX - 0.2, -1.88, 4.0, 0, 2, 6, 14, "hold"],
+  [T.joint - 0.5, PX - 0.2, -1.88, 4.0, 0, 2, 6, 14, "hold"],
+  [T.joint + 0.7, PX, 0.72, 4.5, 0, 14, 6, 21, "hold"],
+  [T.sum - 0.15, PX, 0.72, 4.5, 0, 14, 6, 21, "hold"],
+  [T.sum + 2.2, 4, -6, 0, -56, 11, 118, 32],
+  [END, 6, -6, 0, -58, 12, 124, 32],
+);
+
+// ---- sound: every cue from a time the picture already uses --------------------------------------------------------------
+const SOUND_CUES: SoundCue[] = [
+  ...cameraWhooshes(RIG, END),
+  { t: 1.4, kind: "whoosh", g: -8, pan: 0.4 }, { t: 2.6, kind: "whoosh", g: -9, pan: -0.5 },
+  { t: T.pad + 0.9, kind: "pop" }, { t: T.rubber + 0.1, kind: "pop", f: 620 }, { t: T.rubber + 0.6, kind: "click", g: -3 },
+  { t: T.lift + 0.1, kind: "riser", dur: 0.9, g: -9 }, { t: T.lift + 0.55, kind: "slide", dur: 0.9 }, { t: T.lift + 1.0, kind: "thump", g: -5 },
+  { t: T.sec - 0.3, kind: "blade", dur: 0.4 }, { t: T.sec + 0.3, kind: "slide", dur: 0.6, g: -3 },
+  { t: T.layers + 0.2, kind: "pop" }, { t: T.plate + 0.1, kind: "pop", f: 620 }, { t: T.plate + 0.55, kind: "click", g: -3 },
+  { t: T.heat + 0.25, kind: "slide", dur: 0.6, g: -4 }, { t: T.heat + 1.4, kind: "thump", g: -3 },
+  { t: T.span + 0.1, kind: "pop" }, { t: T.deg + 0.1, kind: "pop", f: 560 }, { t: T.nine - 0.3, kind: "slide" },
+  ...Array.from({ length: 6 }, (_, i): SoundCue => ({ t: T.nine - 0.1 + i * 0.15, kind: "tick", g: -6 })), { t: T.nine + 0.85, kind: "ding" },
+  { t: T.shear + 0.65, kind: "slide", dur: 0.85, g: -4 }, { t: T.shear + 0.3, kind: "pop" },
+  { t: T.joint + 0.8, kind: "pop", f: 620 }, { t: T.joint + 1.7, kind: "click" },
+  { t: SUM, kind: "thump" }, ...[0, 1, 2, 3].map((i): SoundCue => ({ t: SUM + 0.25 + i * 0.35, kind: "click", g: -2 })),
+];
+const SOUND = {
+  duration: END, place: "luar" as const, cues: SOUND_CUES,
+  music: [{ t: 0, mood: "penasaran" as const }, { t: T.lift, mood: "kagum" as const }, { t: T.heat, mood: "tegang" as const }, { t: SUM, mood: "hangat" as const }],
+};
+
+const offPath = (x: number, z: number) => x > -72 && z > 10; // no trees where the drone comes down beside the bridge
+const poly = (pts: Pt[]) => pts.map((p) => p.join(",")).join(" ");
+
+export const Jembatan: React.FC = () => {
+  useSoundPlan(SOUND);
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ready = useFonts();
+  const M = useSiteMats();
+  const B = useJembMats();
+  const paints = useMemo(() => ({
+    cab: std("#d9a531", { rough: 0.42 }), body: std("#d9d4c6", { rough: 0.8 }),
+    cars: ["#f1efe9", "#b3382e"].map((c) => std(c, { rough: 0.35 })),
+  }), []);
+
+  const s0 = shotAt(RIG, t, { aperture: 0, maxBlur: 0, exposure: 1.0 });
+  const close = 1 - ease.inOut(remap(s0.focus, 10, 26));
+  const s1: Shot = { ...s0, aperture: 0.0003 * close, maxBlur: 0.003 * close };
+  const shot = width > height ? { ...s1, fov: wideFov(s1.fov) } : s1;
+  const lift = liftAt(t), open = openAt(t), gk = growK(t), grow = GROW * gk, tx = truckX(t);
+  const sum = summaryIn(t, SUM);
+
+  return (
+    <Stage3D
+      background="#a9cde8"
+      overlay={(_k, lay) => {
+        const proj = projector(shot, lay.w, lay.h);
+        const Pp = (x: number, y: number, z: number): Pt => proj(new Vector3(x, y, z));
+        // act 2 · the pier cap from the side: what rests on what
+        const named = [
+          { text: "GELAGAR", a: T.pad + 0.85, b: T.lift + 0.15, p: Pp(HX - 0.04, PAD_TOP + 0.1, HZ + 0.325) },
+          { text: "BANTALAN KARET", a: T.rubber, b: T.sec - 0.25, p: Pp(HX - 0.08, (PAD_TOP + PAD_BOT) / 2, ZF) },
+          { text: "KEPALA TIANG", a: T.rubber + 0.35, b: T.lift + 0.15, p: Pp(PX - 0.5, JY.capTop - 0.25, JEMB.cap.half) },
+        ];
+        const padDim = win(t, T.rubber + 0.5, T.lift + 0.15, 0.25), dA = Pp(HX + PAD.l / 2 + 0.05, PAD_TOP, ZF), dB = Pp(HX + PAD.l / 2 + 0.05, PAD_BOT, ZF);
+        // act 3 · the cut line on the pad, then its layers
+        const seamK = E(t, T.sec - 0.5, T.sec - 0.15), seamO = Math.min(seamK * 4, 1 - remap(t, T.sec + 0.2, T.sec + 0.5));
+        const secO = (a: number) => win(t, a, T.heat + 0.05, 0.25);
+        const rub = HERO.rubber(5), pl = HERO.plate(2), rubD = HERO.rubber(3), plD = HERO.plate(6);
+        const xL = SEC_X - 0.044, xD = HX + PAD.l / 2 + 0.012, FACE = HZ + 0.002;
+        const layers = [
+          { text: "KARET", a: T.layers + 0.2, y: (rub[0] + rub[1]) / 2, band: rub },
+          { text: "PELAT BAJA", a: T.plate + 0.1, y: (pl[0] + pl[1]) / 2, band: pl },
+        ];
+        const dims = [
+          { id: "karet", a: T.layers + 0.6, y: rubD, val: "±13 mm" },
+          { id: "baja", a: T.plate + 0.5, y: plD, val: "±3 mm" },
+        ];
+        // act 4 · heat: the middle span seen from the air
+        const heatO = (a: number) => win(t, a, T.shear - 0.8, 0.3);
+        const sunP: Pt = [850, 612];
+        // act 5 · the pad leans, the gap closes
+        const shO = win(t, T.shear + 0.2, T.joint - 0.45, 0.25), jo = win(t, T.joint + 0.75, T.sum - 0.1, 0.25);
+        const padP = Pp(HX + grow * 0.5, (PAD_TOP + PAD_BOT) / 2, ZF);
+        const jointP = Pp(PX - JEMB.gap / 2 + grow, 0.55, JEMB.half);
+        return (
+          <Skin>
+            <Header beats={BEATS} t={t} lay={lay} hide={sum} />
+            <Tags t={t} lay={lay} hide={sum} tags={[
+              { text: "ILUSTRASI", a: T.pad + 0.85, b: END + 1, accent: true },
+              { text: "ukuran contoh", a: T.rubber + 0.5, b: T.heat + 0.1 },
+              { text: "WisDOT Bridge Manual bab 27", a: T.rubber + 0.5, b: T.heat + 0.1 },
+              { text: "contoh hitung · muai beton ±0,00001/°C", a: T.span, b: T.shear - 0.7 },
+              { text: "gerakan & celah diperbesar", a: T.shear + 0.25, b: T.sum - 0.05 },
+            ]} />
+            <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {named.map((n) => leaderSvg(n.text, n.p, win(t, n.a, n.b, 0.25), ease.out(remap(t, n.a, n.a + 0.35))))}
+              {dimSvg("pad", dA, dB, padDim, ease.out(remap(t, T.rubber + 0.5, T.rubber + 0.85)))}
+              {seamO > 0.01 ? <polyline points={poly([Pp(HX - PAD.l / 2, PAD_TOP + 0.002, HZ), Pp(HX - PAD.l / 2 + PAD.l * seamK, PAD_TOP + 0.002, HZ)])} stroke={ORG} strokeWidth={7} strokeLinecap="round" opacity={Math.max(seamO, 0)} fill="none" /> : null}
+              {layers.map((l) => {
+                const o = secO(l.a), flash = win(t, l.a - 0.05, l.a + 1.3, 0.3) * 0.42;
+                if (o <= 0.01) return null;
+                const q = [Pp(HX - PAD.l / 2, l.band[1], FACE), Pp(HX + PAD.l / 2, l.band[1], FACE), Pp(HX + PAD.l / 2, l.band[0], FACE), Pp(HX - PAD.l / 2, l.band[0], FACE)];
+                return (
+                  <g key={l.text}>
+                    {flash > 0.01 ? <polygon points={poly(q)} fill={ORG} opacity={flash * o} /> : null}
+                    {leaderSvg(l.text, Pp(xL, l.y, FACE), o, ease.out(remap(t, l.a, l.a + 0.35)))}
+                  </g>
+                );
+              })}
+              {dims.map((d) => dimSvg(d.id, Pp(xD, d.y[1], FACE), Pp(xD, d.y[0], FACE), secO(d.a), ease.out(remap(t, d.a, d.a + 0.3))))}
+              {/* heat: a warm wash on the span, the sun, the span's length, arrows from the middle to both ends */}
+              {heatO(T.heat + 1.5) > 0.01 ? (
+                <g opacity={heatO(T.heat + 1.5)}>
+                  <polygon points={poly([Pp(-15, 0.05, -4.5), Pp(15, 0.05, -4.5), Pp(15, 0.05, 4.5), Pp(-15, 0.05, 4.5)])} fill={ORG} opacity={0.2 + 0.08 * Math.sin((t - T.heat) * 3)} />
+                  <circle cx={sunP[0]} cy={sunP[1]} r={34} fill={ORG} stroke="#fff" strokeWidth={4} />
+                  {Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4 + 0.39; return <line key={i} x1={sunP[0] + Math.cos(a) * 48} y1={sunP[1] + Math.sin(a) * 48} x2={sunP[0] + Math.cos(a) * 66} y2={sunP[1] + Math.sin(a) * 66} stroke={ORG} strokeWidth={7} strokeLinecap="round" />; })}
+                </g>
+              ) : null}
+              {dimSvg("span", Pp(-15, 0.9, 5.7), Pp(15, 0.9, 5.7), heatO(T.span), ease.out(remap(t, T.span, T.span + 0.5)))}
+              {arrowSvg("gL", Pp(-3, 0.05, 0), Pp(-13.5, 0.05, 0), heatO(T.nine - 0.2), ease.out(remap(t, T.nine - 0.2, T.nine + 0.5)), "#fff", 10)}
+              {arrowSvg("gR", Pp(3, 0.05, 0), Pp(13.5, 0.05, 0), heatO(T.nine - 0.2), ease.out(remap(t, T.nine - 0.2, T.nine + 0.5)), "#fff", 10)}
+              {/* the pad leaning: its outline at rest, the two girder ends moving toward each other */}
+              {shO > 0.01 ? (
+                <g opacity={shO}>
+                  <polygon points={poly([Pp(HX - PAD.l / 2, PAD_BOT, ZF), Pp(HX + PAD.l / 2, PAD_BOT, ZF), Pp(HX + PAD.l / 2, PAD_TOP, ZF), Pp(HX - PAD.l / 2, PAD_TOP, ZF)])} fill="none" stroke="#fff" strokeWidth={3} strokeDasharray="10 8" opacity={0.9} />
+                  {arrowSvg("eL", Pp(PX - 0.6, PAD_TOP + 0.11, ZF + 0.02), Pp(PX - 0.12, PAD_TOP + 0.11, ZF + 0.02), 1, ease.out(remap(t, T.shear + 0.25, T.shear + 0.8)), "#fff", 9)}
+                  {arrowSvg("eR", Pp(PX + 0.6, PAD_TOP + 0.11, ZF + 0.02), Pp(PX + 0.12, PAD_TOP + 0.11, ZF + 0.02), 1, ease.out(remap(t, T.shear + 0.25, T.shear + 0.8)), "#fff", 9)}
+                </g>
+              ) : null}
+              {leaderSvg("BANTALAN MIRING", padP, shO, ease.out(remap(t, T.shear + 0.3, T.shear + 0.65)), padP[1] + 190)}
+              {jo > 0.01 ? (
+                <g opacity={jo}>
+                  {arrowSvg("jL", Pp(PX - 0.7, 0.75, JEMB.half), Pp(PX - 0.1, 0.75, JEMB.half), 1, ease.out(remap(t, T.joint + 0.8, T.joint + 1.25)), "#fff", 9)}
+                  {arrowSvg("jR", Pp(PX + 0.7, 0.75, JEMB.half), Pp(PX + 0.1, 0.75, JEMB.half), 1, ease.out(remap(t, T.joint + 0.8, T.joint + 1.25)), "#fff", 9)}
+                </g>
+              ) : null}
+              {leaderSvg("SAMBUNGAN MUAI", jointP, jo, ease.out(remap(t, T.joint + 0.75, T.joint + 1.1)))}
+            </svg>
+            {named.map((n) => leaderChip(n.text, n.p[1], win(t, n.a, n.b, 0.25), ease.out(remap(t, n.a, n.a + 0.3))))}
+            {dimValue("pad", dA, dB, "±13 cm", padDim * ease.out(remap(t, T.rubber + 0.7, T.rubber + 0.95)), "right")}
+            {layers.map((l) => leaderChip(l.text, Pp(xL, l.y, FACE)[1], secO(l.a), ease.out(remap(t, l.a, l.a + 0.3))))}
+            {dims.map((d) => dimValue(d.id, Pp(xD, d.y[1], FACE), Pp(xD, d.y[0], FACE), d.val, secO(d.a) * ease.out(remap(t, d.a + 0.15, d.a + 0.4))))}
+            {dimValue("span", Pp(-15, 0.9, 5.7), Pp(15, 0.9, 5.7), "bentang 30 m", heatO(T.span) * ease.out(remap(t, T.span + 0.25, T.span + 0.5)), "above")}
+            <Pin text="NAIK 30 °C" p={[sunP[0] - 28, sunP[1] + 132]} o={heatO(T.deg)} />
+            <NumberCard t={t} a={T.nine - 0.3} b={T.shear - 0.75} kicker="BETON MEMANJANG" from={0} to={9} t0={T.nine - 0.1} t1={T.nine + 0.85} unit=" mm"
+              fmt={(v) => `≈ ${Math.round(v)}`} sub="30 m × 30 °C × 0,00001 per °C" source="muai beton ±10 × 10⁻⁶/°C · AASHTO LRFD 5.4.2.2" />
+            {leaderChip("BANTALAN MIRING", padP[1] + 190, shO, ease.out(remap(t, T.shear + 0.3, T.shear + 0.6)))}
+            {leaderChip("SAMBUNGAN MUAI", jointP[1], jo, ease.out(remap(t, T.joint + 0.75, T.joint + 1.05)))}
+            <SummaryCard t={t} at={SUM} lay={lay} title="GELAGAR JEMBATAN: KENAPA CUMA NUMPANG"
+              source="Bantalan: WisDOT Bridge Manual bab 27 (contoh E27-1), SNI 3967:2013 · muai beton: AASHTO LRFD 5.4.2.2 · gambar ilustrasi"
+              lines={[["Gelagar", "numpang, nggak dicor ke tiang"], ["Bantalan karet + pelat baja", "boleh geser & miring sedikit"], ["Panas-dingin", "beton muai-susut beberapa mili"], ["Sambungan muai", "kasih ruang di lantai"]]} />
+            <Captions caps={CAPS} t={t} lay={lay} />
+          </Skin>
+        );
+      }}
+    >
+      {ready ? (
+        <>
+          <Outdoor look={{ ...suasana("pagi"), sunAz: -38, sunEl: 31, sunIntensity: 2.4, hazeNear: 170, hazeFar: 2100, clouds: 0.45 }} shadow={{ center: [-6, -3, 2], half: 64, depth: 420 }} t={t} />
+          <Tepian M={M} B={B} />
+          <JembatanGelagar M={M} B={B} lift={lift} grow={grow} open={open} />
+          {/* green land on the −x bank, the city on the +x bank */}
+          <Land M={M} x0={-1500} x1={-JEMB.bank.top} half={JEMB.half} kind="sawah" />
+          <Trees M={M} x0={-560} x1={-52} clear={9} n={1700} y={-0.06} skip={offPath} />
+          <Village M={M} x0={-230} x1={-110} zMin={46} />
+          <Land M={M} x0={JEMB.bank.top} x1={1500} half={JEMB.half} kind="kota" verge={7} />
+          <Buildings M={M} x0={66} x1={400} zMin={17} spread={170} n={84} tall={48} />
+          <Trees M={M} x0={52} x1={380} clear={8} n={260} row reach={150} seed={83} y={-0.06} />
+          <Hills M={M} volcano={[1250, -260]} />
+          {tx > -130 ? (
+            <Solid id="truk" kind="prop" touch={["bentang"]}>
+              <group position={[tx, 0, JEMB.lane]} rotation={[0, Math.PI, 0]}><Truck M={M} cab={paints.cab} body={paints.body} dist={13 * t} /></group>
+            </Solid>
+          ) : null}
+          {t < T.lift + 1.0 ? CARS.map((c, i) => (
+            <group key={i} position={[c.x0 + c.v * t, 0, -JEMB.lane]}><Car M={M} paint={paints.cars[c.c]} dist={c.v * t} /></group>
+          )) : null}
+          <CameraRig shot={shot} near={0.4} far={3600} />
+          <Post shot={shot} frame={frame} aoRadius={0.6} hd={{ split: { shadow: [-0.006, 0.0, 0.012], highlight: [0.014, 0.006, -0.012] }, contrast: 0.3 }} />
+        </>
+      ) : null}
+    </Stage3D>
+  );
+};
+
+==== 19277 src/kits/infrastruktur/example/Menara.tsx
+// INFRASTRUKTUR test film — "Menara listrik setinggi itu kok nggak roboh?" (a lattice transmission tower: a TALL
+// subject in a portrait frame, and the ground-block cut under a structure that is not a road). No recorded voice: the
+// read is planned from the script, and every time below comes from it through `voice()`.
+// Structure as in Tol.tsx: script → anchors T → rig keys and events → overlay.
+
+import React, { useMemo } from "react";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { Vector3 } from "three";
+import { shotAt } from "../../../core/camera/director.ts";
+import { ease, remap } from "../../../core/motion/easing.ts";
+import { keys } from "../../../core/motion/track.ts";
+import { CameraRig, Post } from "../../../core/render/Post.tsx";
+import { Stage3D } from "../../../core/film/Stage3D.tsx";
+import { wideFov } from "../../../core/film/frame.ts";
+import { projector } from "../../../core/type/project.ts";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import { cameraWhooshes, useSoundPlan, type SoundCue } from "../../../core/sound/plan.ts";
+import { Outdoor, suasana } from "../outdoor.tsx";
+import { Hills, Seam, std, Trees, useSiteMats, Village } from "../site.tsx";
+import { Person } from "../kendaraan.tsx";
+import { MENARA, Menara as Tower, MenaraKabel, MenaraPondasi, MenaraSegitiga, MenaraTanah, menaraSegitiga, menaraW, useMenaraMats } from "../struktur/menara.tsx";
+import {
+  Captions, Header, LOAD, MONO, ORG, Pin, SLATE, Skin, SummaryCard, Tags, arrowSvg, dimSvg, dimValue, leaderChip, leaderSvg, summaryIn, useFonts, voice, win,
+  type Pt,
+} from "../skin.tsx";
+
+// ---- the script is the clock ----------------------------------------------------------------------------------------
+const SCRIPT = `Menara listrik setinggi ini, kok nggak roboh ditiup angin? Rangkanya segitiga semua. Kotak gampang miring,
+segitiga nggak bisa berubah bentuk. Kakinya melebar ke bawah, biar nggak terguling. Sekarang kita potong tanahnya.
+Tiap kaki ditanam di pondasi beton. Angin mendorong, satu sisi ditekan, sisi lain ditarik. Jadi kuncinya: segitiga,
+kaki lebar, dan pondasi.`;
+const S = voice(SCRIPT, null, { wps: 3 }); // a recorded voice: voice(SCRIPT, WORDS, { duration })
+const CAPS = S.caps();
+const T = {
+  tall: S.at("setinggi"), wind: S.at("ditiup"), tri: S.at("Rangkanya"), tri1: S.at("segitiga semua"), sq: S.at("Kotak"), rack: S.at("gampang miring"),
+  hold: S.at("segitiga nggak"), legs: S.at("Kakinya"), wide: S.at("melebar"), down: S.at("ke bawah"), cut: S.at("Sekarang"), sink: S.at("potong"),
+  found: S.at("Tiap kaki"), push: S.at("Angin mendorong"), tekan: S.at("satu sisi"), tarik: S.at("sisi lain"), sum: S.at("Jadi"),
+};
+export const MENARA_SECONDS = Math.round((S.end + 2.4) * 10) / 10;
+const SUM = T.sum + 0.5;
+
+const BEATS = [
+  { a: 0, kicker: "MENARA SUTET · TEGANGAN EKSTRA TINGGI", title: "Menara listrik kok *nggak roboh*?" },
+  { a: T.tri, kicker: "RANGKA BAJA", title: "Isinya *segitiga* semua" },
+  { a: T.sq, kicker: "KOTAK VS SEGITIGA", title: "Segitiga *nggak bisa* berubah bentuk" },
+  { a: T.legs, kicker: "KAKI MENARA", title: "Kakinya *melebar* ke bawah" },
+  { a: T.cut, kicker: "TANAH · DIPOTONG", title: "Kita *potong* tanahnya" },
+  { a: T.found, kicker: "PONDASI · TIAP KAKI", title: "Ditanam di *pondasi beton*" },
+  { a: T.push + 0.25, kicker: "SAAT ANGIN MENDORONG", title: "Satu sisi ditekan, satu *ditarik*" },
+];
+
+// ---- the site and its events -----------------------------------------------------------------------------------------
+const TX = -MENARA.half; // the hero tower's centre: its near legs stand on the cut plane x = 0
+const LINE = [TX + MENARA.span, TX, TX - MENARA.span, TX - 2 * MENARA.span, TX - 3 * MENARA.span, TX - 4 * MENARA.span, TX - 5 * MENARA.span].map((x) => ({ x, y: 0 }));
+const FAR_TOWERS = LINE.slice(2, 6).map((p) => ({ x: p.x, thick: Math.min(4.5, (20 * (270 - p.x)) / 3140) })); // ≈ 2 px wide from the drone
+const wireR = (x: number) => 0.065 * Math.max(1, 1 + (-x - 20) / 110); // wires thicken with distance for the same reason
+const ORANG: [number, number, number] = [-1.6, 0, -7.8];
+const DEPTH = 20;
+const SINK = { a: T.sink, b: T.sink + 1.3 }, BACK = { a: T.sum - 0.6, b: T.sum + 0.5 };
+const sinkAt = (t: number) => DEPTH * (ease.inOut(remap(t, SINK.a, SINK.b)) - ease.inOut(remap(t, BACK.a, BACK.b)));
+
+// camera: tx ty tz az el dist fov. Always on the +x side of the cut, looking back along the line; shots where the
+// lattice fills the frame are held still (two equal "hold" keys), the moves between them are fast.
+const SHOT = {
+  drone: [-40, 26, 0, 86, 7, 340, 34], tower: [TX, 22.3, 0, 74, -0.5, 242, 30], lattice: [-1.6, 10.8, 0, 84, 2, 50.2, 24], base: [-1, 7.25, 0, 80, 3, 104, 26],
+  pad: [0, -1.25, -5.14, 86, 5, 37.8, 20], section: [0, 1.4, 0, 83, 3, 79.5, 24], end: [-60, 24, 0, 80, 6, 330, 34],
+};
+const RIG = keys(
+  [0, ...SHOT.drone],
+  [T.wind - 0.3, ...SHOT.tower, "hold"], [T.tri - 0.3, ...SHOT.tower, "hold"],
+  [T.tri + 0.9, ...SHOT.lattice, "hold"], [T.legs - 0.2, ...SHOT.lattice, "hold"],
+  [T.legs + 0.9, ...SHOT.base, "hold"], [T.cut + 0.1, ...SHOT.base, "hold"],
+  [SINK.b, ...SHOT.pad, "hold"], [T.push + 0.2, ...SHOT.pad, "hold"],
+  [T.push + 1.1, ...SHOT.section, "hold"], [T.sum - 0.1, ...SHOT.section, "hold"],
+  [T.sum + 2.6, ...SHOT.end, "hold"], [MENARA_SECONDS, ...SHOT.end, "hold"],
+);
+
+// ---- sound: every cue from a time the picture already uses ----------------------------------------------------------
+const PART_T = [SINK.b - 0.3, SINK.b + 0.25, SINK.b + 0.8], DEPTH_T = SINK.b + 1.35, FORCE_T = T.push + 1.0;
+const SOUND_CUES: SoundCue[] = [
+  ...cameraWhooshes(RIG, MENARA_SECONDS),
+  { t: T.tall + 0.3, kind: "pop" }, { t: T.wind + 0.15, kind: "whoosh", g: -4, pan: -0.5 },
+  { t: T.tri1 + 0.1, kind: "pop", f: 620 }, { t: T.sq - 0.2, kind: "slide" }, { t: T.rack + 0.5, kind: "impact-soft", g: -5 },
+  { t: T.hold + 0.3, kind: "click" }, { t: T.hold + 0.75, kind: "ding", g: -4 },
+  { t: T.wide, kind: "pop" }, { t: T.down, kind: "pop", f: 420 },
+  { t: T.cut + 0.2, kind: "blade", dur: 0.5 }, { t: SINK.a + 0.1, kind: "boom", g: -3 }, { t: SINK.b - 0.6, kind: "riser", dur: 0.6, g: -10 }, { t: SINK.b, kind: "thump", g: -2 },
+  ...PART_T.map((t): SoundCue => ({ t, kind: "pop", g: -2 })), { t: DEPTH_T, kind: "click", g: -3 },
+  { t: FORCE_T + 0.1, kind: "whoosh", g: -5, pan: -0.5 }, { t: T.tekan + 0.45, kind: "pop", f: 420 }, { t: T.tarik, kind: "pop", f: 640 },
+  { t: BACK.a + 0.2, kind: "slide", dur: 0.9, g: -3 }, { t: BACK.b, kind: "thump", g: -4 },
+  { t: SUM, kind: "thump" }, ...[0, 1, 2].map((i): SoundCue => ({ t: SUM + 0.25 + i * 0.35, kind: "click", g: -2 })),
+];
+const SOUND = {
+  duration: MENARA_SECONDS, place: "alam" as const, cues: SOUND_CUES,
+  music: [{ t: 0, mood: "penasaran" as const }, { t: T.sq, mood: "tegang" as const }, { t: T.cut, mood: "kagum" as const }, { t: SUM, mood: "hangat" as const }],
+};
+
+const FACE = 0.05; // a hair in front of the cut, for points drawn on it
+const D2R = Math.PI / 180;
+
+/** ILUSTRASI: a square frame racks when pushed sideways, a triangle cannot change shape. */
+const Rangka: React.FC<{ t: number }> = ({ t }) => {
+  const o = win(t, T.sq - 0.25, T.legs - 0.3, 0.3);
+  if (o <= 0.01) return null;
+  const phi = 26 * D2R * ease.inOut(remap(t, T.rack - 0.05, T.rack + 0.75)), L = 170;
+  const bl: Pt = [250, 1190], br: Pt = [420, 1190], tl: Pt = [bl[0] + L * Math.sin(phi), bl[1] - L * Math.cos(phi)], tr: Pt = [br[0] + L * Math.sin(phi), br[1] - L * Math.cos(phi)];
+  const tau = t - T.hold - 0.3, shake = tau > 0 ? 5 * Math.exp(-7 * tau) * Math.sin(34 * tau) : 0;
+  const a: Pt = [620, 1190], b: Pt = [820, 1190], c: Pt = [720 + shake, 1020];
+  const held = ease.out(remap(t, T.hold + 0.3, T.hold + 0.7));
+  const bar = (p: Pt, q: Pt, col = "#fff") => <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke={col} strokeWidth={9} strokeLinecap="round" />;
+  const pin = (p: Pt, k: number) => <circle key={k} cx={p[0]} cy={p[1]} r={9} fill={SLATE} stroke="#fff" strokeWidth={4} />;
+  const label = (x: number, text: string, k: number) => <text x={x} y={1246} textAnchor="middle" fontFamily={MONO} fontWeight={700} fontSize={22} letterSpacing="0.08em" fill="#fff" opacity={k}>{text}</text>;
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, opacity: o, transform: `translateY(${(1 - ease.out(remap(t, T.sq - 0.25, T.sq + 0.1))) * 18}px)` }}>
+      <rect x={64} y={880} width={866} height={392} rx={16} fill={SLATE} />
+      <rect x={64} y={880} width={8} height={392} fill={ORG} />
+      <text x={98} y={926} fontFamily={MONO} fontWeight={700} fontSize={20} letterSpacing="0.12em" fill={ORG}>DIDORONG DARI SAMPING</text>
+      <line x1={215} y1={1203} x2={500} y2={1203} stroke="rgba(255,255,255,0.45)" strokeWidth={3} />
+      <line x1={585} y1={1203} x2={855} y2={1203} stroke="rgba(255,255,255,0.45)" strokeWidth={3} />
+      {bar(bl, tl)}{bar(tl, tr)}{bar(tr, br)}{[bl, br, tl, tr].map(pin)}
+      {bar(a, c, held > 0.5 ? ORG : "#fff")}{bar(c, b, held > 0.5 ? ORG : "#fff")}{bar(a, b, held > 0.5 ? ORG : "#fff")}{[a, b, c].map(pin)}
+      {arrowSvg("sq", [tl[0] - 138, tl[1] + 4], [tl[0] - 18, tl[1] + 4], ease.out(remap(t, T.sq + 0.1, T.sq + 0.35)), ease.out(remap(t, T.sq + 0.1, T.sq + 0.45)), LOAD, 9)}
+      {arrowSvg("tri", [c[0] - 152, c[1] + 6], [c[0] - 20, c[1] + 6], ease.out(remap(t, T.hold, T.hold + 0.25)), ease.out(remap(t, T.hold, T.hold + 0.35)), LOAD, 9)}
+      {label(360, "KOTAK: MIRING", ease.out(remap(t, T.rack + 0.5, T.rack + 0.8)))}
+      {label(720, "SEGITIGA: TETAP", held)}
+    </svg>
+  );
+};
+
+export const Menara: React.FC = () => {
+  useSoundPlan(SOUND);
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ready = useFonts();
+  const M = useSiteMats();
+  const mats = useMenaraMats();
+  const shirt = useMemo(() => std("#2f66c4", { rough: 0.6 }), []);
+  useMemo(() => M.sawah.map?.offset.set(0.37, 0.21), [M]); // which plots of the rice-field tile lie in front of the tower
+
+  const s0 = shotAt(RIG, t, { aperture: 0, maxBlur: 0, exposure: 1.0 });
+  const shot = width > height ? { ...s0, fov: wideFov(s0.fov) } : s0;
+  // the hero's members stay about 2 px wide at preview size whatever the shot (tagged "ukuran batang diperbesar")
+  const pxm = 1920 / (2 * Math.hypot(shot.pos[0] - TX, shot.pos[1] - 26, shot.pos[2]) * Math.tan((s0.fov * D2R) / 2));
+  const thick = Math.min(2.4, Math.max(1, 20 / pxm));
+  const sink = sinkAt(t), sum = summaryIn(t, SUM);
+  const triK = ease.inOut(remap(t, T.tri1 - 0.15, T.tri1 + 0.45)) * (1 - ease.inOut(remap(t, T.legs - 0.35, T.legs + 0.1)));
+
+  return (
+    <Stage3D
+      background="#9cc3e6"
+      overlay={(_k, lay) => {
+        const proj = projector(shot, lay.w, lay.h);
+        const P = (x: number, y: number, z: number): Pt => proj(new Vector3(x, y, z));
+        // the hook: how tall, and what pushes it
+        const tallO = win(t, T.tall + 0.2, T.tri - 0.3, 0.3), hA = P(TX, 0, -10), hB = P(TX, MENARA.H, -10);
+        const windO = win(t, T.wind, T.tri - 0.3, 0.25);
+        // the lattice: one triangle
+        const tri = menaraSegitiga(1).map((p) => P(TX + p.x + 0.2, p.y, p.z)), triO = triK * win(t, T.tri1, T.sq - 0.2, 0.3);
+        // the base
+        const baseO = win(t, T.wide, T.cut - 0.05, 0.3), y2 = MENARA.levels[2], w2 = menaraW(y2);
+        const bA = P(1.2, 0.02, MENARA.half), bB = P(1.2, 0.02, -MENARA.half), uA = P(TX + w2 + 0.3, y2, w2), uB = P(TX + w2 + 0.3, y2, -w2);
+        // the section of one foundation: chips left, the depth bracket right
+        const ZC = -MENARA.half, F = MENARA.found, partsOut = 1 - ease.in(remap(t, T.push - 0.1, T.push + 0.2));
+        const parts = [
+          { text: "KAKI BAJA", a: PART_T[0], to: P(FACE, 1.0, ZC + 0.3), q: null as Pt[] | null },
+          { text: "KOLOM BETON", a: PART_T[1], to: P(FACE, -1.2, ZC + 0.3), q: [P(FACE, MENARA.cap, ZC + F.col / 2), P(FACE, MENARA.cap, ZC - F.col / 2), P(FACE, F.yPad, ZC - F.col / 2), P(FACE, F.yPad, ZC + F.col / 2)] },
+          { text: "TELAPAK BETON", a: PART_T[2], to: P(FACE, (F.yPad + F.yBot) / 2, ZC + 1.25), q: [P(FACE, F.yPad, ZC + F.pad / 2), P(FACE, F.yPad, ZC - F.pad / 2), P(FACE, F.yBot, ZC - F.pad / 2), P(FACE, F.yBot, ZC + F.pad / 2)] },
+        ];
+        const ZB = ZC - 2.57, dA = P(FACE, 0, ZB), dB = P(FACE, F.yBot, ZB), depthO = win(t, DEPTH_T, T.push + 0.3, 0.3) * partsOut;
+        // the forces on the wide section
+        const forceO = win(t, FORCE_T, T.sum - 0.3, 0.3);
+        const tekanK = ease.out(remap(t, T.tekan + 0.45, T.tekan + 0.85)), tarikK = ease.out(remap(t, T.tarik, T.tarik + 0.4));
+        return (
+          <Skin>
+            <Header beats={BEATS} t={t} lay={lay} hide={sum} />
+            <Tags t={t} lay={lay} hide={sum} tags={[
+              { text: "ILUSTRASI", a: 0.5, b: MENARA_SECONDS + 1, accent: true },
+              { text: "SUTET = saluran udara tegangan ekstra tinggi", a: 0.5, b: T.tri - 0.2 },
+              { text: "ukuran batang diperbesar", a: T.tri + 0.3, b: T.cut + 0.2 },
+              { text: "pondasi contoh · tiap tanah beda", a: SINK.b, b: T.push + 0.2 },
+              { text: "arah gaya disederhanakan", a: FORCE_T, b: T.sum - 0.2 },
+            ]} />
+            <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {dimSvg("tinggi", hA, hB, tallO, ease.out(remap(t, T.tall + 0.2, T.tall + 0.9)))}
+              {[44, 33, 21].map((y, i) => arrowSvg(`w${i}`, P(TX, y, 20), P(TX, y, i === 2 ? 5 : 9), windO, ease.out(remap(t, T.wind + i * 0.12, T.wind + 0.45 + i * 0.12)), LOAD, 9))}
+              {triO > 0.01 ? <polygon points={tri.map((p) => p.join(",")).join(" ")} fill={ORG} opacity={0.26 * triO} /> : null}
+              {leaderSvg("SEGITIGA", P(TX + menaraW(14) + 0.2, 14.2, 1.7), triO, ease.out(remap(t, T.tri1, T.tri1 + 0.4)))}
+              {[-1, 1].map((s) => arrowSvg(`leg${s}`, P(TX + menaraW(13.5), 13.5, s * (menaraW(13.5) + 1)), P(TX + menaraW(2.6), 2.6, s * (menaraW(2.6) + 1)), baseO, ease.out(remap(t, T.wide, T.wide + 0.6)), "#fff", 7))}
+              {dimSvg("atas", uA, uB, baseO, ease.out(remap(t, T.wide + 0.1, T.wide + 0.5)))}
+              {dimSvg("bawah", bA, bB, baseO, ease.out(remap(t, T.down, T.down + 0.5)))}
+              {parts.map((p) => {
+                const o = win(t, p.a, T.push + 0.3, 0.3) * partsOut;
+                if (o <= 0.01) return null;
+                const flash = win(t, p.a - 0.05, p.a + 1.1, 0.3) * 0.34;
+                return (
+                  <g key={p.text}>
+                    {p.q && flash > 0.01 ? <polygon points={p.q.map((x) => x.join(",")).join(" ")} fill={ORG} opacity={flash * o} /> : null}
+                    {leaderSvg(p.text, p.to, o, ease.out(remap(t, p.a, p.a + 0.35)))}
+                  </g>
+                );
+              })}
+              {dimSvg("dalam", dA, dB, depthO, ease.out(remap(t, DEPTH_T, DEPTH_T + 0.4)))}
+              {[6.6, 4.8].map((y, i) => arrowSvg(`f${i}`, P(FACE, y, 8.3), P(FACE, y, menaraW(y) + 0.5), forceO, ease.out(remap(t, FORCE_T + i * 0.12, FORCE_T + 0.4 + i * 0.12)), LOAD, 9))}
+              {arrowSvg("tekan", P(FACE, 0.3, -MENARA.half), P(FACE, -2.3, -MENARA.half), forceO, tekanK, LOAD, 12)}
+              {arrowSvg("tarik", P(FACE, -2.3, MENARA.half), P(FACE, 0.3, MENARA.half), forceO, tarikK, LOAD, 12)}
+            </svg>
+            {dimValue("tinggi", hA, hB, "puluhan meter", tallO * ease.out(remap(t, T.tall + 0.6, T.tall + 0.9)), "right")}
+            <Pin text="ANGIN" p={P(TX, 47.5, 16.5)} o={windO * ease.out(remap(t, T.wind + 0.1, T.wind + 0.4))} />
+            {leaderChip("SEGITIGA", P(TX + menaraW(14) + 0.2, 14.2, 1.7)[1], triO, ease.out(remap(t, T.tri1, T.tri1 + 0.3)))}
+            <Rangka t={t} />
+            {dimValue("atas", uA, uB, "ramping", baseO * ease.out(remap(t, T.wide + 0.3, T.wide + 0.6)), "above")}
+            {dimValue("bawah", bA, bB, "lebar", baseO * ease.out(remap(t, T.down + 0.2, T.down + 0.5)), "above")}
+            <Pin text="ORANG" p={P(ORANG[0], 2.0, ORANG[2])} o={win(t, T.legs + 1.0, T.cut + 0.1)} />
+            {parts.map((p) => leaderChip(p.text, p.to[1], win(t, p.a, T.push + 0.3, 0.3) * partsOut, ease.out(remap(t, p.a, p.a + 0.3))))}
+            {dimValue("dalam", dA, dB, "beda tiap tanah", depthO * ease.out(remap(t, DEPTH_T + 0.2, DEPTH_T + 0.5)))}
+            <Pin text="ANGIN" p={P(FACE, 7.5, 6.6)} o={forceO * ease.out(remap(t, FORCE_T + 0.1, FORCE_T + 0.4))} />
+            <Pin text="DITEKAN" p={P(FACE, -3.75, -MENARA.half)} o={forceO * tekanK} />
+            <Pin text="DITARIK" p={P(FACE, -3.75, MENARA.half)} o={forceO * tarikK} />
+            <SummaryCard t={t} at={SUM} lay={lay} title="MENARA LISTRIK: KENAPA NGGAK ROBOH"
+              source="Bentuk, ukuran menara dan pondasi: ilustrasi · tiap jalur dan tanah beda"
+              lines={[["Rangka segitiga", "bentuknya nggak bisa berubah"], ["Kaki melebar", "susah terguling"], ["Pondasi beton tiap kaki", "menahan tekan dan tarik"]]} />
+            <Captions caps={CAPS} t={t} lay={lay} />
+          </Skin>
+        );
+      }}
+    >
+      {ready ? (
+        <>
+          <Outdoor look={{ ...suasana("pagi"), sunAz: 52, sunEl: 46, hazeNear: 160, hazeFar: 2600 }} shadow={{ center: [-20, 0, -10], half: 115, depth: 520 }} t={t} />
+          {/* far block: keeps the cut */}
+          <MenaraTanah M={M} x0={-1500} x1={0} plotX={TX} />
+          <MenaraPondasi M={M} mats={mats} x={TX} clip={[-1e6, 0.02]} stub />
+          <Solid id="menara" kind="set"><group position={[TX, 0, 0]}><Tower mats={mats} thick={thick} /><MenaraSegitiga mats={mats} panel={1} k={triK} thick={thick} /></group></Solid>
+          {FAR_TOWERS.map((p) => <group key={p.x} position={[p.x, 0, 0]}><Tower mats={mats} thick={p.thick} /></group>)}
+          <MenaraKabel mats={mats} towers={LINE} r={wireR} />
+          <Solid id="orang" kind="prop"><group position={ORANG}><Person M={M} shirt={shirt} /></group></Solid>
+          <Trees M={M} x0={-900} x1={-14} clear={26} n={2400} row={false} y={MENARA.field} />
+          <group position={[0, MENARA.field, 0]}>
+            <Village M={M} x0={-250} x1={-130} zMin={62} /><Village M={M} x0={-560} x1={-430} zMin={70} seed={57} n={12} />
+          </group>
+          <Hills M={M} volcano={[-1750, -430]} />
+          {/* near block: sinks away on the cut, comes back before the last shot */}
+          <group position={[0, -sink, 0]} visible={sink < DEPTH - 0.01}>
+            <MenaraTanah M={M} x0={0} x1={380} plotX={TX} />
+            <MenaraPondasi M={M} mats={mats} x={TX} clip={[0.02, 1e6]} />
+            <Trees M={M} x0={14} x1={360} clear={26} n={700} row={false} seed={71} y={MENARA.field} />
+          </group>
+          <Seam M={M} z0={-MENARA.plot.z - 1.2} z1={MENARA.plot.z + 1.2} k={ease.inOut(remap(t, T.cut + 0.1, T.cut + 0.6))} o={Math.min(ease.out(remap(t, T.cut + 0.1, T.cut + 0.5)), 1 - remap(t, SINK.b + 0.1, SINK.b + 0.8))} />
+          <CameraRig shot={shot} near={0.4} far={3600} />
+          <Post shot={shot} frame={frame} aoRadius={0.6} hd={{ split: { shadow: [-0.006, 0.0, 0.012], highlight: [0.014, 0.006, -0.012] }, contrast: 0.3 }} />
+        </>
+      ) : null}
+    </Stage3D>
+  );
+};
+
+==== 17988 src/kits/infrastruktur/example/Rel.tsx
+// INFRASTRUKTUR example — "Rel kereta kok ada celahnya?" (jointed rail: the gap is room for the steel to grow).
+// A planned read (no recording yet): every time below comes from the script through `voice()`, so the film follows
+// whatever narration replaces it. Structure as in Tol.tsx: script → anchors T → rig keys and events → overlay.
+// Not about the ballast: the bed is only the place the track lies on.
+
+import React, { useMemo } from "react";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { Color, Vector3 } from "three";
+import { shotAt } from "../../../core/camera/director.ts";
+import { clamp, ease, remap } from "../../../core/motion/easing.ts";
+import { keys } from "../../../core/motion/track.ts";
+import { CameraRig, Post, type Shot } from "../../../core/render/Post.tsx";
+import { Stage3D } from "../../../core/film/Stage3D.tsx";
+import { wideFov } from "../../../core/film/frame.ts";
+import { projector } from "../../../core/type/project.ts";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import { cameraWhooshes, useSoundPlan, type SoundCue } from "../../../core/sound/plan.ts";
+import { Outdoor, suasana } from "../outdoor.tsx";
+import { Hills, Land, std, Trees, useSiteMats, Village } from "../site.tsx";
+import { Bantalan, Kereta, KERETA, REL, RelBed, RelLurus, RelSambung, Sambungan, sleeperXs, SunBias, tekuk, type Pose } from "../struktur/rel.tsx";
+import { useRelMats } from "../struktur/rel.tsx";
+import {
+  Captions, Header, LOAD, NumberCard, ORG, Pin, Skin, SummaryCard, Tags, arrowSvg, dimSvg, dimValue, leaderChip, leaderSvg, summaryIn, useFonts, voice, win, type Pt,
+} from "../skin.tsx";
+
+// ---- the script is the clock ----------------------------------------------------------------------------------------
+const SCRIPT = `Rel kereta kok ada celahnya? Jeg-jeg, jeg-jeg. Itu bunyi roda lewat sambungan. Ujung relnya sengaja nggak
+rapat. Soalnya baja memuai kalau panas: rel dua puluh lima meter bisa tambah panjang sembilan mili. Tanpa celah, rel
+saling dorong sampai bengkok. Sambungannya dijepit dua pelat baja dan baut. Jadi celah itu ruang buat rel memuai.`;
+const S = voice(SCRIPT, null); // recorded later: voice(SCRIPT, REL_VO, { duration: REL_VO_SECONDS })
+const CAPS = S.caps();
+const T = {
+  jeg: S.at("Jeg-jeg"), bunyi: S.at("Itu bunyi"), gap: S.at("Ujung relnya"), heat: S.at("Soalnya"), grow: S.at("rel dua puluh"),
+  nine: S.at("sembilan mili"), no: S.at("Tanpa celah"), push: S.at("rel saling dorong"), bend: S.at("sampai bengkok"),
+  plate: S.at("Sambungannya"), bolt: S.at("dan baut"), sum: S.at("Jadi celah"),
+};
+export const REL_SECONDS = Math.round((S.end + 1.7) * 10) / 10;
+const SUM = T.sum + 0.35;
+
+const BEATS = [
+  { a: 0, kicker: "JALUR KERETA · LINTAS SAWAH", title: "Rel kereta kok ada *celahnya*?" },
+  { a: T.bunyi, kicker: "JEG-JEG · JEG-JEG", title: "Bunyi roda lewat *sambungan*" },
+  { a: T.gap, kicker: "SAMBUNGAN REL · DARI DEKAT", title: "Ujung rel sengaja *nggak rapat*" },
+  { a: T.heat, kicker: "MATAHARI · REL PANAS", title: "Baja *memuai* kalau panas" },
+  { a: T.no, kicker: "KALAU TANPA CELAH", title: "Rel saling dorong sampai *bengkok*" },
+  { a: T.plate + 0.25, kicker: "DETAIL · PELAT SAMBUNG", title: "Dijepit *dua pelat* dan baut" },
+];
+
+// ---- the site and its events -----------------------------------------------------------------------------------------
+const RZ = REL.railZ, YT = REL.y.rail, YF = REL.y.foot;
+const FAR = 1500, X1 = 420, NEAR0 = -49.8, NEAR1 = 60; // real sleepers between NEAR0 and NEAR1, painted beyond
+const HALF = 12.5; // the stretch around the joint whose rails can grow and bend
+// the train: a steady 36 km/h toward +x; its last coach clears the joint just after "Ujung relnya…"
+const V = 10, TAIL = T.gap + 0.35;
+const frontX = (t: number) => V * (t - TAIL) + KERETA.length;
+const CROSS = KERETA.axles.map((d) => TAIL - (KERETA.length - d) / V).filter((t) => t > 0.15); // each axle on the joint: "jeg"
+// the joint: open → nearly shut as the rail warms → shut ("tanpa celah") → open again for the detail
+const G0 = REL.gap, G_HOT = 0.005, G_SHUT = 0.0008;
+const GROW = { a: T.grow + 0.3, b: T.nine + 0.5 };
+const BACK = { a: T.plate + 0.15, b: T.plate + 0.85 }; // everything returns to the cold, straight track
+const gapAt = (t: number) => G0 - (G0 - G_HOT) * ease.inOut(remap(t, GROW.a, GROW.b)) - (G_HOT - G_SHUT) * ease.inOut(remap(t, T.no, T.no + 0.5)) + (G0 - G_SHUT) * ease.inOut(remap(t, BACK.a, BACK.b));
+const heatAt = (t: number) => ease.inOut(remap(t, T.heat + 0.2, T.grow + 0.6)) - ease.inOut(remap(t, BACK.a, BACK.b));
+const BK = { x: -5, half: 4.5, a: 0.45 }; // the buckle (ILUSTRASI): centre, half length, sideways bow in metres
+const buckleAt = (t: number) => BK.a * (ease.inOut(remap(t, T.bend + 0.2, T.bend + 0.95)) - ease.inOut(remap(t, BACK.a, BACK.b)));
+// the detail: the outer fish plate rises a little, then slides off toward the camera with its bolts; back for the verdict
+const liftAt = (t: number) => 0.05 * (ease.inOut(remap(t, T.plate + 0.9, T.plate + 1.2)) - ease.inOut(remap(t, T.sum + 0.7, T.sum + 1.0)));
+const outAt = (t: number) => 0.4 * (ease.inOut(remap(t, T.plate + 1.1, T.plate + 1.8)) - ease.inOut(remap(t, T.sum + 0.1, T.sum + 0.8)));
+const DET = { a: T.plate + 1.8, bolt: Math.max(T.bolt - 0.3, T.plate + 2.1), b: T.sum + 0.05 }; // chips of the detail
+const STEEL = new Color("#9a9fa3"), ACCENT = new Color(ORG);
+
+// camera: tx ty tz az el dist fov. The first two keys ride with the train: `follow` carries the rig along at the
+// train's speed and lets it go (speed blended in and out, so the camera never reverses); from K3 on, world = rig.
+const FW = { a: 0.3, b: 1.3, c: T.jeg, d: T.bunyi + 0.5 };
+const sInt = (u: number) => { const x = clamp(u); return x * x * x - (x * x * x * x) / 2; }; // ∫ smoothstep
+const ride = (t: number) => (FW.b - FW.a) * sInt((t - FW.a) / (FW.b - FW.a)) + clamp(t, FW.b, FW.c) - FW.b + (FW.d - FW.c) * (clamp((t - FW.c) / (FW.d - FW.c)) - sInt((t - FW.c) / (FW.d - FW.c)));
+const follow = (t: number) => V * (ride(t) - ride(99));
+const K1 = 2.0, K3 = FW.d;
+const PASS = [0, 0.55, 0.3, 22, 7, 17, 30]; // beside the track: wheels over the joint
+const JOINT = [0, 0.2, RZ, 12, 52, 4.1, 22]; // the joint from above the shoulder, 0.9 m across the frame
+const DOWN = [-1.5, 0.1, 0, 85, 27, 18, 30]; // down the track over the buckle
+const PLATE = [-0.13, 0.16, RZ + 0.16, 6, 48, 4.0, 22];
+const RIG = keys(
+  [0, 0, 2, 0, 80, 16, 80, 34],
+  [K1, -8, 1.6, 0, 55, 9, 36, 30],
+  [K3, ...PASS, "hold"],
+  [T.gap - 0.1, ...PASS, "hold"], // held: only the train moves
+  [T.gap + 0.95, ...JOINT, "hold"],
+  [T.push + 0.55, ...JOINT, "hold"], // held through the naming, the growing and the push: thin parts, still camera
+  [T.bend + 0.3, ...DOWN, "hold"],
+  [T.plate + 0.25, ...DOWN, "hold"],
+  [T.plate + 1.0, ...PLATE, "hold"],
+  [T.sum + 0.35, ...PLATE, "hold"],
+  [T.sum + 2.6, -14, 1, 0, 84, 16, 34, 30],
+  [REL_SECONDS, -16, 1, 0, 86, 15, 37, 30],
+);
+
+// ---- sound: every cue from a time the picture already uses ----------------------------------------------------------
+const SOUND_CUES: SoundCue[] = [
+  ...cameraWhooshes(RIG, REL_SECONDS),
+  { t: 0.8, kind: "whoosh", g: -8, pan: -0.4, dur: 1.6 },
+  ...CROSS.filter((t) => t < T.gap + 0.5).map((t): SoundCue => ({ t, kind: "thump", g: t > K3 - 0.6 ? -4 : -11, pan: 0.1, prompt: "single steel train wheel clacking over a rail joint, close" })),
+  { t: T.bunyi + 0.35, kind: "pop" },
+  { t: T.gap + 1.05, kind: "pop" }, { t: T.gap + 1.5, kind: "click", g: -3 },
+  { t: T.heat + 0.3, kind: "riser", dur: T.grow - T.heat, g: -12 },
+  { t: T.grow - 0.2, kind: "slide" }, ...Array.from({ length: 9 }, (_, i): SoundCue => ({ t: GROW.a + ((GROW.b - GROW.a) * (i + 1)) / 9, kind: "tick", g: -6 })), { t: GROW.b + 0.05, kind: "ding" },
+  { t: T.no + 0.5, kind: "impact-soft", g: -4 }, { t: T.push, kind: "riser", dur: T.bend + 0.3 - T.push, g: -6 }, { t: T.bend + 0.45, kind: "impact-hard", g: -3 }, { t: T.bend + 1.2, kind: "pop", f: 420 },
+  { t: T.plate + 1.5, kind: "slide", dur: 0.7 }, { t: DET.a + 0.05, kind: "pop" }, { t: DET.a + 0.3, kind: "pop", f: 520 }, { t: DET.bolt + 0.05, kind: "pop", f: 620 },
+  { t: T.sum + 0.5, kind: "slide", dur: 0.7, g: -3 }, { t: T.sum + 1.0, kind: "click" },
+  { t: SUM, kind: "thump" }, ...[0, 1, 2, 3].map((i): SoundCue => ({ t: SUM + 0.25 + i * 0.35, kind: "click", g: -2 })),
+];
+const SOUND = {
+  duration: REL_SECONDS, place: "alam" as const, cues: SOUND_CUES,
+  music: [{ t: 0, mood: "penasaran" as const }, { t: T.heat, mood: "tegang" as const }, { t: T.plate, mood: "kagum" as const }, { t: SUM, mood: "hangat" as const }],
+};
+
+const STATIC_XS = [...sleeperXs(NEAR0, -HALF), ...sleeperXs(HALF, NEAR1)];
+const JOINTS = [-150, -125, -100, -75, -50, -25, 25, 50, 75, 100, 125, 150]; // the other joints of the 25 m rails
+
+export const Rel: React.FC = () => {
+  useSoundPlan(SOUND);
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ready = useFonts();
+  const M = useSiteMats();
+  const R = useRelMats();
+  const boltMat = useMemo(() => std("#9a9fa3", { rough: 0.45, metal: 0.6 }), []);
+  const paint = useMemo(() => ({ loco: std("#1f6a73", { rough: 0.42 }), band: std("#e9e0c9", { rough: 0.6 }), coach: std("#edeae0", { rough: 0.5 }), roof: std("#8a9095", { rough: 0.7 }) }), []);
+
+  const dx = follow(t);
+  const s0 = shotAt(RIG, t, { aperture: 0, maxBlur: 0, exposure: 1.0 });
+  const close = 1 - ease.inOut(remap(s0.focus, 14, 30));
+  const s1: Shot = { ...s0, pos: [s0.pos[0] + dx, s0.pos[1], s0.pos[2]], target: [s0.target[0] + dx, s0.target[1], s0.target[2]], aperture: 0.0003 * close, maxBlur: 0.003 * close };
+  const shot = width > height ? { ...s1, fov: wideFov(s1.fov) } : s1;
+  // the sun's shadow box follows the shot: ±115 m from the air, ±10 m (5 mm texels) on the joint
+  const box = clamp(s0.focus * 1.7 + 3, 10, 115), texel = (2 * box) / 4096, depth = Math.max(90, box * 4.5);
+
+  const gap = gapAt(t), heat = heatAt(t), bow = buckleAt(t), lift = liftAt(t), out = outAt(t), fx = frontX(t);
+  const pose: Pose = (x) => tekuk(x, bow, BK.x, BK.half);
+  R.rail.emissiveIntensity = 0.075 * heat;
+  R.railTop.emissiveIntensity = 0.06 * heat;
+  // the bolts of the plate that comes off turn to the accent colour for the detail, and back
+  const hi = ease.inOut(remap(t, T.plate + 0.6, T.plate + 1.1)) - ease.inOut(remap(t, T.sum + 0.8, T.sum + 1.3));
+  boltMat.color.lerpColors(STEEL, ACCENT, hi); boltMat.emissive.copy(ACCENT); boltMat.emissiveIntensity = 0.35 * hi;
+  const sum = summaryIn(t, SUM);
+
+  return (
+    <Stage3D
+      background="#9cc3e6"
+      overlay={(_k, lay) => {
+        const proj = projector(shot, lay.w, lay.h);
+        const P = (x: number, y: number, z: number): Pt => proj(new Vector3(x, y, z));
+        const up = (p: Pt, d: number): Pt => [p[0], p[1] - d];
+        // the joint seen from the side of the track
+        const passO = win(t, T.bunyi + 0.3, T.gap - 0.15), passP = P(0, YT, RZ);
+        // the gap: a chip in the left column, a dimension line over the rail head
+        const nameO = win(t, T.gap + 1.0, T.no - 0.2, 0.3), gp = P(0, YT - 0.044, RZ + 0.0352);
+        const eL = P(-gap / 2, YT, RZ - 0.035), eR = P(gap / 2, YT, RZ - 0.035), dL = up(eL, 44), dR = up(eR, 44);
+        const dimO = win(t, T.gap + 1.35, T.no - 0.2, 0.3), valO = win(t, T.gap + 1.5, T.grow - 0.2, 0.3);
+        // the rail growing: arrows toward the gap
+        const growO = win(t, GROW.a, T.no - 0.2, 0.3), growK = ease.out(remap(t, GROW.a, GROW.a + 0.5));
+        // no gap: the two sides push, the track bows out
+        const pushO = win(t, T.push - 0.15, T.push + 0.75, 0.25), pushK = ease.out(remap(t, T.push - 0.15, T.push + 0.3));
+        const bowO = win(t, T.bend + 0.9, BACK.a + 0.1, 0.25);
+        // the detail: the plate, a bolt, the gap behind them
+        const detA = DET.a, detB = DET.b, boltA = DET.bolt;
+        const plateP = P(-0.238, YF + lift + 0.07, RZ + out + 0.041), boltP = P(-0.19, YF + lift + REL.plate.boltY, RZ + out + 0.063), webP = P(0, YF + 0.072, RZ + 0.009);
+        const plateO = win(t, detA, detB), boltO = win(t, boltA, detB), webO = win(t, detA + 0.25, detB);
+        return (
+          <Skin>
+            <Header beats={BEATS} t={t} lay={lay} hide={sum} />
+            <Tags t={t} lay={lay} hide={sum} tags={[
+              { text: "ILUSTRASI", a: T.gap + 1.0, b: REL_SECONDS + 1, accent: true },
+              { text: "celah diperbesar", a: T.gap + 1.0, b: T.grow - 0.3 },
+              { text: "dipercepat · celah diperbesar", a: T.grow, b: T.no - 0.3 },
+              { text: "skenario tanpa celah · bentuk disederhanakan", a: T.no + 0.3, b: BACK.a + 0.1 },
+              { text: "sambungan contoh · celah diperbesar", a: T.plate + 1.0, b: T.sum - 0.1 },
+            ]} />
+            <NumberCard t={t} a={T.grow - 0.25} b={T.no - 0.2} kicker="MUAI PANJANG · ΔL = α · L · ΔT" from={0} to={9} t0={GROW.a} t1={GROW.b} unit=" mm"
+              fmt={(v) => (v > 8.96 ? "±9" : v.toFixed(1).replace(".", ","))} sub="rel 25 m × naik 30 °C × 0,000012 /°C" source="α baja: OpenStax College Physics · rel standar 25 m: PD 10 PJKA" />
+            <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {leaderSvg("SAMBUNGAN REL", passP, passO, ease.out(remap(t, T.bunyi + 0.3, T.bunyi + 0.65)), passP[1] + 150)}
+              {leaderSvg("CELAH", gp, nameO, ease.out(remap(t, T.gap + 1.0, T.gap + 1.35)))}
+              {dimO > 0.01 ? (
+                <g opacity={dimO}>
+                  <line x1={eL[0]} y1={eL[1] - 6} x2={dL[0]} y2={dL[1]} stroke="#fff" strokeWidth={2} opacity={0.8} />
+                  <line x1={eR[0]} y1={eR[1] - 6} x2={dR[0]} y2={dR[1]} stroke="#fff" strokeWidth={2} opacity={0.8} />
+                </g>
+              ) : null}
+              {dimSvg("gap", dL, dR, dimO, ease.out(remap(t, T.gap + 1.35, T.gap + 1.7)))}
+              {[-1, 1].map((s) => arrowSvg(`grow${s}`, up(P(s * 0.31, YT, RZ - 0.035), 80), up(P(s * (gap / 2 + 0.05), YT, RZ - 0.035), 80), growO, growK, "#fff", 9))}
+              {[-1, 1].map((s) => arrowSvg(`push${s}`, up(P(s * 0.42, YT, RZ - 0.035), 86), up(P(s * 0.035, YT, RZ - 0.035), 86), pushO, pushK, LOAD, 15))}
+              {leaderSvg("PELAT SAMBUNG", plateP, plateO, ease.out(remap(t, detA, detA + 0.35)))}
+              {leaderSvg("BAUT", boltP, boltO, ease.out(remap(t, boltA, boltA + 0.35)), plateP[1] + 66)}
+              {leaderSvg("CELAH", webP, webO, ease.out(remap(t, detA + 0.25, detA + 0.6)))}
+            </svg>
+            {leaderChip("SAMBUNGAN REL", passP[1] + 150, passO, ease.out(remap(t, T.bunyi + 0.3, T.bunyi + 0.6)))}
+            {leaderChip("CELAH", gp[1], nameO, ease.out(remap(t, T.gap + 1.0, T.gap + 1.3)))}
+            {dimValue("gap", dL, dR, "beberapa mm", valO * ease.out(remap(t, T.gap + 1.5, T.gap + 1.8)), "right")}
+            <Pin text="REL BENGKOK" p={P(BK.x, 0.7, bow)} o={bowO} />
+            {leaderChip("PELAT SAMBUNG", plateP[1], plateO, ease.out(remap(t, detA, detA + 0.3)))}
+            {leaderChip("BAUT", plateP[1] + 66, boltO, ease.out(remap(t, boltA, boltA + 0.3)))}
+            {leaderChip("CELAH", webP[1], webO, ease.out(remap(t, detA + 0.25, detA + 0.55)))}
+            <SummaryCard t={t} at={SUM} lay={lay} title="REL KERETA: KENAPA ADA CELAH"
+              source="α baja 12 × 10⁻⁶ /°C: OpenStax College Physics · rel standar 25 m: PD 10 PJKA 1986 · pelat sambung: PM 60/2012 · gambar ilustrasi"
+              lines={[["Baja memuai", "makin panas, makin panjang"], ["Rel 25 m, naik 30 °C", "tambah ±9 mm"], ["Celah di sambungan", "ruang buat memuai"], ["Dua pelat sambung + baut", "menjepit ujung rel"]]} />
+            <Captions caps={CAPS} t={t} lay={lay} />
+          </Skin>
+        );
+      }}
+    >
+      {ready ? (
+        <>
+          <Outdoor look={{ ...suasana("pagi"), sunAz: 40, sunEl: 50, hazeNear: 140, hazeFar: 2300 }} shadow={{ center: [shot.target[0], 0, shot.target[2]], half: box, depth }} t={t} />
+          <SunBias normal={1.3 * texel} bias={(-3 * texel) / depth} />
+          {/* the bed: real sleepers near the joint, painted ones toward the horizon */}
+          <RelBed M={M} R={R} x0={-FAR} x1={NEAR0} painted />
+          <RelBed M={M} R={R} x0={NEAR0} x1={NEAR1} />
+          <RelBed M={M} R={R} x0={NEAR1} x1={X1} painted />
+          <Land M={M} x0={-FAR} x1={X1} half={REL.half.toe} y={REL.y.land} />
+          <Trees M={M} x0={-760} x1={X1 - 30} clear={24} row={false} n={2600} y={REL.y.land} />
+          <group position={[0, REL.y.land, 0]}>
+            <Village M={M} x0={-190} x1={-80} zMin={56} /><Village M={M} x0={-470} x1={-350} zMin={56} seed={57} n={12} />
+          </group>
+          <Hills M={M} />
+          {/* the track: straight rails outside the stretch, the jointed stretch, the other joints */}
+          {[1, -1].map((s) => (
+            <React.Fragment key={s}>
+              <RelLurus R={R} x0={-REL.rails} x1={-HALF} z={s * RZ} />
+              <RelLurus R={R} x0={HALF} x1={REL.rails} z={s * RZ} />
+              {JOINTS.map((x) => <Sambungan key={x} R={R} x={x} z={s * RZ} />)}
+            </React.Fragment>
+          ))}
+          <Bantalan R={R} xs={STATIC_XS} />
+          <RelSambung R={R} half={HALF} gap={gap} pose={pose} poseKey={bow} />
+          <Sambungan R={R} x={0} z={-RZ} />
+          <Solid id="pelat" kind="prop"><Sambungan R={R} x={0} z={RZ} out={out} lift={lift} holes={gap} accent={boltMat} /></Solid>
+          {fx - KERETA.length < 130 ? <Solid id="kereta" kind="prop"><group position={[fx, YT, 0]}><Kereta M={M} R={R} paint={paint} dist={fx} /></group></Solid> : null}
+          <CameraRig shot={shot} near={0.4} far={3600} />
+          <Post shot={shot} frame={frame} aoRadius={0.6} hd={{ split: { shadow: [-0.006, 0.0, 0.012], highlight: [0.014, 0.006, -0.012] }, contrast: 0.3 }} />
+        </>
+      ) : null}
+    </Stage3D>
+  );
+};
+
+==== 20408 src/kits/infrastruktur/example/Tol.tsx
+// INFRASTRUKTUR example 1 — "Jalan tol kok nggak ambles?" (toll-road pavement; ground-block cut, layers, load wedge,
+// lifted panel). Narrated (ElevenLabs): every time below comes from the script through `voice()`, so the film follows
+// the reading. Copy the STRUCTURE (script → anchors T → rig keys and events → overlay), never the subject or numbers.
+
+import React, { useMemo } from "react";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { CanvasTexture, MeshStandardMaterial, SRGBColorSpace, Vector3 } from "three";
+import { shotAt } from "../../../core/camera/director.ts";
+import { ease, remap } from "../../../core/motion/easing.ts";
+import { keys } from "../../../core/motion/track.ts";
+import { CameraRig, Post, type Shot } from "../../../core/render/Post.tsx";
+import { Stage3D } from "../../../core/film/Stage3D.tsx";
+import { wideFov } from "../../../core/film/frame.ts";
+import { projector } from "../../../core/type/project.ts";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import { cameraWhooshes, useSoundPlan, type SoundCue } from "../../../core/sound/plan.ts";
+import { Outdoor, suasana } from "../outdoor.tsx";
+import { Hills, Land, Seam, std, Trees, useSiteMats, Village } from "../site.tsx";
+import { Car, Truck, TRUCK } from "../kendaraan.tsx";
+import { Gantry, Overpass, TOL, TolBlock, TolDowels } from "../struktur/tol.tsx";
+import {
+  Captions, Header, LOAD, NumberCard, ORG, Pin, SANS, Skin, SummaryCard, Tags, arrowSvg, chip, dimSvg, dimValue, leaderChip, leaderSvg, summaryIn,
+  useFonts, voice, win, type Pt,
+} from "../skin.tsx";
+import { CIRI } from "../ciri.ts";
+import { TOL_VO, TOL_VO_SECONDS } from "./tol.vo.ts";
+
+// ---- the script is the clock ----------------------------------------------------------------------------------------
+const SCRIPT = `Tiap hari ribuan truk lewat jalan tol, tapi jalannya nggak ambles. Padahal satu sumbu truk sepuluh ton,
+ngerusak jalan setara sepuluh ribu mobil. Rahasianya di bawah roda. Kita potong. Paling atas pelat beton, tebalnya
+sekitar tiga puluh senti. Di bawahnya beton kurus sepuluh senti, lalu batu pecah lima belas senti, baru tanah yang
+dipadatkan. Beban roda turun ke bawah, dan tiap lapis menyebarkannya makin lebar. Sampai di tanah, tekanannya tinggal
+sedikit. Pelatnya dipotong tiap lima meter, disambung batang baja, biar beban dibagi ke pelat sebelah. Jadi yang kuat
+bukan cuma betonnya, tapi semua lapisan di bawahnya.`;
+const S = voice(SCRIPT, TOL_VO, { duration: TOL_VO_SECONDS }); // no recording yet: voice(SCRIPT, null)
+const CAPS = S.caps();
+const T = {
+  load: S.at("Padahal"), num: S.at("ngerusak jalan"), line: S.at("Rahasianya"), cut: S.at("Kita potong"),
+  l1: S.at("Paling atas"), l2: S.at("Di bawahnya"), l3: S.at("lalu batu pecah"), l4: S.at("baru tanah"),
+  mech: S.at("Beban roda"), small: S.at("Sampai di tanah"), joint: S.at("Pelatnya dipotong"), five: S.at("tiap lima meter"),
+  dowel: S.at("disambung batang baja"), sum: S.at("Jadi yang kuat"),
+};
+export const TOL_SECONDS = Math.round((S.end + 2.4) * 10) / 10;
+const SUM = T.sum + 0.4;
+
+const BEATS = [
+  { a: 0, kicker: "JALAN TOL · LINTAS LUAR KOTA", title: "Jalan tol kok *nggak ambles*?" },
+  { a: T.load, kicker: "BEBAN SUMBU · TRUK VS MOBIL", title: "Satu sumbu, *10.000 kali*" },
+  { a: T.line, kicker: "PERKERASAN · DIPOTONG", title: "Rahasianya *di bawah roda*" },
+  { a: T.l1, kicker: "LAPIS 1 · PALING ATAS", title: "Pelat beton *±30 cm*" },
+  { a: T.l2, kicker: "LAPIS 2", title: "Beton kurus *10 cm*" },
+  { a: T.l3, kicker: "LAPIS 3", title: "Batu pecah *15 cm*" },
+  { a: T.l4, kicker: "LAPIS 4 · TANAH DASAR", title: "Tanah yang *dipadatkan*" },
+  { a: T.mech, kicker: "BEBAN RODA · TURUN", title: "Tiap lapis *menyebarkan* beban" },
+  { a: T.small, kicker: "SAMPAI DI TANAH", title: "Tekanannya *tinggal sedikit*" },
+  { a: T.joint, kicker: "SAMBUNGAN · TIAP ±5 M", title: "Pelatnya *disambung baja*" },
+];
+
+// ---- the site and its events -----------------------------------------------------------------------------------------
+const { half: HALF, y: Y, panel: PANEL } = TOL;
+const Z_T = -TOL.laneSlow, Z_C = -TOL.laneFast; // truck and car lanes, both toward +x
+const X_STOP = 0.9; // the truck's bumper at rest: its front tyre stands at the edge of the cut
+const WHEEL_Z = Z_T - TRUCK.wheelZ; // the front wheel the section looks at (screen right)
+const FAR = 1500;
+const V = 14, TS = T.cut - 0.3, TD = TS - 2.2; // cruise speed, stop time, brake start
+const cruise = (t: number) => X_STOP - (V * (TS - TD)) / 2 - V * (TD - t);
+const truckX = (t: number) => (t >= TS ? X_STOP : t >= TD ? X_STOP - (V * (TS - t) ** 2) / (2 * (TS - TD)) : cruise(t));
+const carX = (t: number) => cruise(t) - 1.2 + 3.5 * Math.max(0, t - (T.load + 2.3)) ** 2;
+const SINK = { a: T.cut + 0.35, b: T.cut + 1.6 };
+const sinkAt = (t: number) => 14 * ease.inOut(remap(t, SINK.a, SINK.b));
+const liftAt = (t: number) => 0.7 * (ease.inOut(remap(t, T.joint + 0.15, T.joint + 1.0)) - ease.inOut(remap(t, T.sum - 0.8, T.sum + 0.05)));
+const slideAt = (t: number) => 3.3 * (ease.inOut(remap(t, T.joint + 0.85, T.joint + 1.95)) - ease.inOut(remap(t, T.sum - 1.7, T.sum - 0.7)));
+
+// camera: tx ty tz az el dist fov. From the second key on, the keys are in the frame of the stopped truck; `follow`
+// slides the rig back along the road while the truck is still driving.
+const K1 = T.load * 0.55, SEC = SINK.b + 0.1;
+const RIG = keys(
+  [0, -70, 3, 0, 93, 11, 175, 34],
+  [K1, -46, 0, -2, 100, 24, 124, 32],
+  [T.load + 0.2, -3.6, 1.7, -5.5, 38, 10, 33, 30],
+  [T.line - 1.3, -3.4, 1.6, -5.5, 56, 9, 27, 30],
+  [T.line + 0.7, -1.5, 1.3, -6.8, 86, 7, 13.5, 30],
+  [T.cut + 0.2, 0, 0.6, -7.2, 90, 7, 10.5, 28],
+  [SEC, 0, -0.35, -7.9, 96, 3, 7.4, 20, "hold"],
+  [T.mech - 0.5, 0, -0.35, -7.9, 93, 3, 7.4, 20],
+  [T.mech + 1.0, 0, -0.9, -8.1, 90, 2, 13.6, 20, "hold"],
+  [T.joint - 0.3, 0, -0.9, -8.1, 88, 2, 13.6, 20],
+  [T.joint + 1.5, -3.3, 0, -5.3, 50, 37, 26, 28, "hold"],
+  [T.sum - 0.1, -3.3, 0, -5.3, 50, 37, 26, 28, "hold"], // held still: the panel is the only thing that moves
+  [T.sum + 2.3, -12, 1.5, -5.2, 80, 16, 36, 30],
+  [TOL_SECONDS, -14, 1.5, -5.4, 84, 14, 40, 30],
+);
+const follow = (t: number) => ease.inOut(remap(t, K1, T.load + 0.2)) * (truckX(t) - X_STOP);
+
+// background traffic of the opening: past the cut and out of frame before the ground opens
+type Traffic = { truck?: boolean; z: number; dir: 1 | -1; x0: number; v: number; c: number };
+const TRAFFIC: Traffic[] = [
+  { z: 3.6, dir: -1, x0: 30, v: 23, c: 1 }, { z: 7.2, dir: -1, x0: -10, v: 17, c: 0, truck: true }, { z: 3.6, dir: -1, x0: -75, v: 24, c: 2 },
+  { z: 7.2, dir: -1, x0: -120, v: 20, c: 3 }, { z: 3.6, dir: -1, x0: -190, v: 25, c: 0 }, { z: 7.2, dir: -1, x0: -230, v: 16, c: 1, truck: true },
+  { z: Z_C, dir: 1, x0: -30, v: 25, c: 3 }, { z: Z_T, dir: 1, x0: -62, v: 20, c: 2, truck: true }, { z: Z_C, dir: 1, x0: -96, v: 26, c: 1 },
+];
+
+const signTex = () => {
+  const c = document.createElement("canvas");
+  c.width = 768; c.height = 288;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#1f7a4a"; g.fillRect(0, 0, 768, 288);
+  g.strokeStyle = "#fff"; g.lineWidth = 8; g.strokeRect(12, 12, 744, 264);
+  g.fillStyle = "#fff"; g.font = `800 92px ${SANS}, sans-serif`; g.textBaseline = "middle";
+  g.fillText("KELUAR", 44, 104); g.font = `700 76px ${SANS}, sans-serif`; g.fillText("1 KM", 44, 204);
+  g.lineWidth = 26; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); g.moveTo(560, 220); g.lineTo(690, 90); g.moveTo(600, 84); g.lineTo(694, 86); g.lineTo(696, 180); g.stroke();
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+  return t;
+};
+
+// ---- sound: every cue from a time the picture already uses ----------------------------------------------------------
+const STEP = (T.small - T.mech - 0.7) / 4; // the load steps down one layer per STEP
+const LAYER_T = [T.l1, T.l2, T.l3, T.l4].map((x) => x + 0.25);
+const SOUND_CUES: SoundCue[] = [
+  ...cameraWhooshes(RIG, TOL_SECONDS),
+  { t: 1.2, kind: "whoosh", g: -9, pan: -0.5 }, { t: 3.4, kind: "whoosh", g: -8, pan: 0.5 },
+  { t: T.load + 0.4, kind: "pop" }, { t: T.load + 0.8, kind: "pop", f: 620 }, { t: T.num - 0.3, kind: "slide" },
+  ...Array.from({ length: 8 }, (_, i): SoundCue => ({ t: T.num - 0.1 + i * 0.15, kind: "tick", g: -6 })), { t: T.num + 1.15, kind: "ding" },
+  { t: TS, kind: "impact-soft", g: -5 },
+  { t: T.cut, kind: "blade", dur: 0.4 }, { t: SINK.a + 0.1, kind: "boom", g: -3 }, { t: SINK.b - 0.6, kind: "riser", dur: 0.6, g: -10 }, { t: SINK.b, kind: "thump", g: -2 },
+  ...LAYER_T.map((t): SoundCue => ({ t, kind: "pop", g: -2 })), ...LAYER_T.slice(0, 3).map((t): SoundCue => ({ t: t + 0.5, kind: "click", g: -3 })),
+  ...[0, 1, 2, 3].map((i): SoundCue => ({ t: T.mech + 0.35 + i * STEP, kind: "pop", g: -4, f: 520 - i * 60 })), { t: T.small + 0.5, kind: "sparkle", g: -6 },
+  { t: T.joint + 0.25, kind: "slide", dur: 0.9 }, { t: T.joint + 1.95, kind: "click" }, { t: T.five + 0.1, kind: "pop" }, { t: T.dowel + 0.3, kind: "pop", f: 620 },
+  { t: T.sum - 1.6, kind: "slide", dur: 0.9, g: -3 }, { t: T.sum + 0.05, kind: "thump", g: -4 },
+  { t: SUM, kind: "thump" }, ...[0, 1, 2, 3].map((i): SoundCue => ({ t: SUM + 0.25 + i * 0.35, kind: "click", g: -2 })),
+];
+const SOUND = {
+  duration: TOL_SECONDS, place: "jalan" as const, cues: SOUND_CUES,
+  music: [{ t: 0, mood: "penasaran" as const }, { t: T.load, mood: "tegang" as const }, { t: T.cut, mood: "kagum" as const }, { t: SUM, mood: "hangat" as const }],
+};
+
+const FACE = 0.03; // a hair in front of the cut, for points drawn on it
+
+export const Tol: React.FC = () => {
+  useSoundPlan(SOUND);
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const ready = useFonts();
+  const M = useSiteMats();
+  const paints = useMemo(() => ({
+    cab: std(CIRI.kendaraan[0], { rough: 0.4 }), body: std("#ddd5c3", { rough: 0.8 }), hero: std(CIRI.kendaraan[1], { rough: 0.35 }),
+    cars: ["#f1efe9", "#8d949b", "#26303c", "#e0b23a"].map((c) => std(c, { rough: 0.35 })),
+    cabs: ["#3f8f5a", "#c9c2b2", "#b3452f", "#e0a63a"].map((c) => std(c, { rough: 0.45 })),
+  }), []);
+  const sign = useMemo(() => (ready ? new MeshStandardMaterial({ map: signTex(), roughness: 0.6 }) : null), [ready]);
+
+  const dx = follow(t);
+  const s0 = shotAt(RIG, t, { aperture: 0, maxBlur: 0, exposure: 1.0 });
+  const close = 1 - ease.inOut(remap(s0.focus, 14, 30));
+  const s1: Shot = { ...s0, pos: [s0.pos[0] + dx, s0.pos[1], s0.pos[2]], target: [s0.target[0] + dx, s0.target[1], s0.target[2]], aperture: 0.0004 * close, maxBlur: 0.0035 * close };
+  const shot = width > height ? { ...s1, fov: wideFov(s1.fov) } : s1;
+  const sink = sinkAt(t), tx = truckX(t), cx = carX(t);
+  const sum = summaryIn(t, SUM);
+
+  return (
+    <Stage3D
+      background="#9cc3e6"
+      overlay={(_k, lay) => {
+        const proj = projector(shot, lay.w, lay.h);
+        const P = (x: number, y: number, z: number): Pt => proj(new Vector3(x, y, z));
+        // the layers of the cut: a chip in the left column, a leader at the layer's own height, a dimension bracket
+        const layersOut = 1 - ease.in(remap(t, T.mech - 0.5, T.mech));
+        const layers = [
+          { text: "PELAT BETON", a: LAYER_T[0], y: -0.15, y0: 0, y1: Y.slab, val: "±30 cm" },
+          { text: "BETON KURUS", a: LAYER_T[1], y: -0.35, y0: Y.slab, y1: Y.lean, val: "10 cm" },
+          { text: "BATU PECAH", a: LAYER_T[2], y: -0.475, y0: Y.lean, y1: Y.agg, val: "15 cm" },
+          { text: "TANAH DIPADATKAN", a: LAYER_T[3], y: -0.74, y0: Y.agg, y1: Y.sub, val: "" },
+        ];
+        const ZL = -7.72, ZB = -8.4; // where the leaders land and where the brackets stand on the face
+        // the load spreading down the cut under the front wheel (half widths at each interface)
+        const spread = [{ y: 0, a: 0.15 }, { y: Y.slab, a: 0.45 }, { y: Y.lean, a: 0.55 }, { y: Y.agg, a: 0.67 }, { y: -1.3, a: 0.93 }];
+        const loadOut = 1 - ease.in(remap(t, T.joint - 0.5, T.joint));
+        const jointO = win(t, T.five, T.sum - 1.6, 0.3), dowelO = win(t, T.dowel + 0.3, T.sum - 1.6, 0.3);
+        const dA = P(0, 0.02, PANEL.z1 + 0.5), dB = P(PANEL.x0, 0.02, PANEL.z1 + 0.5), dowelP = P(PANEL.x0 + 0.22, -0.15, -3.75);
+        return (
+          <Skin>
+            <Header beats={BEATS} t={t} lay={lay} hide={sum} />
+            <Tags t={t} lay={lay} hide={sum} tags={[
+              { text: "ILUSTRASI", a: T.load + 0.3, b: TOL_SECONDS + 1, accent: true },
+              { text: "tebal contoh · tiap ruas beda", a: LAYER_T[0], b: T.mech - 0.2 },
+              { text: "arah sebaran disederhanakan", a: T.mech + 0.2, b: T.joint - 0.2 },
+              { text: "ukuran batang diperbesar", a: T.joint + 2.0, b: T.sum - 0.2 },
+            ]} />
+            <Pin text="TRUK" p={P(tx - 3.6, 4.3, Z_T)} o={win(t, T.load + 0.4, T.line - 1.2)} />
+            <Pin text="MOBIL" p={P(cx - 2.1, 2.3, Z_C)} o={win(t, T.load + 0.8, T.load + 2.6)} />
+            <NumberCard t={t} a={T.num - 0.3} b={T.line + 0.2} kicker="DAYA RUSAK KE JALAN" from={1} to={10000} t0={T.num - 0.1} t1={T.num + 1.15} unit="×"
+              sub="1 sumbu 10 ton vs 1 sumbu 1 ton" source="hukum pangkat empat · AASHO Road Test, 1958–60" />
+            <svg width={lay.w} height={lay.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {layers.map((l) => {
+                const o = win(t, l.a, T.mech + 1, 0.3) * layersOut;
+                if (o <= 0.01) return null;
+                const flash = win(t, l.a - 0.05, l.a + 1.5, 0.3) * 0.34;
+                const q = [P(FACE, l.y0, -6.9), P(FACE, l.y0, -9.6), P(FACE, l.y1, -9.6), P(FACE, l.y1, -6.9)];
+                return (
+                  <g key={l.text}>
+                    {flash > 0.01 ? <polygon points={q.map((p) => p.join(",")).join(" ")} fill={ORG} opacity={flash * o} /> : null}
+                    {leaderSvg(l.text, P(FACE, l.y, ZL), o, ease.out(remap(t, l.a, l.a + 0.35)))}
+                    {l.val ? dimSvg(l.text, P(FACE, l.y0, ZB), P(FACE, l.y1, ZB), o * ease.out(remap(t, l.a + 0.5, l.a + 0.85))) : null}
+                  </g>
+                );
+              })}
+              {/* the load: a wedge that widens layer by layer, arrows that multiply and thin as it spreads */}
+              {loadOut > 0.01 && t > T.mech ? (
+                <g opacity={loadOut}>
+                  {[0, 1, 2, 3].map((i) => {
+                    const a = T.mech + 0.2 + i * STEP, k = ease.out(remap(t, a, a + Math.min(0.7, STEP)));
+                    if (k <= 0.001) return null;
+                    const A = spread[i], B = spread[i + 1], yb = A.y + (B.y - A.y) * k, ab = A.a + (B.a - A.a) * k;
+                    const pts = [P(FACE, A.y, WHEEL_Z + A.a), P(FACE, A.y, WHEEL_Z - A.a), P(FACE, yb, WHEEL_Z - ab), P(FACE, yb, WHEEL_Z + ab)];
+                    const n = [2, 4, 5, 6][i], len = [46, 34, 28, 22][i], wdt = [9, 6.5, 5.5, 4.5][i];
+                    return (
+                      <g key={i}>
+                        <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={LOAD} opacity={[0.5, 0.4, 0.32, 0.22][i]} />
+                        <polyline points={[pts[0], pts[3]].map((p) => p.join(",")).join(" ")} stroke="#fff" strokeWidth={2.5} opacity={0.75} fill="none" />
+                        <polyline points={[pts[1], pts[2]].map((p) => p.join(",")).join(" ")} stroke="#fff" strokeWidth={2.5} opacity={0.75} fill="none" />
+                        {k > 0.95 ? Array.from({ length: n }, (_, j) => {
+                          const u = (j / (n - 1)) * 2 - 1, [x, y] = P(FACE, B.y, WHEEL_Z - u * B.a * 0.82);
+                          return arrowSvg(`${i}-${j}`, [x, y - len * 0.3], [x, y + len * 0.7], ease.out(remap(t, a + 0.7, a + 0.95)), 1, "#fff", wdt);
+                        }) : null}
+                      </g>
+                    );
+                  })}
+                </g>
+              ) : null}
+              {dimSvg("joint", dA, dB, jointO, ease.out(remap(t, T.five, T.five + 0.5)))}
+              {leaderSvg("BATANG BAJA (DOWEL)", dowelP, dowelO, ease.out(remap(t, T.dowel + 0.3, T.dowel + 0.7)), dowelP[1] + 150)}
+            </svg>
+            {layers.map((l) => {
+              const o = win(t, l.a, T.mech + 1, 0.3) * layersOut;
+              return (
+                <React.Fragment key={l.text}>
+                  {leaderChip(l.text, P(FACE, l.y, ZL)[1], o, ease.out(remap(t, l.a, l.a + 0.3)))}
+                  {l.val ? dimValue(l.text, P(FACE, l.y0, ZB), P(FACE, l.y1, ZB), l.val, o * ease.out(remap(t, l.a + 0.5, l.a + 0.85))) : null}
+                </React.Fragment>
+              );
+            })}
+            {(() => {
+              const big = win(t, T.mech + 0.5, T.joint - 0.4) * loadOut, small = win(t, T.small + 0.4, T.joint - 0.4) * loadOut;
+              const pb = P(FACE, -0.02, WHEEL_Z + 0.42), ps = P(FACE, -1.36, WHEEL_Z);
+              return (
+                <>
+                  {big > 0.01 ? <div style={{ position: "absolute", left: pb[0], top: pb[1], transform: "translate(-100%, -50%)", opacity: big, ...chip }}>TEKANAN BESAR</div> : null}
+                  {small > 0.01 ? <div style={{ position: "absolute", left: ps[0], top: ps[1], transform: "translate(-50%, 0)", opacity: small, ...chip, borderLeft: "none", borderTop: `6px solid ${ORG}` }}>TEKANAN KECIL</div> : null}
+                </>
+              );
+            })()}
+            {dimValue("joint", dA, dB, "± 5 m", jointO * ease.out(remap(t, T.five + 0.2, T.five + 0.5)), "above")}
+            {leaderChip("BATANG BAJA (DOWEL)", dowelP[1] + 150, dowelO, ease.out(remap(t, T.dowel + 0.3, T.dowel + 0.6)))}
+            <SummaryCard t={t} at={SUM} lay={lay} title="JALAN TOL: KENAPA NGGAK AMBLES" source="Tebal contoh: Manual Desain Perkerasan Jalan, Bina Marga 2017 · gambar ilustrasi"
+              lines={[["Pelat beton ±30 cm", "menahan beban roda"], ["Beton kurus + batu pecah", "menyebarkan beban"], ["Tanah dipadatkan", "tinggal terima sisanya"], ["Sambungan + batang baja", "pelat kerja bareng"]]} />
+            <Captions caps={CAPS} t={t} lay={lay} />
+          </Skin>
+        );
+      }}
+    >
+      {ready && sign ? (
+        <>
+          <Outdoor look={{ ...suasana("pagi"), hazeNear: 140, hazeFar: 2300 }} shadow={{ center: [-30, 0, -3], half: 115, depth: 520 }} t={t} />
+          {/* far block: keeps the cut */}
+          <TolBlock M={M} x0={-FAR} x1={0} cut lift={liftAt(t)} slide={slideAt(t)} />
+          <TolDowels M={M} />
+          <Land M={M} x0={-FAR} x1={0} half={HALF} />
+          <Trees M={M} x0={-760} x1={-2} clear={17} n={2600} />
+          <Village M={M} x0={-210} x1={-90} zMin={52} /><Village M={M} x0={-470} x1={-350} zMin={52} seed={57} n={12} />
+          <Hills M={M} />
+          <Overpass M={M} x={-170} /><Gantry M={M} x={-330} sign={sign} />
+          {/* near block: sinks away on the cut */}
+          <group position={[0, -sink, 0]} visible={sink < 13.99}>
+            <TolBlock M={M} x0={0} x1={190} />
+            <Land M={M} x0={0} x1={190} half={HALF} />
+            <Trees M={M} x0={2} x1={170} clear={17} n={500} seed={71} />
+          </group>
+          <Seam M={M} z0={-HALF - 1.2} z1={HALF + 1.2} k={ease.inOut(remap(t, T.cut, T.cut + 0.4))} o={Math.min(ease.out(remap(t, T.cut, T.cut + 0.4)), 1 - remap(t, SINK.b + 0.1, SINK.b + 0.8))} />
+          <Solid id="truk" kind="prop"><group position={[tx, 0, Z_T]}><Truck M={M} cab={paints.cab} body={paints.body} dist={tx} /></group></Solid>
+          {cx < 60 ? <Solid id="mobil" kind="prop"><group position={[cx, 0, Z_C]}><Car M={M} paint={paints.hero} dist={cx} /></group></Solid> : null}
+          {TRAFFIC.map((v, i) => {
+            const x = v.x0 + v.dir * v.v * t;
+            if (x < -900 || x > 150 || (t > T.line - 0.4 && x > -1)) return null;
+            return (
+              <group key={i} position={[x, 0, v.z]} rotation={[0, v.dir > 0 ? 0 : Math.PI, 0]}>
+                {v.truck ? <Truck M={M} cab={paints.cabs[v.c]} body={paints.body} dist={v.v * t} /> : <Car M={M} paint={paints.cars[v.c]} dist={v.v * t} />}
+              </group>
+            );
+          })}
+          <CameraRig shot={shot} near={0.4} far={3600} />
+          <Post shot={shot} frame={frame} aoRadius={0.6} hd={{ split: { shadow: [-0.006, 0.0, 0.012], highlight: [0.014, 0.006, -0.012] }, contrast: 0.3 }} />
+        </>
+      ) : null}
+    </Stage3D>
+  );
+};
+
+==== 1300 src/kits/infrastruktur/Films.tsx
+// INFRASTRUKTUR kit — registers the example films (new-project.mjs adds <InfrastrukturFilms /> to src/Root.tsx).
+// Register your own film the same way: a Preview (540 × 960 @ 30) and a Final (1080 × 1920 @ 60) of one component.
+import React from "react";
+import { Composition } from "remotion";
+import { PRESETS } from "../../core/film/frame.ts";
+import { Tol, TOL_SECONDS } from "./example/Tol.tsx";
+import { Rel, REL_SECONDS } from "./example/Rel.tsx";
+import { Menara, MENARA_SECONDS } from "./example/Menara.tsx";
+import { Jembatan, JEMBATAN_SECONDS } from "./example/Jembatan.tsx";
+
+const { preview, final } = PRESETS;
+const FILMS: [string, React.FC, number][] = [["Tol", Tol, TOL_SECONDS], ["Rel", Rel, REL_SECONDS], ["Menara", Menara, MENARA_SECONDS], ["Jembatan", Jembatan, JEMBATAN_SECONDS]];
+
+export const InfrastrukturFilms: React.FC = () => (
+  <>
+    {FILMS.map(([id, C, s]) => (
+      <React.Fragment key={id}>
+        <Composition id={`${id}Preview`} component={C} durationInFrames={Math.round(s * preview.fps)} fps={preview.fps} width={preview.width} height={preview.height} />
+        <Composition id={`${id}Final`} component={C} durationInFrames={Math.round(s * final.fps)} fps={final.fps} width={final.width} height={final.height} />
+      </React.Fragment>
+    ))}
+  </>
+);
+
+==== 20724 src/kits/infrastruktur/site.tsx
+// INFRASTRUKTUR kit — the place: ground materials for sections, land beside the structure, and scenery
+// (trees, a village, city blocks, water, hills, a volcano). 1 unit = 1 m, surface at y = 0, the structure runs along x.
+// Everything is deterministic (seeded) and built once in useMemo; pass `x0, x1` so a film can build the same land twice:
+// the far block that keeps the cut and the near block that sinks away.
+
+import React, { useMemo } from "react";
+import {
+  BoxGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry, InstancedMesh, LatheGeometry, type Material, MeshBasicMaterial,
+  MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, type Texture, Vector2,
+} from "three";
+import { FX_LAYER } from "../../core/render/Post.tsx";
+import { rng, tileTex, worldBox } from "./outdoor.tsx";
+import { ORG } from "./skin.tsx";
+
+export const UNIT = { box: new BoxGeometry(1, 1, 1), cyl: new CylinderGeometry(1, 1, 1, 28), plane: new PlaneGeometry(1, 1), ball: new SphereGeometry(1, 24, 16) };
+export const std = (color: string, o: { map?: Texture; rough?: number; metal?: number; emissive?: string; ei?: number; opacity?: number } = {}) =>
+  new MeshStandardMaterial({
+    color: new Color(color), map: o.map ?? null, roughness: o.rough ?? 0.88, metalness: o.metal ?? 0,
+    emissive: new Color(o.emissive ?? "#000000"), emissiveIntensity: o.ei ?? 0, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1,
+  });
+
+// ---- texture helpers ----------------------------------------------------------------------------------------------------
+type Wrap = Parameters<Parameters<typeof tileTex>[4]>[1];
+export const speck = (g: CanvasRenderingContext2D, r: () => number, w: number, h: number, n: number, a = 0.07) => {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = `rgba(${r() > 0.5 ? "255,255,255" : "30,28,26"},${0.02 + r() * a})`;
+    g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+  }
+};
+export const stones = (g: CanvasRenderingContext2D, wrap: Wrap, r: () => number, n: number, r0: number, r1: number, cols: string[], size: number, edge = 0.35) => {
+  for (let i = 0; i < n; i++) {
+    const x = r() * size, y = r() * size, rad = r0 + r() * (r1 - r0), rot = r() * Math.PI, sq = 0.62 + r() * 0.38, col = cols[Math.floor(r() * cols.length)];
+    wrap(x, y, rad + 2, (px, py) => {
+      g.save(); g.translate(px, py); g.rotate(rot);
+      g.fillStyle = `rgba(20,18,16,${edge})`; g.beginPath(); g.ellipse(0.6, 0.9, rad + 0.8, rad * sq + 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, rad, rad * sq, 0, 0, 7); g.fill();
+      g.fillStyle = "rgba(255,255,255,0.16)"; g.beginPath(); g.ellipse(-rad * 0.25, -rad * sq * 0.3, rad * 0.5, rad * sq * 0.35, 0, 0, 7); g.fill();
+      g.restore();
+    });
+  }
+};
+const blotch = (g: CanvasRenderingContext2D, wrap: Wrap, r: () => number, n: number, cols: [string, string], a = 0.32) => {
+  for (let i = 0; i < n; i++) {
+    const x = r() * 512, y = r() * 512, rad = 18 + r() * 66, c = cols[r() > 0.55 ? 0 : 1];
+    wrap(x, y, rad, (px, py) => { const gr = g.createRadialGradient(px, py, 0, px, py, rad); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(px - rad, py - rad, rad * 2, rad * 2); });
+  }
+};
+// section materials (see KIT.md › Sections): clearly different in value and grain
+/** cut concrete: a pale matrix full of small aggregate (1 m tile) */
+export const concreteCutTex = () => tileTex(512, 512, 1, 1, (g, wrap) => {
+  const r = rng(5);
+  g.fillStyle = "#cfd2d4"; g.fillRect(0, 0, 512, 512);
+  speck(g, r, 512, 512, 5000);
+  stones(g, wrap, r, 560, 2.2, 8, ["#8e9194", "#a6a8a8", "#74777a", "#b3b0a8", "#6b6e71", "#9a9c9d"], 512, 0.16);
+});
+/** lean concrete: mid grey, fine */
+export const leanCutTex = () => tileTex(512, 512, 1, 1, (g, wrap) => {
+  const r = rng(9);
+  g.fillStyle = "#8a8d90"; g.fillRect(0, 0, 512, 512);
+  speck(g, r, 512, 512, 9000, 0.12);
+  stones(g, wrap, r, 150, 1.5, 4, ["#74777a", "#7f8285", "#6a6d70"], 512, 0.12);
+});
+/** crushed stone / ballast: packed 2–5 cm stones (pass `scale` > 1 for bigger stones) */
+export const gravelTex = (scale = 1, tint: string[] = ["#b9b2a4", "#cfc6b4", "#a39a8c", "#c2ab8e", "#aaa69d", "#ddd4c2", "#948c80"]) => tileTex(512, 512, scale, scale, (g, wrap) => {
+  const r = rng(13);
+  g.fillStyle = "#5d5247"; g.fillRect(0, 0, 512, 512);
+  stones(g, wrap, r, 560, 10, 26, tint, 512, 0.6);
+});
+/** compacted fill: ochre with a lift line every ~25 cm (2 m tile) */
+export const fillTex = () => tileTex(512, 512, 2, 2, (g, wrap) => {
+  const r = rng(17);
+  g.fillStyle = "#b0875a"; g.fillRect(0, 0, 512, 512);
+  blotch(g, wrap, r, 90, ["150,108,66", "196,158,112"], 0.3);
+  speck(g, r, 512, 512, 7000, 0.1);
+  for (let k = 0; k < 8; k++) { g.fillStyle = "rgba(86,56,30,0.42)"; g.fillRect(0, k * 64 + 30, 512, 2); g.fillStyle = "rgba(255,230,190,0.14)"; g.fillRect(0, k * 64 + 32, 512, 1); }
+  stones(g, wrap, r, 60, 2, 5, ["#8c7a66", "#a3927c", "#75695b"], 512, 0.3);
+});
+/** native soil: dark brown, blotchy (4 m tile) */
+export const soilTex = () => tileTex(512, 512, 4, 4, (g, wrap) => {
+  const r = rng(23);
+  g.fillStyle = "#6f4d36"; g.fillRect(0, 0, 512, 512);
+  blotch(g, wrap, r, 140, ["64,42,28", "134,98,68"], 0.34);
+  speck(g, r, 512, 512, 8000, 0.12);
+  stones(g, wrap, r, 46, 3, 9, ["#8c8076", "#a09585", "#6c645c"], 512, 0.35);
+});
+/** soft clay / mud: grey-brown, smooth with wet streaks (4 m tile) */
+export const clayTex = () => tileTex(512, 512, 4, 4, (g, wrap) => {
+  const r = rng(27);
+  g.fillStyle = "#7f7468"; g.fillRect(0, 0, 512, 512);
+  blotch(g, wrap, r, 120, ["96,88,80", "150,140,128"], 0.3);
+  for (let k = 0; k < 40; k++) { g.strokeStyle = `rgba(60,54,48,${0.08 + r() * 0.1})`; g.lineWidth = 1 + r() * 2; const y = r() * 512; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(170, y + (r() - 0.5) * 30, 340, y + (r() - 0.5) * 30, 512, y); g.stroke(); }
+});
+/** hard layer / rock: cool grey with joints (4 m tile) */
+export const rockTex = () => tileTex(512, 512, 4, 4, (g, wrap) => {
+  const r = rng(33);
+  g.fillStyle = "#6b6f74"; g.fillRect(0, 0, 512, 512);
+  blotch(g, wrap, r, 110, ["70,74,80", "140,144,148"], 0.3);
+  g.strokeStyle = "rgba(30,32,36,0.5)"; g.lineWidth = 2;
+  for (let k = 0; k < 16; k++) { const x = r() * 512, y = r() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 220, y + (r() - 0.5) * 120); g.stroke(); }
+  speck(g, r, 512, 512, 6000, 0.1);
+});
+export const grassTex = () => tileTex(512, 512, 8, 8, (g) => {
+  const r = rng(29);
+  g.fillStyle = "#6c9a43"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5200; i++) {
+    const x = r() * 512, y = r() * 512;
+    g.strokeStyle = `rgba(${r() > 0.5 ? "120,170,70" : "60,105,40"},${0.2 + r() * 0.3})`;
+    g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 5, y - 3 - r() * 5); g.stroke();
+  }
+});
+/** rice fields: a patchwork with bunds and a few flooded plots (160 m tile) */
+export const sawahTex = () => tileTex(1024, 1024, 160, 160, (g) => {
+  const r = rng(31);
+  const greens = ["#7fae4a", "#8dbb52", "#6f9f42", "#a3c45a", "#b9c96c", "#5f9340", "#93b85a"];
+  g.fillStyle = "#5c7c3c"; g.fillRect(0, 0, 1024, 1024);
+  const split = (x: number, y: number, w: number, h: number, d: number) => {
+    if (d === 0 || (w < 150 && h < 150 && r() > 0.35)) {
+      const water = r() < 0.1;
+      g.fillStyle = water ? "#8fb0a6" : greens[Math.floor(r() * greens.length)];
+      g.fillRect(x + 3, y + 3, w - 6, h - 6);
+      g.strokeStyle = water ? "rgba(90,140,90,0.5)" : "rgba(40,80,30,0.16)"; g.lineWidth = 1;
+      const horiz = r() > 0.5;
+      for (let k = 6; k < (horiz ? h : w) - 4; k += 5) { g.beginPath(); if (horiz) { g.moveTo(x + 4, y + k); g.lineTo(x + w - 4, y + k); } else { g.moveTo(x + k, y + 4); g.lineTo(x + k, y + h - 4); } g.stroke(); }
+      return;
+    }
+    if (w > h) { const c = w * (0.35 + r() * 0.3); split(x, y, c, h, d - 1); split(x + c, y, w - c, h, d - 1); } else { const c = h * (0.35 + r() * 0.3); split(x, y, w, c, d - 1); split(x, y + c, w, h - c, d - 1); }
+  };
+  split(0, 0, 1024, 1024, 6);
+});
+/** city ground: blocks of paving and asphalt lanes (120 m tile) */
+export const kotaTex = () => tileTex(1024, 1024, 120, 120, (g) => {
+  const r = rng(41);
+  g.fillStyle = "#4f5357"; g.fillRect(0, 0, 1024, 1024);
+  for (let by = 0; by < 4; by++) for (let bx = 0; bx < 4; bx++) {
+    g.fillStyle = ["#b9b4a8", "#a9aca6", "#c4bba9", "#9fa7a0"][Math.floor(r() * 4)];
+    g.fillRect(bx * 256 + 22, by * 256 + 22, 212, 212);
+    if (r() > 0.5) { g.fillStyle = "#7ea257"; g.fillRect(bx * 256 + 40 + r() * 60, by * 256 + 40 + r() * 60, 60 + r() * 50, 50 + r() * 60); }
+  }
+  g.strokeStyle = "rgba(240,240,230,0.6)"; g.lineWidth = 2; g.setLineDash([14, 14]);
+  for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(0, k * 256); g.lineTo(1024, k * 256); g.moveTo(k * 256, 0); g.lineTo(k * 256, 1024); g.stroke(); }
+});
+/** a building face: rows of windows (one tile = 12 m × 12 m, 4 floors) */
+export const facadeTex = () => tileTex(256, 256, 12, 12, (g) => {
+  const r = rng(47);
+  g.fillStyle = "#e4e1d9"; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = r() > 0.25 ? "#56718a" : "#8fa9bf"; g.fillRect(x * 64 + 12, y * 64 + 14, 40, 34); g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(x * 64 + 12, y * 64 + 14, 40, 6); }
+});
+
+// ---- shared materials -----------------------------------------------------------------------------------------------------
+export type SiteMats = ReturnType<typeof useSiteMats>;
+export const useSiteMats = () => useMemo(() => ({
+  cc: std("#ffffff", { map: concreteCutTex(), rough: 0.95 }),
+  lean: std("#ffffff", { map: leanCutTex(), rough: 0.95 }),
+  gravel: std("#ffffff", { map: gravelTex(), rough: 1 }),
+  fill: std("#ffffff", { map: fillTex(), rough: 1 }),
+  soil: std("#ffffff", { map: soilTex(), rough: 1 }),
+  clay: std("#ffffff", { map: clayTex(), rough: 1 }),
+  rock: std("#ffffff", { map: rockTex(), rough: 1 }),
+  grass: std("#ffffff", { map: grassTex(), rough: 1 }),
+  sawah: std("#ffffff", { map: sawahTex(), rough: 1 }),
+  kota: std("#ffffff", { map: kotaTex(), rough: 0.95 }),
+  facade: std("#ffffff", { map: facadeTex(), rough: 0.8 }),
+  concrete: std("#d6d3cb", { rough: 0.8 }),
+  steel: std("#aeb4b8", { rough: 0.45, metal: 0.7 }),
+  rust: std("#7a4a30", { rough: 0.75, metal: 0.4 }),
+  dark: std("#2a2c2f", { rough: 0.7 }),
+  white: std("#ecebe6", { rough: 0.6 }),
+  tyre: std("#1d1e20", { rough: 0.9 }),
+  hub: std("#b9bcc0", { rough: 0.4, metal: 0.6 }),
+  glass: std("#1b2733", { rough: 0.12, metal: 0.5 }),
+  light: std("#fff3cf", { emissive: "#ffe9a8", ei: 1.4 }),
+  tail: std("#b3261c", { emissive: "#ff3020", ei: 0.5 }),
+  accent: std(ORG, { rough: 0.45, metal: 0.3, emissive: ORG, ei: 0.35 }), // the detail the film points at
+  timber: std("#6b5138", { rough: 1 }),
+  leaf: std("#ffffff", { rough: 1 }),
+  wall: std("#e8dcc6", { rough: 0.9 }),
+  roof: std("#b5563a", { rough: 0.85 }),
+  hill: std("#5f8a55", { rough: 1 }),
+  water: std("#3f7f8c", { rough: 0.08, metal: 0.35 }),
+  seam: new MeshBasicMaterial({ color: new Color(ORG).multiplyScalar(2.4), toneMapped: false, transparent: true, depthWrite: false }),
+}), []);
+
+// ---- land beside the structure ----------------------------------------------------------------------------------------------
+export type LandKind = "sawah" | "rumput" | "kota";
+/** The ground on both sides of the structure's footprint (|z| > `half`), from x0 to x1: a grass verge, then the land.
+ *  Solid down to `depth` with soil on the cut. `y` = its top (a little under the structure's surface). */
+export const Land: React.FC<{ M: SiteMats; x0: number; x1: number; half: number; kind?: LandKind; verge?: number; y?: number; depth?: number; far?: number; sides?: "both" | "left" | "right" }> = ({ M, x0, x1, half, kind = "sawah", verge = 10, y = -0.06, depth = 60, far = 1500, sides = "both" }) => {
+  const g = useMemo(() => ({
+    vL: worldBox(x0, x1, -depth, y, half, half + verge), vR: worldBox(x0, x1, -depth, y, -half - verge, -half),
+    lL: worldBox(x0, x1, -depth, y - 0.02, half + verge, far), lR: worldBox(x0, x1, -depth, y - 0.02, -far, -half - verge),
+  }), [x0, x1, half, verge, y, depth, far]);
+  const top = kind === "sawah" ? M.sawah : kind === "kota" ? M.kota : M.grass;
+  const m = (t: Material) => [M.soil, M.soil, t, M.soil, M.soil, M.soil];
+  return (
+    <>
+      {sides !== "right" ? <><mesh geometry={g.vL} material={m(M.grass)} receiveShadow /><mesh geometry={g.lL} material={m(top)} receiveShadow /></> : null}
+      {sides !== "left" ? <><mesh geometry={g.vR} material={m(M.grass)} receiveShadow /><mesh geometry={g.lR} material={m(top)} receiveShadow /></> : null}
+    </>
+  );
+};
+
+/** Layered ground under a footprint: boxes from the top down, each `[underside y, material]`, last one to `depth`.
+ *  Their +x faces are the section. Use for soil profiles (fill / clay / hard layer) and pavement stacks alike. */
+export const Strata: React.FC<{ x0: number; x1: number; z0: number; z1: number; top?: number; layers: [number, Material | Material[]][] }> = ({ x0, x1, z0, z1, top = 0, layers }) => {
+  const geos = useMemo(() => layers.map(([y], i) => worldBox(x0, x1, y, i === 0 ? top : layers[i - 1][0], z0, z1)), [x0, x1, z0, z1, top, layers.map((l) => l[0]).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>{geos.map((geo, i) => <mesh key={i} geometry={geo} material={layers[i][1]} receiveShadow />)}</>;
+};
+
+/** The cut line: an accent seam that grows along z on the surface at x just before the ground opens. `k` 0…1 = how
+ *  far it has run, `o` = opacity. */
+export const Seam: React.FC<{ M: SiteMats; x?: number; y?: number; z0: number; z1: number; k: number; o: number }> = ({ M, x = -0.02, y = 0.03, z0, z1, k, o }) => {
+  M.seam.opacity = Math.max(o, 0);
+  const len = (z1 - z0) * k;
+  return o > 0.01 && len > 0.01 ? <mesh geometry={UNIT.plane} material={M.seam} layers={FX_LAYER} position={[x, y, z0 + len / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.16, len, 1]} renderOrder={3} /> : null;
+};
+
+// ---- scenery ----------------------------------------------------------------------------------------------------------------
+const lumpy = () => {
+  const g = new IcosahedronGeometry(1, 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.16 * Math.sin(x * 5.1 + y * 3.3) * Math.cos(z * 4.7 + x * 2.1);
+    p.setXYZ(i, x * k, y * k * 0.86, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+/** Trees from x0 to x1, outside |z| < `clear`: an optional row along the corridor plus groves out to `reach`.
+ *  `skip(x, z)` removes trees where something else stands. */
+export const Trees: React.FC<{ M: SiteMats; x0: number; x1: number; clear: number; n?: number; row?: boolean; reach?: number; seed?: number; skip?: (x: number, z: number) => boolean; y?: number }> = ({ M, x0, x1, clear, n = 1800, row = true, reach = 330, seed = 37, skip, y = 0 }) => {
+  const meshes = useMemo(() => {
+    const r = rng(seed), list: { x: number; z: number; s: number; c: number }[] = [];
+    if (row) for (let x = x0 + 6; x < x1; x += 13) for (const s of [-1, 1]) if (r() > 0.25) list.push({ x: x + (r() - 0.5) * 6, z: s * (clear + 1 + r() * 3.5), s: 0.85 + r() * 0.5, c: r() });
+    for (let i = 0; i < n; i++) {
+      const x = x0 + r() * (x1 - x0), z = (r() > 0.5 ? 1 : -1) * (clear + 9 + r() * r() * reach), s = 0.8 + r() * 0.9, c = r();
+      if (Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017 + 0.5) + 0.5 * Math.sin((x + z) * 0.05) > 0.22) list.push({ x, z, s, c });
+    }
+    const trees = skip ? list.filter((t) => !skip(t.x, t.z)) : list;
+    const o = new Object3D(), col = new Color();
+    const trunk = new InstancedMesh(new CylinderGeometry(0.16, 0.26, 1, 7), M.timber, trees.length);
+    const crown = new InstancedMesh(lumpy(), M.leaf, trees.length * 2);
+    trees.forEach((t, i) => {
+      const h = 3.2 * t.s;
+      o.position.set(t.x, y + h / 2, t.z); o.rotation.set(0, 0, 0); o.scale.set(t.s, h, t.s); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
+      for (let k = 0; k < 2; k++) {
+        const rr = (2.3 - k * 0.6) * t.s;
+        o.position.set(t.x + (k ? 0.7 * t.s * Math.cos(t.c * 9) : 0), y + h + rr * (0.55 + k * 0.75), t.z + (k ? 0.7 * t.s * Math.sin(t.c * 9) : 0));
+        o.rotation.set(0, t.c * 6.28 + k, 0); o.scale.set(rr, rr, rr); o.updateMatrix(); crown.setMatrixAt(i * 2 + k, o.matrix);
+        crown.setColorAt(i * 2 + k, col.setHSL(0.27 + t.c * 0.07, 0.42 + (k ? 0.08 : 0), 0.27 + t.c * 0.1 + k * 0.05));
+      }
+    });
+    for (const m of [trunk, crown]) { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; }
+    if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
+    return [trunk, crown];
+  }, [M, x0, x1, clear, n, row, reach, seed, skip, y]);
+  return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
+};
+
+const ROOF = new ConeGeometry(1, 1, 4);
+/** A village: `n` small houses scattered in the box [x0, x1] × ±[zMin, zMin + spread]. */
+export const Village: React.FC<{ M: SiteMats; x0: number; x1: number; zMin: number; spread?: number; n?: number; seed?: number; side?: 1 | -1 | 0 }> = ({ M, x0, x1, zMin, spread = 70, n = 14, seed = 53, side = 0 }) => {
+  const hs = useMemo(() => { const r = rng(seed); return Array.from({ length: n }, (_, i) => ({ x: x0 + r() * (x1 - x0), z: (side || (i % 2 ? 1 : -1)) * (zMin + r() * spread), w: 5 + r() * 3, d: 4.5 + r() * 2.5, rot: (r() - 0.5) * 0.5 })); }, [x0, x1, zMin, spread, n, seed, side]);
+  return (
+    <>
+      {hs.map((h, i) => (
+        <group key={i} position={[h.x, 0, h.z]} rotation={[0, h.rot, 0]}>
+          <mesh geometry={UNIT.box} material={M.wall} position={[0, 1.5, 0]} scale={[h.w, 3, h.d]} castShadow receiveShadow />
+          <mesh geometry={ROOF} material={M.roof} position={[0, 3.9, 0]} rotation={[0, Math.PI / 4, 0]} scale={[h.w * 0.82, 1.9, h.d * 0.82]} castShadow />
+        </group>
+      ))}
+    </>
+  );
+};
+
+/** City blocks: `n` buildings in the box [x0, x1] × ±[zMin, zMin + spread], 3–14 floors, window faces on all sides. */
+export const Buildings: React.FC<{ M: SiteMats; x0: number; x1: number; zMin: number; spread?: number; n?: number; seed?: number; side?: 1 | -1 | 0; tall?: number }> = ({ M, x0, x1, zMin, spread = 160, n = 30, seed = 61, side = 0, tall = 42 }) => {
+  const bs = useMemo(() => {
+    const r = rng(seed);
+    return Array.from({ length: n }, (_, i) => {
+      const w = 12 + Math.floor(r() * 2) * 12, d = 12 + Math.floor(r() * 2) * 12, h = 9 + Math.floor(r() * (tall / 3)) * 3, x = x0 + r() * (x1 - x0), z = (side || (i % 2 ? 1 : -1)) * (zMin + d / 2 + r() * spread);
+      return { geo: worldBox(x - w / 2, x + w / 2, 0, h, z - d / 2, z + d / 2), tint: 0.82 + r() * 0.18 };
+    });
+  }, [x0, x1, zMin, spread, n, seed, side, tall]);
+  const mats = useMemo(() => [1, 0.9, 0.8].map((k) => { const m = M.facade.clone(); m.color.setScalar(k); return [m, m, M.concrete, M.concrete, m, m] as Material[]; }), [M]);
+  return <>{bs.map((b, i) => <mesh key={i} geometry={b.geo} material={mats[i % 3]} castShadow receiveShadow />)}</>;
+};
+
+/** A sheet of water (river across the corridor, the sea): give its box in x and z; the top is at `y`. */
+export const Water: React.FC<{ M: SiteMats; x0: number; x1: number; z0: number; z1: number; y?: number }> = ({ M, x0, x1, z0, z1, y = -1.2 }) => (
+  <mesh geometry={UNIT.box} material={M.water} position={[(x0 + x1) / 2, y - 0.5, (z0 + z1) / 2]} scale={[x1 - x0, 1, z1 - z0]} receiveShadow />
+);
+
+const VOLCANO = new LatheGeometry([[0.001, 1], [0.05, 0.985], [0.1, 0.86], [0.2, 0.62], [0.36, 0.38], [0.58, 0.19], [0.82, 0.07], [1, 0]].map(([r, y]) => new Vector2(r, y)), 48);
+/** Big soft hills around the site and, by default, a volcano down the corridor (toward −x) fading into the haze. */
+export const Hills: React.FC<{ M: SiteMats; volcano?: [number, number] | false; seed?: number }> = ({ M, volcano = [-1350, 170], seed = 0 }) => {
+  const hills: [number, number, number, number, number][] = [
+    [-520, 430, 260, 62, 210], [-900, 520, 330, 95, 260], [-1150, -480, 380, 80, 300], [-300, -560, 300, 58, 230],
+    [-700, -620, 280, 70, 240], [140, 640, 340, 66, 260], [-80, 520, 220, 40, 180], [200, -600, 320, 60, 260],
+  ];
+  return (
+    <>
+      {hills.map(([x, z, sx, sy, sz], i) => <mesh key={i} geometry={UNIT.ball} material={M.hill} position={[x + seed * 37 * (i % 3 - 1), -sy * 0.25, z]} scale={[sx, sy, sz]} />)}
+      {volcano ? <mesh geometry={VOLCANO} material={M.hill} position={[volcano[0], -4, volcano[1]]} scale={[560, 300, 560]} /> : null}
+    </>
+  );
+};
+
+==== 17945 src/kits/infrastruktur/struktur/jembatan.tsx
+// INFRASTRUKTUR kit — structure: a three-span precast I-girder road bridge over a river. The bridge runs along x with
+// the road surface at y = 0 and its centre line at z = 0 (two lanes, a kerb and a parapet each side: 9 m wide). Support
+// lines at x = −45 (abutment), −15, 15 (piers in the water), 45 (abutment); every span is five I-girders under a deck
+// slab and sits on laminated elastomeric bearing pads (rubber + steel plates) on plinths. Each span is its own group:
+// it can be lifted (`lift`) to show the pads and grown along x (`grow`, metres per end) for thermal movement — the
+// pads shear with it and the expansion gap over each support narrows. The hero pad (first pier, −x side, outer girder
+// on +z) is built in two halves: the near half lifts by `open` and the cut face shows the layers.
+// Sizes of the pad follow a published design example (WisDOT Bridge Manual ch. 27, E27-1: 15 × 24 in, 5 in high,
+// 7 internal layers of ½ in, 8 steel plates of ⅛ in, ¼ in covers); the rest are generic proportions of a 30 m span.
+
+import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { BufferAttribute, BufferGeometry, BoxGeometry, ExtrudeGeometry, type Group, type Material, Shape } from "three";
+import { Solid } from "../../../core/qa/scene-qa.tsx";
+import { rng, tileTex, worldBox } from "../outdoor.tsx";
+import { speck, std, UNIT, Water, type SiteMats } from "../site.tsx";
+
+export const JEMB = {
+  half: 4.5, // half width of the deck
+  road: 3.5, // half width of the carriageway; lane centres at ±1.75 (traffic toward +x uses z < 0)
+  lane: 1.75,
+  lines: [-45, -15, 15, 45], // support lines: abutment, pier, pier, abutment
+  gap: 0.1, // expansion gap between span ends (drawn wide: tag it when the film looks at it)
+  slab: 0.25,
+  girder: { h: 1.6, z: [-3.7, -1.85, 0, 1.85, 3.7] },
+  pad: { l: 0.38, w: 0.61, h: 0.127, off: 0.33, cover: 0.00635, layer: 0.0127, plate: 0.003175, plates: 8 },
+  plinth: { h: 0.1, l: 0.5, w: 0.8 },
+  cap: { w: 1.7, half: 4.8, h: 1.3 },
+  water: -8.5,
+  bank: { top: 49.5, toe: 34.5, bed: -10 }, // |x| of the bank's crest and of its toe under water
+  hero: { pier: -15, side: -1 as const, z: 3.7 }, // the pad built in two halves
+};
+const G = JEMB, P = G.pad;
+const seat = -(G.slab + G.girder.h);
+/** Levels: the girders' underside (= top of the pads), the pads' underside, the top and underside of the pier caps. */
+export const JY = { seat, padBot: seat - P.h, capTop: seat - P.h - G.plinth.h, capBot: seat - P.h - G.plinth.h - G.cap.h };
+/** x of the hero pad's centre and the y of its layers on the cut (rubber layer k = 0…6, steel plate j = 0…7), from the bottom. */
+export const HERO = {
+  x: G.hero.pier + G.hero.side * P.off, z: G.hero.z,
+  rubber: (k: number): [number, number] => { const y = JY.padBot + P.cover + P.plate + k * (P.plate + P.layer); return [y, y + P.layer]; },
+  plate: (j: number): [number, number] => { const y = JY.padBot + P.cover + j * (P.plate + P.layer); return [y, y + P.plate]; },
+};
+
+// ---- materials and textures -----------------------------------------------------------------------------------------
+/** The road on the deck and the approaches: asphalt, edge lines, a dashed centre line (a 12 m × 9 m tile). */
+const roadTex = () => {
+  const W = 1024, H = 768, HALF = G.half;
+  const zy = (z: number) => (1 - (z + HALF) / (2 * HALF)) * H;
+  const band = (g: CanvasRenderingContext2D, z: number, w: number, x0 = 0, x1 = W) => g.fillRect(x0, zy(z + w / 2), x1 - x0, (w / (2 * HALF)) * H);
+  const t = tileTex(W, H, 12, 2 * HALF, (g) => {
+    const r = rng(19);
+    g.fillStyle = "#55575b"; g.fillRect(0, 0, W, H);
+    speck(g, r, W, H, 15000, 0.09);
+    g.fillStyle = "rgba(20,20,22,0.13)";
+    for (const c of [G.lane, -G.lane]) for (const o of [-0.85, 0.85]) band(g, c + o, 0.5);
+    g.fillStyle = "#f1f0ea"; band(g, 3.28, 0.13); band(g, -3.28, 0.13);
+    band(g, 0, 0.13, W * 0.04, W * 0.29); band(g, 0, 0.13, W * 0.54, W * 0.79);
+    g.fillStyle = "#bdbab1"; band(g, 4.0, 1.0); band(g, -4.0, 1.0);
+  });
+  t.offset.set(0, 0.5);
+  return t;
+};
+/** The outside of a pad: black rubber with a faint line where each steel plate lies (one tile = the pad's height). */
+const padTex = () => tileTex(64, 256, 0.25, P.h, (g) => {
+  g.fillStyle = "#2c2e31"; g.fillRect(0, 0, 64, 256);
+  for (let j = 0; j < P.plates; j++) {
+    const y = 256 * (1 - (P.cover + j * (P.plate + P.layer) + P.plate / 2) / P.h);
+    g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(0, y - 3, 64, 2);
+    g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, y - 1, 64, 3);
+  }
+});
+/** cut rubber: dark charcoal with a fine grain (2 cm tile) */
+const rubberCutTex = () => tileTex(128, 128, 0.02, 0.02, (g) => {
+  const r = rng(3);
+  g.fillStyle = "#41454b"; g.fillRect(0, 0, 128, 128);
+  speck(g, r, 128, 128, 900, 0.16);
+});
+
+/** Cast concrete: soft blotches, fine grain and a few pinholes, no direction (a 3 m tile; world-metre UVs). */
+const concreteTex = (seed: number) => tileTex(512, 512, 3, 3, (g, wrap) => {
+  const r = rng(seed);
+  g.fillStyle = "#eceae5"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 80; i++) {
+    const x = r() * 512, y = r() * 512, rad = 40 + r() * 110, c = r() > 0.42 ? "128,124,116" : "255,255,255", a = 0.03 + r() * 0.055;
+    wrap(x, y, rad, (px, py) => {
+      const gr = g.createRadialGradient(px, py, 0, px, py, rad);
+      gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr; g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    });
+  }
+  speck(g, r, 512, 512, 9000, 0.1);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(70,66,60,${0.12 + r() * 0.2})`; g.beginPath(); g.arc(r() * 512, r() * 512, 0.6 + r() * 1.3, 0, 7); g.fill(); }
+});
+
+export type JembMats = ReturnType<typeof useJembMats>;
+export const useJembMats = () => useMemo(() => {
+  return {
+    precast: std("#dcd8ce", { map: concreteTex(7), rough: 0.86 }), // girders, deck edge, parapets
+    pier: std("#c2bfb5", { map: concreteTex(11), rough: 0.9 }),
+    kerb: std("#b9b6ad", { rough: 0.9 }),
+    road: std("#ffffff", { map: roadTex(), rough: 0.92 }),
+    rubber: std("#2b2d30", { rough: 0.82 }),
+    rubberSide: std("#ffffff", { map: padTex(), rough: 0.82 }),
+    rubberCut: std("#ffffff", { map: rubberCutTex(), rough: 0.95 }),
+    plate: std("#eef1f3", { rough: 0.4, metal: 0.25, emissive: "#aab4bc", ei: 0.25 }),
+  };
+}, []);
+
+// ---- geometry ---------------------------------------------------------------------------------------------------------
+const SPAN_L = G.lines[1] - G.lines[0] - G.gap;
+/** A precast I-girder: bottom flange 65 cm, web 18 cm, top flange 55 cm, 1.6 m deep; origin at the −x end, underside, centre. */
+const girderGeo = (() => {
+  let g: ExtrudeGeometry | null = null;
+  return () => {
+    if (g) return g;
+    const h = G.girder.h, pts: [number, number][] = [[-0.325, 0], [0.325, 0], [0.325, 0.2], [0.09, 0.4], [0.09, h - 0.24], [0.275, h - 0.12], [0.275, h], [-0.275, h], [-0.275, h - 0.12], [-0.09, h - 0.24], [-0.09, 0.4], [-0.325, 0.2]];
+    const s = new Shape();
+    pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    g = new ExtrudeGeometry(s, { depth: SPAN_L, bevelEnabled: false });
+    g.rotateY(Math.PI / 2);
+    return g;
+  };
+})();
+/** A hammerhead pier cap: full depth over the columns, shallower toward the ends; origin at the centre of its top. */
+const capGeo = (() => {
+  let g: ExtrudeGeometry | null = null;
+  return () => {
+    if (g) return g;
+    const { half, h, w } = G.cap, s = new Shape();
+    ([[-half, 0], [-half, -0.7], [-3.1, -h], [3.1, -h], [half, -0.7], [half, 0]] as [number, number][]).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    g = new ExtrudeGeometry(s, { depth: w, bevelEnabled: false });
+    g.rotateY(Math.PI / 2);
+    g.translate(-w / 2, 0, 0);
+    return g;
+  };
+})();
+/** A sloping face from the line (xTop, yTop) down to (xToe, yToe), from z0 to z1, UVs in world metres. */
+const slopeGeo = (xTop: number, yTop: number, xToe: number, yToe: number, z0: number, z1: number) => {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array([xTop, yTop, z0, xTop, yTop, z1, xToe, yToe, z0, xToe, yToe, z1]), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array([xTop, z0, xTop, z1, xToe, z0, xToe, z1]), 2));
+  g.setIndex(xToe > xTop ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]);
+  g.computeVertexNormals();
+  return g;
+};
+
+// ---- the bearing pad --------------------------------------------------------------------------------------------------
+const PROUD = 0.0004; // the plates stand a hair out of the cut rubber: no coplanar faces
+const padGeos = (() => {
+  let v: { whole: BufferGeometry; far: BufferGeometry; near: BufferGeometry; plateFar: BufferGeometry; plateNear: BufferGeometry; ys: number[] } | null = null;
+  return () => {
+    if (v) return v;
+    const pw = P.w / 2 - P.cover + PROUD, pl = P.l - 2 * P.cover;
+    v = {
+      whole: worldBox(-P.l / 2, P.l / 2, 0, P.h, -P.w / 2, P.w / 2),
+      far: worldBox(-P.l / 2, P.l / 2, 0, P.h, -P.w / 2, 0),
+      near: worldBox(-P.l / 2, P.l / 2, 0, P.h, 0, P.w / 2),
+      plateFar: new BoxGeometry(pl, P.plate, pw).translate(0, 0, PROUD - pw / 2),
+      plateNear: new BoxGeometry(pl, P.plate, pw).translate(0, 0, pw / 2 - PROUD),
+      ys: Array.from({ length: P.plates }, (_, j) => P.cover + j * (P.plate + P.layer) + P.plate / 2),
+    };
+    return v;
+  };
+})();
+/**
+ * One laminated elastomeric pad, origin at the centre of its underside. `shear` = how far its top has moved along x
+ * (the pad leans as a parallelogram). `split` builds it in two halves along the bridge axis; the near (+z) half rises
+ * by `open` and the far half shows the cut: rubber layers and steel plates.
+ */
+export const Bearing: React.FC<{ B: JembMats; shear?: number; split?: boolean; open?: number }> = ({ B, shear = 0, split = false, open = 0 }) => {
+  const ref = useRef<Group>(null);
+  const geo = padGeos();
+  useLayoutEffect(() => {
+    const o = ref.current;
+    if (!o) return;
+    o.matrix.set(1, shear / P.h, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    o.matrixWorldNeedsUpdate = true;
+  });
+  const mats = useMemo(() => ({
+    whole: [B.rubberSide, B.rubberSide, B.rubber, B.rubber, B.rubberSide, B.rubberSide] as Material[],
+    far: [B.rubberSide, B.rubberSide, B.rubber, B.rubber, B.rubberCut, B.rubberSide] as Material[],
+    near: [B.rubberSide, B.rubberSide, B.rubber, B.rubber, B.rubberSide, B.rubberCut] as Material[],
+  }), [B]);
+  return (
+    <group ref={ref} matrixAutoUpdate={false}>
+      {split ? (
+        <>
+          <mesh geometry={geo.far} material={mats.far} castShadow receiveShadow />
+          {geo.ys.map((y) => <mesh key={y} geometry={geo.plateFar} material={B.plate} position={[0, y, 0]} />)}
+          <Solid id="bantalan" kind="prop" touch={["bentang"]}>
+            <group position={[0, open, 0]}>
+              <mesh geometry={geo.near} material={mats.near} castShadow receiveShadow />
+              {geo.ys.map((y) => <mesh key={y} geometry={geo.plateNear} material={B.plate} position={[0, y, 0]} />)}
+            </group>
+          </Solid>
+        </>
+      ) : <mesh geometry={geo.whole} material={mats.whole} castShadow receiveShadow />}
+    </group>
+  );
+};
+
+/** The row of plinths and pads under one span end: `x` = support line, `side` = −1 for the span on its −x side. */
+const Seats: React.FC<{ M: SiteMats; B: JembMats; x: number; side: 1 | -1; grow: number; open?: number }> = ({ B, x, side, grow, open = 0 }) => (
+  <>
+    {G.girder.z.map((z) => {
+      const hero = x === G.hero.pier && side === G.hero.side && z === G.hero.z, px = x + side * P.off;
+      return (
+        <group key={z}>
+          <mesh geometry={UNIT.box} material={B.pier} position={[px, JY.capTop + G.plinth.h / 2, z]} scale={[G.plinth.l, G.plinth.h, G.plinth.w]} castShadow receiveShadow />
+          <group position={[px, JY.padBot, z]}><Bearing B={B} shear={-side * grow} split={hero} open={hero ? open : 0} /></group>
+        </group>
+      );
+    })}
+  </>
+);
+
+// ---- spans, piers, abutments ------------------------------------------------------------------------------------------
+const Span: React.FC<{ M: SiteMats; B: JembMats; i: number; lift?: number; grow?: number; id?: string }> = ({ M, B, i, lift = 0, grow = 0, id }) => {
+  const x0 = G.lines[i] + G.gap / 2, x1 = G.lines[i + 1] - G.gap / 2, cx = (x0 + x1) / 2;
+  const g = useMemo(() => {
+    const H = G.half;
+    return {
+      slabMat: [B.precast, B.precast, B.road, B.precast, B.precast, B.precast] as Material[],
+      slab: worldBox(x0, x1, -G.slab, 0, -H, H),
+      kerbs: [1, -1].map((s) => worldBox(x0, x1, 0, 0.2, s > 0 ? G.road : -H, s > 0 ? H : -G.road)),
+      walls: [1, -1].map((s) => worldBox(x0, x1, 0.2, 1.0, s > 0 ? H - 0.28 : -H, s > 0 ? H : -H + 0.28)),
+      rails: [1, -1].map((s) => worldBox(x0, x1, 1.0, 1.09, s > 0 ? H - 0.24 : -H + 0.04, s > 0 ? H - 0.04 : -H + 0.24)),
+      edges: [worldBox(x0, x0 + 0.14, 0, 0.015, -G.road, G.road), worldBox(x1 - 0.14, x1, 0, 0.015, -G.road, G.road)],
+      diaph: [x0 + 0.75, cx, x1 - 0.75],
+    };
+  }, [B, x0, x1, cx]);
+  const body = (
+    <group position={[cx, lift, 0]} scale={[(SPAN_L + 2 * grow) / SPAN_L, 1, 1]}>
+      <group position={[-cx, 0, 0]}>
+        <mesh geometry={g.slab} material={g.slabMat} castShadow receiveShadow />
+        {g.kerbs.map((k, j) => <mesh key={`k${j}`} geometry={k} material={B.kerb} castShadow receiveShadow />)}
+        {g.walls.map((k, j) => <mesh key={`w${j}`} geometry={k} material={B.precast} castShadow receiveShadow />)}
+        {g.rails.map((k, j) => <mesh key={`r${j}`} geometry={k} material={M.steel} castShadow />)}
+        {g.edges.map((k, j) => <mesh key={`e${j}`} geometry={k} material={M.steel} />)}
+        {/* the rubber seal of the expansion joint hangs on this span's −x end */}
+        <mesh geometry={UNIT.box} material={M.tyre} position={[x0 - G.gap / 2, -0.07, 0]} scale={[G.gap, 0.06, 2 * G.road]} />
+        {G.girder.z.map((z) => <mesh key={z} geometry={girderGeo()} material={B.precast} position={[x0, JY.seat, z]} castShadow receiveShadow />)}
+        {g.diaph.map((x) => G.girder.z.slice(0, -1).map((z, j) => (
+          <mesh key={`${x}${z}`} geometry={UNIT.box} material={B.precast} position={[x, (JY.seat + 0.45 - G.slab) / 2, (z + G.girder.z[j + 1]) / 2]} scale={[0.25, G.girder.h - 0.45, G.girder.z[j + 1] - z - 0.18]} receiveShadow />
+        )))}
+      </group>
+    </group>
+  );
+  return id ? <Solid id={id} kind="prop">{body}</Solid> : body;
+};
+
+const Pier: React.FC<{ M: SiteMats; B: JembMats; x: number; grow: number; open: number }> = ({ M, B, x, grow, open }) => (
+  <>
+    <mesh geometry={capGeo()} material={B.pier} position={[x, JY.capTop, 0]} castShadow receiveShadow />
+    {[-2.3, 2.3].map((z) => <mesh key={z} geometry={UNIT.cyl} material={B.pier} position={[x, (JY.capBot + G.bank.bed - 2) / 2, z]} scale={[0.65, JY.capBot - G.bank.bed + 2, 0.65]} castShadow receiveShadow />)}
+    <mesh geometry={UNIT.box} material={B.pier} position={[x, G.water - 0.2, 0]} scale={[3.0, 1.6, 7.4]} castShadow receiveShadow />
+    <Seats M={M} B={B} x={x} side={-1} grow={grow} open={open} />
+    <Seats M={M} B={B} x={x} side={1} grow={grow} />
+  </>
+);
+
+/**
+ * The bridge: three spans, two piers, the pads on the piers and on the abutment seats. `lift` raises the first span
+ * (deck + girders, tagged "bentang"), `grow` lengthens every span by that much at each end, `open` raises the near
+ * half of the hero pad.
+ */
+export const JembatanGelagar: React.FC<{ M: SiteMats; B: JembMats; lift?: number; grow?: number; open?: number }> = ({ M, B, lift = 0, grow = 0, open = 0 }) => (
+  <>
+    <Span M={M} B={B} i={0} lift={lift} grow={grow} id="bentang" />
+    <Span M={M} B={B} i={1} grow={grow} />
+    <Span M={M} B={B} i={2} grow={grow} />
+    <Pier M={M} B={B} x={G.lines[1]} grow={grow} open={open} />
+    <Pier M={M} B={B} x={G.lines[2]} grow={grow} open={0} />
+    <Seats M={M} B={B} x={G.lines[0]} side={1} grow={grow} />
+    <Seats M={M} B={B} x={G.lines[3]} side={-1} grow={grow} />
+  </>
+);
+
+/**
+ * The crossing: the river, both grass banks, the approach roads on their fill and the abutment seats. Put `Land`
+ * beyond |x| = JEMB.bank.top (half = JEMB.half) for the country on each side.
+ */
+export const Tepian: React.FC<{ M: SiteMats; B: JembMats; far?: number }> = ({ M, B, far = 1500 }) => {
+  const g = useMemo(() => {
+    const H = G.half, k = G.bank;
+    return [-1, 1].map((s) => {
+      const xa = s * (G.lines[3] + G.gap / 2), xf = s * far, lo = Math.min(xa, xf), hi = Math.max(xa, xf);
+      const xs = s * (G.lines[3] - 0.9), pEnd = s * (G.lines[3] + 9);
+      return {
+        s,
+        slope: slopeGeo(s * k.top, -0.08, s * k.toe, k.bed, -far, far),
+        road: worldBox(lo, hi, -14, 0, -H, H),
+        seat: worldBox(Math.min(xa, xs), Math.max(xa, xs), -11, JY.capTop, -H, H),
+        kerbs: [1, -1].map((q) => worldBox(lo, hi, 0, 0.2, q > 0 ? G.road : -H, q > 0 ? H : -G.road)),
+        walls: [1, -1].map((q) => worldBox(Math.min(xa, pEnd), Math.max(xa, pEnd), 0.2, 1.0, q > 0 ? H - 0.28 : -H, q > 0 ? H : -H + 0.28)),
+      };
+    });
+  }, [far]);
+  const roadMat = useMemo(() => [B.pier, B.pier, B.road, B.pier, B.pier, B.pier] as Material[], [B]);
+  return (
+    <>
+      <Water M={M} x0={-G.bank.toe - 3.5} x1={G.bank.toe + 3.5} z0={-far} z1={far} y={G.water} />
+      {g.map((b) => (
+        <group key={b.s}>
+          <mesh geometry={b.slope} material={M.grass} receiveShadow />
+          <mesh geometry={b.road} material={roadMat} receiveShadow />
+          <mesh geometry={b.seat} material={B.pier} castShadow receiveShadow />
+          {b.kerbs.map((k, j) => <mesh key={`k${j}`} geometry={k} material={B.kerb} receiveShadow />)}
+          {b.walls.map((k, j) => <mesh key={`w${j}`} geometry={k} material={B.precast} castShadow receiveShadow />)}
+        </group>
+      ))}
+    </>
+  );
+};
+
+==== 14627 src/kits/infrastruktur/struktur/menara.tsx
+// INFRASTRUKTUR kit — structure: a high-voltage lattice transmission tower (menara SUTT / SUTET) and its line.
+// The line runs along x, the cross-arms reach out along ±z, the ground is y = 0. A tower is a list of MEMBERS between
+// node points (legs, X-bracing, horizontals, arm chords), drawn as one instanced mesh, so every panel really is made
+// of triangles and any of them can be pointed at. Each leg stands on its own pad-and-chimney FOUNDATION: real boxes
+// under the ground, so a ground cut through the near legs (the plane x = centre + MENARA.half) shows them in section
+// between the soil layers of `MenaraTanah`. Conductors and the earth wire are sagging curves (`kabelGeo`).
+// Generic shapes, no operator marks. Proportions are an example tower; member sizes are drawn thicker than real
+// (`thick`), so tag the film "ukuran batang diperbesar".
+
+import React, { useMemo } from "react";
+import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, InstancedMesh, type Material, Object3D, Vector3 } from "three";
+import { worldBox } from "../outdoor.tsx";
+import { Strata, std, UNIT, type SiteMats } from "../site.tsx";
+import { ORG } from "../skin.tsx";
+
+export const MENARA = {
+  H: 52, // top of the earth-wire peak
+  half: 5, // half the leg spacing at the ground (a 10 m square base)
+  cap: 0.35, // the concrete chimney stands this far out of the ground; the steel starts here
+  /** panel levels of the body and the cage (y) and the half width there */
+  profile: [[0.35, 5], [31, 1.3], [48, 0.95]] as [number, number][],
+  levels: [0.35, 8.55, 15.15, 20.4, 24.6, 28, 31, 34.5, 38, 41.5, 45, 48],
+  arms: [{ y: 31, len: 7.2 }, { y: 38, len: 6.6 }, { y: 45, len: 6.0 }], // each arm fills the panel above its level
+  ins: 3.0, // insulator string
+  span: 320, sag: 10, sagEarth: 6.5,
+  t: { leg: 0.36, brace: 0.2 }, // member thickness at thick = 1 (already about 1.6× a real angle)
+  found: { col: 0.9, pad: 3.2, yPad: -2.4, yBot: -3.0 }, // chimney 0.9 m square down to the pad; pad 3.2 m square, 0.6 m thick
+  plot: { x: 12, z: 12 }, // the dry grass plot the tower stands on (half sizes), a step above the rice fields
+  field: -0.25, // the rice fields around it
+  layers: [-1.1, -3.0, -6.6, -60], // undersides of the soil layers: topsoil, clay, dense soil, hard layer
+};
+
+/** half width of the body at height y */
+export const menaraW = (y: number) => {
+  const p = MENARA.profile;
+  for (let i = 0; i + 1 < p.length; i++) if (y <= p[i + 1][0]) return p[i][1] + ((p[i + 1][1] - p[i][1]) * (y - p[i][0])) / (p[i + 1][0] - p[i][0]);
+  return p[p.length - 1][1];
+};
+
+export type Member = { a: Vector3; b: Vector3; t: number };
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+const mix = (a: Vector3, b: Vector3, k: number) => a.clone().lerp(b, k);
+
+/** Every member of one tower (local frame: centre of the base on the ground) + where the insulators hang. */
+export const menaraMembers = () => {
+  const { levels: L, arms, t, H } = MENARA, out: Member[] = [], tips: Vector3[] = [];
+  const add = (a: Vector3, b: Vector3, th: number) => out.push({ a, b, t: th });
+  for (let i = 0; i + 1 < L.length; i++) {
+    const y0 = L[i], y1 = L[i + 1], w0 = menaraW(y0), w1 = menaraW(y1), cage = y0 >= 31;
+    const leg = cage ? t.leg * 0.8 : t.leg, br = cage ? t.brace * 0.9 : t.brace;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(V(sx * w0, i === 0 ? y0 - 0.2 : y0, sz * w0), V(sx * w1, y1, sz * w1), leg);
+    for (const s of [-1, 1]) {
+      // the two faces across x, then the two across z: an X and the horizontal that closes its top
+      add(V(s * w0, y0, -w0), V(s * w1, y1, w1), br); add(V(s * w0, y0, w0), V(s * w1, y1, -w1), br); add(V(s * w1, y1, -w1), V(s * w1, y1, w1), br);
+      add(V(-w0, y0, s * w0), V(w1, y1, s * w1), br); add(V(w0, y0, s * w0), V(-w1, y1, s * w1), br); add(V(-w1, y1, s * w1), V(w1, y1, s * w1), br);
+    }
+  }
+  const top = L[L.length - 1], wt = menaraW(top);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(V(sx * wt, top, sz * wt), V(0, H, 0), t.brace);
+  for (const arm of arms) {
+    const yB = L[L.indexOf(arm.y) + 1], wA = menaraW(arm.y), wB = menaraW(yB);
+    for (const s of [-1, 1]) {
+      const tip = V(0, arm.y + 0.4, s * arm.len);
+      const lo = [-1, 1].map((sx) => V(sx * wA, arm.y, s * wA)), hi = [-1, 1].map((sx) => V(sx * wB, yB, s * wB));
+      for (const k of [0, 1]) { add(lo[k], tip, t.brace * 1.05); add(hi[k], tip, t.brace * 0.95); }
+      let prev: Vector3[] | null = null;
+      for (const f of [0.34, 0.68]) {
+        const pl = lo.map((p) => mix(p, tip, f)), ph = hi.map((p) => mix(p, tip, f));
+        for (const k of [0, 1]) { add(pl[k], ph[k], t.brace * 0.8); add(prev ? prev[k] : lo[k], ph[k], t.brace * 0.8); }
+        add(pl[0], pl[1], t.brace * 0.8); add(ph[0], ph[1], t.brace * 0.8);
+        prev = pl;
+      }
+      tips.push(tip.clone().add(V(0, -0.15, 0)));
+    }
+  }
+  return { members: out, tips, apex: V(0, H, 0) };
+};
+
+/** The top triangle of panel `i` on the tower's +x face (the horizontal and the two half diagonals under it). */
+export const menaraSegitiga = (i: number): [Vector3, Vector3, Vector3] => {
+  const y0 = MENARA.levels[i], y1 = MENARA.levels[i + 1], w0 = menaraW(y0), w1 = menaraW(y1), s = w0 / (w0 + w1);
+  return [V(w0 + (w1 - w0) * s, y0 + (y1 - y0) * s, 0), V(w1, y1, w1), V(w1, y1, -w1)];
+};
+
+const UP = new Vector3(0, 1, 0);
+/** Lay `list` out on an instanced box mesh; `k` multiplies every thickness (call again to re-thicken). */
+export const placeMembers = (mesh: InstancedMesh, list: Member[], k = 1) => {
+  const o = new Object3D(), d = new Vector3();
+  list.forEach((m, i) => {
+    d.subVectors(m.b, m.a);
+    const len = d.length(), th = m.t * k;
+    o.position.addVectors(m.a, m.b).multiplyScalar(0.5);
+    o.quaternion.setFromUnitVectors(UP, d.normalize());
+    o.scale.set(th, len + th * 0.5, th);
+    o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.userData.k = k;
+};
+/** Steel members between node points as one instanced mesh of square bars. */
+export const batang = (list: Member[], mat: Material, k = 1) => {
+  const mesh = new InstancedMesh(UNIT.box, mat, list.length);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  placeMembers(mesh, list, k);
+  return mesh;
+};
+
+export type MenaraMats = ReturnType<typeof useMenaraMats>;
+export const useMenaraMats = () => useMemo(() => ({
+  baja: std("#8d969c", { rough: 0.62, metal: 0.35 }), // galvanised steel, dull enough to read against the sky
+  kabel: std("#474c52", { rough: 0.6, metal: 0.3 }),
+  isolator: std("#6e3b2a", { rough: 0.3, metal: 0.1 }),
+  aksen: std(ORG, { rough: 0.45, metal: 0.2, emissive: ORG, ei: 0.5 }),
+}), []);
+
+const DISC = new CylinderGeometry(1, 1, 1, 14);
+const N_DISC = 9;
+/** One tower: lattice, cross-arms, insulator strings. Mount it in a group at the tower's centre. `thick` multiplies
+ *  the member thickness (far towers and long shots need it to stay a couple of pixels wide — tag the film). */
+export const Menara: React.FC<{ mats: MenaraMats; thick?: number }> = ({ mats, thick = 1 }) => {
+  const g = useMemo(() => {
+    const m = menaraMembers();
+    const disc = new InstancedMesh(DISC, mats.isolator, m.tips.length * (N_DISC + 1));
+    disc.castShadow = true;
+    return { ...m, steel: batang(m.members, mats.baja, 1), disc };
+  }, [mats]);
+  if (g.steel.userData.k !== thick) placeMembers(g.steel, g.members, thick);
+  if (g.disc.userData.k !== thick) {
+    const o = new Object3D(), r = 0.2 * Math.sqrt(thick), step = MENARA.ins / N_DISC;
+    g.tips.forEach((p, i) => {
+      for (let k = 0; k < N_DISC; k++) { o.position.set(p.x, p.y - 0.25 - k * step, p.z); o.scale.set(r, 0.11 * Math.sqrt(thick), r); o.updateMatrix(); g.disc.setMatrixAt(i * (N_DISC + 1) + k, o.matrix); }
+      o.position.set(p.x, p.y - MENARA.ins / 2, p.z); o.scale.set(r * 0.3, MENARA.ins, r * 0.3); o.updateMatrix(); g.disc.setMatrixAt(i * (N_DISC + 1) + N_DISC, o.matrix);
+    });
+    g.disc.instanceMatrix.needsUpdate = true; g.disc.computeBoundingSphere(); g.disc.userData.k = thick;
+  }
+  return <><primitive object={g.steel} /><primitive object={g.disc} /></>;
+};
+
+const STEEL = new Color("#8d969c"), ACCENT = new Color(ORG);
+/** One triangle of the lattice redrawn in the accent colour: `k` 0…1 turns it from steel to orange and thickens it
+ *  (no transparency, so nothing pops and the depth passes stay clean). */
+export const MenaraSegitiga: React.FC<{ mats: MenaraMats; panel: number; k: number; thick?: number }> = ({ mats, panel, k, thick = 1 }) => {
+  const g = useMemo(() => {
+    const [a, b, c] = menaraSegitiga(panel), t = MENARA.t.brace;
+    const list: Member[] = [{ a, b, t }, { a, b: c, t }, { a: b, b: c, t }];
+    return { list, mesh: batang(list, mats.aksen, 1) };
+  }, [mats, panel]);
+  const th = thick * (1.03 + 0.45 * k);
+  if (g.mesh.userData.k !== th) placeMembers(g.mesh, g.list, th);
+  mats.aksen.color.lerpColors(STEEL, ACCENT, k);
+  mats.aksen.emissiveIntensity = 0.5 * k;
+  mats.aksen.metalness = 0.35 - 0.15 * k;
+  g.mesh.castShadow = false;
+  return k > 0.002 ? <primitive object={g.mesh} /> : null;
+};
+
+/** A sagging wire through `pts` as a thin tube; `r(x)` = its radius where it passes x. */
+const tube = (pts: Vector3[], r: (x: number) => number, pos: number[], idx: number[], sides = 5) => {
+  const base = pos.length / 3;
+  pts.forEach((p) => {
+    const rad = r(p.x);
+    for (let k = 0; k < sides; k++) { const a = (k / sides) * Math.PI * 2; pos.push(p.x, p.y + Math.cos(a) * rad, p.z + Math.sin(a) * rad); }
+  });
+  for (let j = 0; j + 1 < pts.length; j++) for (let k = 0; k < sides; k++) {
+    const a = base + j * sides + k, b = base + j * sides + ((k + 1) % sides), c = a + sides, d = b + sides;
+    idx.push(a, c, b, b, c, d);
+  }
+};
+/** Conductors (six phases) and the earth wire from tower to tower: parabolic sag between the attachment points.
+ *  `towers` = centre x and base height of each tower in order along the line. */
+export const kabelGeo = (towers: { x: number; y: number }[], r: (x: number) => number = () => 0.07, n = 40) => {
+  const pos: number[] = [], idx: number[] = [], { arms, ins, sag, sagEarth, H } = MENARA;
+  const wires: { y: number; z: number; sag: number; k: number }[] = [{ y: H, z: 0, sag: sagEarth, k: 0.7 }];
+  for (const a of arms) for (const s of [-1, 1]) wires.push({ y: a.y + 0.25 - ins, z: s * a.len, sag, k: 1 });
+  for (let i = 0; i + 1 < towers.length; i++) for (const w of wires) {
+    const A = towers[i], B = towers[i + 1];
+    tube(Array.from({ length: n + 1 }, (_, j) => { const u = j / n; return V(A.x + (B.x - A.x) * u, A.y + (B.y - A.y) * u + w.y - 4 * w.sag * u * (1 - u), w.z); }), (x) => r(x) * w.k, pos, idx);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+};
+export const MenaraKabel: React.FC<{ mats: MenaraMats; towers: { x: number; y: number }[]; r?: (x: number) => number }> = ({ mats, towers, r }) => {
+  const geo = useMemo(() => kabelGeo(towers, r), [towers, r]);
+  return <mesh geometry={geo} material={mats.kabel} castShadow />;
+};
+
+/** The four foundations of the tower centred on x = `x`: a square pad with a chimney up to the leg. `clip` keeps only
+ *  the part between two x planes (the far block ends a hair in front of the cut so the concrete section never fights
+ *  the soil face; the near block carries the other halves away). `stub` draws the steel leg angle cast into the
+ *  chimneys on that face. */
+export const MenaraPondasi: React.FC<{ M: SiteMats; mats: MenaraMats; x: number; clip?: [number, number]; stub?: boolean }> = ({ M, mats, x, clip = [-1e6, 1e6], stub = false }) => {
+  const g = useMemo(() => {
+    const { half, cap, found: F } = MENARA, out: { geo: BufferGeometry; z: number }[] = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const cx = x + sx * half, cz = sz * half;
+      for (const [w, y0, y1] of [[F.col, F.yPad, cap], [F.pad, F.yBot, F.yPad]] as const) {
+        const x0 = Math.max(cx - w / 2, clip[0]), x1 = Math.min(cx + w / 2, clip[1]);
+        if (x1 - x0 > 0.01) out.push({ geo: worldBox(x0, x1, y0, y1, cz - w / 2, cz + w / 2), z: cz });
+      }
+    }
+    return out;
+  }, [x, clip[0], clip[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mat = useMemo(() => [M.cc, M.cc, M.concrete, M.concrete, M.concrete, M.concrete] as Material[], [M]);
+  const slope = (MENARA.half - menaraW(MENARA.levels[1])) / (MENARA.levels[1] - MENARA.levels[0]);
+  return (
+    <>
+      {g.map((b, i) => <mesh key={i} geometry={b.geo} material={mat} castShadow receiveShadow />)}
+      {stub ? [-1, 1].map((s) => (
+        <mesh key={s} geometry={UNIT.box} material={mats.baja} position={[clip[1] - 0.06, -0.72, s * (MENARA.half + slope * 1.07)]} rotation={[-s * Math.atan(slope), 0, 0]} scale={[0.16, 2.2, 0.2]} />
+      )) : null}
+    </>
+  );
+};
+
+/** The ground under and around a tower from x0 to x1, as soil layers down to 60 m: rice fields a step below the
+ *  tower's grass plot (`plotX` = the plot's centre, null = fields only). Build it twice for a cut: the far block and
+ *  the near block that sinks. Every +x / −x end face is a section. */
+export const MenaraTanah: React.FC<{ M: SiteMats; x0: number; x1: number; plotX?: number | null; far?: number }> = ({ M, x0, x1, plotX = null, far = 1500 }) => {
+  const { plot, field, layers: Y } = MENARA;
+  const mats = useMemo(() => {
+    const top = (t: Material) => [M.soil, M.soil, t, M.soil, M.soil, M.soil] as Material[];
+    const rest: [number, Material][] = [[Y[1], M.clay], [Y[2], M.fill], [Y[3], M.rock]];
+    return { sawah: [[Y[0], top(M.sawah)], ...rest] as [number, Material | Material[]][], plot: [[Y[0], top(M.grass)], ...rest] as [number, Material | Material[]][] };
+  }, [M, Y]);
+  const a = plotX === null ? x1 : Math.min(Math.max(plotX - plot.x, x0), x1), b = plotX === null ? x1 : Math.min(Math.max(plotX + plot.x, x0), x1);
+  return (
+    <>
+      {a - x0 > 0.01 ? <Strata x0={x0} x1={a} z0={-far} z1={far} top={field} layers={mats.sawah} /> : null}
+      {b - a > 0.01 ? (
+        <>
+          <Strata x0={a} x1={b} z0={-far} z1={-plot.z} top={field} layers={mats.sawah} />
+          <Strata x0={a} x1={b} z0={-plot.z} z1={plot.z} top={0} layers={mats.plot} />
+          <Strata x0={a} x1={b} z0={plot.z} z1={far} top={field} layers={mats.sawah} />
+        </>
+      ) : null}
+      {x1 - b > 0.01 ? <Strata x0={b} x1={x1} z0={-far} z1={far} top={field} layers={mats.sawah} /> : null}
+    </>
+  );
+};
+
+==== 31077 src/kits/infrastruktur/struktur/rel.tsx
+// INFRASTRUKTUR kit — structure: a single-track railway on a low embankment, 1067 mm gauge, jointed rail.
+// The track runs along x, rail top at y ≈ 0.2, ballast top at y = 0, the track centre at z = 0. Dimensions follow
+// PM 60/2012 (Persyaratan Teknis Jalur Kereta Api): rail R.54 (159 mm tall, 140 mm foot, 70 mm head, 16 mm web),
+// concrete sleepers 2.0 m × ≤ 0.26 m × ≤ 0.22 m every 60 cm, ballast shoulder 1.5 m from the centre, sub-ballast
+// under it; a joint = two fish plates (pelat sambung), left and right, with bolts.
+// Everything is real geometry: the bed is a stack of prisms (any plane x = const is a section), rails are an extruded
+// profile, so a film can open a gap, heat the rail, bend it, or slide a fish plate off.
+// Also here: the train (a locomotive + 3 coaches, generic colours, wheels that turn) and three small helpers the
+// shared kit does not have yet — `prism` (a world-UV extrusion for sloped layers), `bendZ` and `SunBias`.
+
+import React, { useLayoutEffect, useMemo } from "react";
+import { useThree } from "@react-three/fiber";
+import {
+  BufferGeometry, CatmullRomCurve3, CylinderGeometry, type DirectionalLight, Float32BufferAttribute, InstancedMesh, LatheGeometry, type Material,
+  Matrix4, ShapeUtils, TubeGeometry, Vector2, Vector3,
+} from "three";
+import { rng, tileTex } from "../outdoor.tsx";
+import { gravelTex, speck, std, Strata, UNIT, type SiteMats } from "../site.tsx";
+import { RB } from "../kendaraan.tsx";
+
+const RAIL_Z = 1.067 / 2 + 0.035; // gauge is measured between the heads: centre line of a rail
+export const REL = {
+  gauge: 1.067, railZ: RAIL_Z,
+  rail: { h: 0.159, foot: 0.14, head: 0.07, web: 0.016, length: 25 }, // R.54; a standard rail is 25 m (PD 10)
+  sleeper: { length: 2, width: 0.24, height: 0.2, step: 0.6, first: 0.3 }, // the joint at x = 0 hangs between two sleepers
+  y: { rail: 0.199, foot: 0.04, sleeper: 0.03, ballast: -0.47, sub: -0.72, land: -1.9 }, // tops of rail / sleeper, undersides of the layers
+  half: { top: 1.5, ballast: 2.35, sub: 2.9, subFoot: 3.3, emb: 3.6, toe: 5.4 }, // half widths of the bed, top down
+  plate: { half: 0.25, bolts: [-0.19, -0.07, 0.07, 0.19], boltY: 0.0715 },
+  gap: 0.036, // the open joint as modelled (enlarged: tag it "celah diperbesar")
+  near: 50, // real sleepers within ±near of x = 0; beyond that they are painted on the ballast (no moiré from the air)
+  rails: 156, // real rails within ±rails
+};
+
+// ---- geometry helpers --------------------------------------------------------------------------------------------------
+export type P2 = [number, number]; // [z, y]
+/**
+ * A prism along x through the stations `xs`, with the cross-section `pts` ([z, y], counter-clockwise with z to the right
+ * and y up). UVs are world metres like `worldBox`: level faces (x, z), sloped and upright faces (x, distance along the
+ * outline), the end caps (z, y). Material groups: `edge[i]` for the face of outline edge i (default 0), `cap` for both
+ * end faces (default 0). Flat-shaded.
+ */
+export const prism = (xs: number[], pts: P2[], o: { edge?: number[]; cap?: number } = {}) => {
+  const n = pts.length, per = [0];
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; per.push(per[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const B: { p: number[]; uv: number[] }[] = [];
+  const bucket = (m: number) => (B[m] ??= { p: [], uv: [] });
+  for (let k = 0; k + 1 < xs.length; k++) {
+    const xa = xs[k], xb = xs[k + 1];
+    for (let i = 0; i < n; i++) {
+      const [z0, y0] = pts[i], [z1, y1] = pts[(i + 1) % n], level = Math.abs(y1 - y0) < 1e-6;
+      const v0 = level ? z0 : per[i], v1 = level ? z1 : per[i + 1], b = bucket(o.edge?.[i] ?? 0);
+      b.p.push(xa, y0, z0, xb, y0, z0, xa, y1, z1, xb, y0, z0, xb, y1, z1, xa, y1, z1);
+      b.uv.push(xa, v0, xb, v0, xa, v1, xb, v0, xb, v1, xa, v1);
+    }
+  }
+  const tris = ShapeUtils.triangulateShape(pts.map(([z, y]) => new Vector2(z, y)), []);
+  const cap = (x: number, plus: boolean) => {
+    const b = bucket(o.cap ?? 0);
+    for (const t of tris) {
+      const [a, c, d] = t.map((i) => pts[i]);
+      const ccw = (c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0]) > 0; // counter-clockwise faces −x
+      for (const q of ccw === plus ? [a, d, c] : [a, c, d]) { b.p.push(x, q[1], q[0]); b.uv.push(q[0], q[1]); }
+    }
+  };
+  cap(xs[0], false); cap(xs[xs.length - 1], true);
+  const g = new BufferGeometry();
+  let P: number[] = [], U: number[] = [], at = 0;
+  B.forEach((b, m) => { g.addGroup(at, b.p.length / 3, m); P = P.concat(b.p); U = U.concat(b.uv); at += b.p.length / 3; });
+  g.setAttribute("position", new Float32BufferAttribute(P, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(U, 2));
+  g.computeVertexNormals();
+  return g;
+};
+
+/** Shift every vertex of `g` sideways by `dz(x)` from its rest shape (call again with another function; 0 restores). */
+export const bendZ = (g: BufferGeometry, dz: (x: number) => number) => {
+  const p = g.attributes.position;
+  const base = (g.userData.base ??= (p.array as Float32Array).slice()) as Float32Array;
+  for (let i = 0; i < p.count; i++) p.setZ(i, base[i * 3 + 2] + dz(base[i * 3]));
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+};
+
+/** A track buckle (ILUSTRASI): the sideways shift and the slope dz/dx at `x` for a kink of amplitude `a` centred on
+ *  `xc`, `half` long each way — one big bow with a smaller counter-bow on each side, flat again at both ends. */
+export const tekuk = (x: number, a: number, xc: number, half: number): [number, number] => {
+  const u = (x - xc) / half;
+  if (!a || Math.abs(u) >= 1) return [0, 0];
+  const c = Math.cos((Math.PI * u) / 2), s = Math.sin((Math.PI * u) / 2), k = Math.cos(1.5 * Math.PI * u);
+  return [a * c * c * k, (a * (-Math.PI * c * s * k - c * c * 1.5 * Math.PI * Math.sin(1.5 * Math.PI * u))) / half];
+};
+
+// convex-ish loft through rings of equal length (faces turned outward from the centroid), flat-shaded, UV = (x, z)
+const loft = (rings: number[][][]) => {
+  const P: number[] = [], c = [0, 0, 0];
+  let n = 0;
+  for (const r of rings) for (const p of r) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; n++; }
+  c[0] /= n; c[1] /= n; c[2] /= n;
+  const tri = (a: number[], b: number[], d: number[]) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    const out = (uy * vz - uz * vy) * ((a[0] + b[0] + d[0]) / 3 - c[0]) + (uz * vx - ux * vz) * ((a[1] + b[1] + d[1]) / 3 - c[1]) + (ux * vy - uy * vx) * ((a[2] + b[2] + d[2]) / 3 - c[2]);
+    P.push(...a, ...(out >= 0 ? b : d), ...(out >= 0 ? d : b));
+  };
+  for (let k = 0; k + 1 < rings.length; k++) {
+    const A = rings[k], Bn = rings[k + 1], m = A.length;
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; tri(A[i], A[j], Bn[j]); tri(A[i], Bn[j], Bn[i]); }
+  }
+  for (const r of [rings[0], rings[rings.length - 1]]) for (let i = 1; i + 1 < r.length; i++) tri(r[0], r[i], r[i + 1]);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(P, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(P.flatMap((_, i) => (i % 3 === 0 ? [P[i], P[i + 2]] : [])), 2));
+  g.computeVertexNormals();
+  return g;
+};
+
+// ---- the rail: R.54 outline (foot bottom at y = 0, centre z = 0), counter-clockwise --------------------------------------
+const RAIL_HALF: P2[] = [[0.07, 0], [0.07, 0.011], [0.03, 0.022], [0.014, 0.032], [0.008, 0.045], [0.008, 0.098], [0.014, 0.108], [0.035, 0.117], [0.035, 0.15], [0.03, 0.157], [0.018, 0.159]];
+const RAIL_PTS: P2[] = [...RAIL_HALF, ...RAIL_HALF.slice().reverse().map(([z, y]): P2 => [-z, y])];
+const RAIL_EDGE = RAIL_PTS.map((_, i) => (i >= 8 && i <= 12 ? 1 : 0)); // the running surface is polished
+/** A rail through the stations `xs` on the line z = `z`. Materials: [side, running surface, sawn end]. */
+export const railGeo = (xs: number[], z: number) => prism(xs, RAIL_PTS.map(([pz, py]): P2 => [pz + z, py + REL.y.foot]), { edge: RAIL_EDGE, cap: 2 });
+
+// a fish plate between the head and the foot, on the +z side of a rail centred on z = 0 (foot bottom at y = 0)
+const PLATE: P2[] = [[0.0095, 0.037], [0.04, 0.022], [0.04, 0.116], [0.034, 0.115], [0.0095, 0.1046]];
+const PLATE_GEO = prism([-REL.plate.half, REL.plate.half], PLATE);
+const PLATE_GEO_IN = prism([-REL.plate.half, REL.plate.half], PLATE.slice().reverse().map(([z, y]): P2 => [-z, y]));
+const HEX = new CylinderGeometry(1, 1, 1, 6);
+
+// ---- sleepers and fastenings --------------------------------------------------------------------------------------------
+// a prestressed concrete sleeper: 2 m long, tapered sides, the middle a little lower than the rail seats (bottom at y = 0)
+const SLEEPER = loft([[-1, 0.19, 0.1], [-0.84, 0.2, 0.098], [-0.34, 0.2, 0.098], [0, 0.166, 0.088], [0.34, 0.2, 0.098], [0.84, 0.2, 0.098], [1, 0.19, 0.1]].map(([z, h, wt]) => [[-0.12, 0, z], [0.12, 0, z], [wt, h, z], [-wt, h, z]]));
+// an elastic clip: a bent spring-steel rod, its centre leg in the cast shoulder, its toe on the rail foot
+// (x along the rail, y above the sleeper top, z away from the rail centre)
+const CLIP = new TubeGeometry(new CatmullRomCurve3([[-0.05, 0.03, 0.098], [0.03, 0.03, 0.098], [0.062, 0.034, 0.108], [0.066, 0.04, 0.128], [0.03, 0.046, 0.142], [-0.03, 0.046, 0.14], [-0.064, 0.042, 0.122], [-0.066, 0.04, 0.09], [-0.045, 0.042, 0.066], [0, 0.045, 0.055]].map(([x, y, z]) => new Vector3(x, y, z))), 30, 0.009, 6, false);
+
+const GREYS = ["#8a8985", "#9d9b96", "#74726e", "#a9a6a0", "#8f8b84", "#b3afa8", "#696763"];
+type Wrap = (x: number, y: number, r: number, paint: (x: number, y: number) => void) => void;
+/** Crushed-stone ballast drawn on a w × h canvas at `pxm` pixels per metre: packed angular stones of 3–6 cm, each a
+ *  small polygon with a lit and a shaded facet (the kit's `gravelTex` draws rounded pebbles). */
+const crushed = (g: CanvasRenderingContext2D, wrap: Wrap, w: number, h: number, pxm: number, seed: number) => {
+  const r = rng(seed);
+  g.fillStyle = "#4b453f"; g.fillRect(0, 0, w, h);
+  const n = Math.round(((w * h) / (Math.PI * (0.022 * pxm) ** 2 * 0.8)) * 2.3);
+  const path = (pts: number[][], k = 1, ox = 0, oy = 0) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * k + ox, y * k + oy) : g.moveTo(x * k + ox, y * k + oy))); g.closePath(); g.fill(); };
+  for (let i = 0; i < n; i++) {
+    const x = r() * w, y = r() * h, rad = (0.014 + r() * 0.017) * pxm, rot = r() * 6.283, k = 5 + Math.floor(r() * 3), sq = 0.7 + r() * 0.3, col = GREYS[Math.floor(r() * GREYS.length)];
+    const pts = Array.from({ length: k }, (_, j) => { const a = rot + (j / k) * 6.283 + (r() - 0.5) * 0.5, rr = rad * (0.72 + r() * 0.4); return [Math.cos(a) * rr, Math.sin(a) * rr * sq]; });
+    const f = Math.floor(r() * k), lit = [pts[f], pts[(f + 1) % k], pts[(f + 2) % k]], dim = [pts[(f + 3) % k], pts[(f + 4) % k], [0, 0]];
+    wrap(x, y, rad * 1.4 + 3, (px, py) => {
+      g.fillStyle = "rgba(16,14,12,0.6)"; path(pts, 1.12, px + 0.8, py + 1.4);
+      g.fillStyle = col; path(pts, 1, px, py);
+      g.fillStyle = "rgba(255,255,255,0.14)"; path(lit, 1, px, py);
+      g.fillStyle = "rgba(0,0,0,0.13)"; path(dim, 1, px, py);
+    });
+  }
+};
+const ballastTex = () => tileTex(1024, 1024, 1, 1, (g, wrap) => crushed(g, wrap, 1024, 1024, 1024, 13));
+/** The far track seen from the air: ballast with the sleepers and both rails painted on it (a 0.6 m × 3.2 m tile). It
+ *  is mip-mapped, so 5 000 sleepers on the way to the horizon melt into a tone instead of shimmering. */
+const farTrackTex = () => {
+  const W = 192, H = 1024, m = 320, t = tileTex(W, H, 0.6, 3.2, (g, wrap) => {
+    crushed(g, wrap, W, H, m, 17);
+    g.fillStyle = "rgba(30,26,22,0.35)"; g.fillRect(96 - 0.13 * m, H / 2 - 1.02 * m, 0.26 * m, 2.04 * m);
+    g.fillStyle = "#bdb9ae"; g.fillRect(96 - 0.1 * m, H / 2 - m, 0.2 * m, 2 * m);
+    for (const s of [-1, 1]) {
+      const y = H / 2 + s * RAIL_Z * m;
+      g.fillStyle = "rgba(20,16,14,0.45)"; g.fillRect(0, y - 0.03 * m, W, 0.14 * m); // the rail's own shadow
+      g.fillStyle = "#4e3a2f"; g.fillRect(0, y - 0.07 * m, W, 0.14 * m);
+      g.fillStyle = "#b9bfc4"; g.fillRect(0, y - 0.03 * m, W, 0.06 * m);
+    }
+  });
+  t.offset.set(0, 0.5);
+  return t;
+};
+const castTex = () => tileTex(256, 256, 0.5, 0.5, (g) => {
+  const r = rng(71);
+  g.fillStyle = "#bdb9ae"; g.fillRect(0, 0, 256, 256);
+  speck(g, r, 256, 256, 2600, 0.1);
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(70,62,52,${0.03 + r() * 0.05})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 10 + r() * 30, 6 + r() * 16, r() * 3, 0, 7); g.fill(); }
+});
+
+export type RelMats = ReturnType<typeof useRelMats>;
+/** The railway's own materials. `rail` and `railTop` carry a heat tint: set their `emissiveIntensity` (0 = cold). */
+export const useRelMats = () => useMemo(() => ({
+  rail: std("#5b4335", { rough: 0.72, metal: 0.45, emissive: "#ff4a1a", ei: 0 }),
+  railTop: std("#cfd4d8", { rough: 0.3, metal: 0.85, emissive: "#ff4a1a", ei: 0 }),
+  railEnd: std("#86766a", { rough: 0.6, metal: 0.5 }),
+  plate: std("#4a443f", { rough: 0.6, metal: 0.5 }),
+  bolt: std("#9a9fa3", { rough: 0.45, metal: 0.7 }),
+  hole: std("#0b0b0c", { rough: 1 }),
+  ballast: std("#ffffff", { map: ballastTex(), rough: 1 }),
+  far: std("#ffffff", { map: farTrackTex(), rough: 1 }),
+  sub: std("#ffffff", { map: gravelTex(0.4, ["#b4a587", "#c6b999", "#9f9177", "#d2c6a8", "#a89a80"]), rough: 1 }),
+  sleeper: std("#ffffff", { map: castTex(), rough: 0.95 }),
+  pad: std("#222325", { rough: 0.9 }),
+  shoulder: std("#3a3432", { rough: 0.7, metal: 0.4 }),
+  clip: std("#6d3b2a", { rough: 0.55, metal: 0.5 }),
+  wheel: std("#7d8286", { rough: 0.42, metal: 0.75 }),
+  wheelWeb: std("#3c3d40", { rough: 0.65, metal: 0.4 }),
+}), []);
+
+/** One block of the bed from x0 to x1: ballast with its shoulders, sub-ballast, the embankment and the ground under
+ *  it. Their end faces are the section. `painted` = the far look (sleepers and rails drawn on the ballast). */
+export const RelBed: React.FC<{ M: SiteMats; R: RelMats; x0: number; x1: number; painted?: boolean }> = ({ M, R, x0, x1, painted = false }) => {
+  const g = useMemo(() => {
+    const { y: Y, half: H } = REL;
+    return {
+      ballast: prism([x0, x1], [[-H.ballast, Y.ballast], [H.ballast, Y.ballast], [H.top, 0], [-H.top, 0]], { edge: [0, 0, 1, 0] }),
+      sub: prism([x0, x1], [[-H.subFoot, Y.sub], [H.subFoot, Y.sub], [H.sub, Y.ballast], [-H.sub, Y.ballast]]),
+      emb: prism([x0, x1], [[-H.toe, Y.land], [H.toe, Y.land], [H.emb, Y.sub], [-H.emb, Y.sub]], { edge: [0, 1, 0, 1] }),
+      ground: [[-4.6, M.soil], [-60, M.clay]] as [number, Material][],
+    };
+  }, [M, x0, x1]);
+  return (
+    <>
+      <mesh geometry={g.ballast} material={[R.ballast, painted ? R.far : R.ballast]} castShadow receiveShadow />
+      <mesh geometry={g.sub} material={R.sub} receiveShadow />
+      <mesh geometry={g.emb} material={[M.fill, M.grass]} receiveShadow />
+      <Strata x0={x0} x1={x1} z0={-REL.half.toe} z1={REL.half.toe} top={REL.y.land} layers={g.ground} />
+    </>
+  );
+};
+
+/** Sleeper positions between x0 and x1: every 60 cm, placed so that the joint at x = 0 hangs between two sleepers. */
+export const sleeperXs = (x0: number, x1: number) => {
+  const { step, first } = REL.sleeper, xs: number[] = [];
+  for (let k = Math.ceil((x0 - first) / step); first + k * step < x1; k++) xs.push(Math.round((first + k * step) * 1000) / 1000);
+  return xs;
+};
+export type Pose = (x: number) => [number, number]; // sleeper at x → [sideways shift, dz/dx of the track there]
+/** Concrete sleepers at `xs`, each with two rail pads, four cast shoulders, four insulators and four elastic clips
+ *  (instanced). `pose` moves them with a bent track; pass `poseKey` (e.g. the amplitude) so they are re-posed when it
+ *  changes. */
+export const Bantalan: React.FC<{ R: RelMats; xs: number[]; pose?: Pose; poseKey?: number }> = ({ R, xs, pose, poseKey = 0 }) => {
+  const set = useMemo(() => {
+    const n = xs.length;
+    const mk = (geo: BufferGeometry, mat: Material, k: number, cast = true) => { const m = new InstancedMesh(geo, mat, n * k); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; return m; };
+    return { sleeper: mk(SLEEPER, R.sleeper, 1), pad: mk(UNIT.box, R.pad, 2, false), shoulder: mk(UNIT.box, R.shoulder, 4), ins: mk(UNIT.box, R.pad, 4, false), clip: mk(CLIP, R.clip, 4), key: NaN };
+  }, [R, xs]);
+  if (set.key !== poseKey) {
+    set.key = poseKey;
+    const S = new Matrix4(), L = new Matrix4(), T = new Matrix4(), Q = new Matrix4(), ys = REL.y.sleeper;
+    const put = (m: InstancedMesh, i: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, turn = 0) => {
+      L.makeRotationY(turn); L.scale(new Vector3(sx, sy, sz)); L.setPosition(x, y, z);
+      m.setMatrixAt(i, T.multiplyMatrices(S, L));
+    };
+    xs.forEach((x, i) => {
+      const [dz, slope] = pose ? pose(x) : [0, 0];
+      S.makeRotationY(-Math.atan(slope)); S.setPosition(x, 0, dz);
+      Q.makeTranslation(0, ys - REL.sleeper.height, 0); set.sleeper.setMatrixAt(i, T.multiplyMatrices(S, Q));
+      [1, -1].forEach((sr, a) => {
+        put(set.pad, i * 2 + a, 0, ys + 0.005, sr * RAIL_Z, 0.2, 0.012, 0.165);
+        [1, -1].forEach((sd, b) => {
+          const j = i * 4 + a * 2 + b;
+          put(set.shoulder, j, 0, ys + 0.024, sr * RAIL_Z + sd * 0.097, 0.062, 0.05, 0.036);
+          put(set.ins, j, 0, ys + 0.031, sr * RAIL_Z + sd * 0.058, 0.08, 0.012, 0.03);
+          put(set.clip, j, 0, ys, sr * RAIL_Z, 1, 1, 1, sd > 0 ? 0 : Math.PI);
+        });
+      });
+    });
+    for (const m of [set.sleeper, set.pad, set.shoulder, set.ins, set.clip]) m.instanceMatrix.needsUpdate = true;
+  }
+  return <><primitive object={set.sleeper} /><primitive object={set.pad} /><primitive object={set.shoulder} /><primitive object={set.ins} /><primitive object={set.clip} /></>;
+};
+
+/** A straight rail from x0 to x1 on the line z (no joints of its own). */
+export const RelLurus: React.FC<{ R: RelMats; x0: number; x1: number; z: number }> = ({ R, x0, x1, z }) => {
+  const geo = useMemo(() => railGeo([x0, x1], z), [x0, x1, z]);
+  return <mesh geometry={geo} material={[R.rail, R.railTop, R.railEnd]} castShadow receiveShadow />;
+};
+
+/**
+ * The stretch around the joint at x = 0 (±`half`): both rails in two pieces that end at the gap, on their sleepers.
+ * `gap` = the distance between the rail ends now (the pieces grow from their far ends, like a rail that warms up);
+ * `pose` bends the −x half sideways (rails and sleepers together), `poseKey` = a number that changes when it does.
+ * Lay <RelLurus> from ±half outward and put a <Sambungan> on each rail at x = 0.
+ */
+export const RelSambung: React.FC<{ R: RelMats; half?: number; gap: number; pose?: Pose; poseKey?: number }> = ({ R, half = 12.5, gap, pose, poseKey = 0 }) => {
+  const g = useMemo(() => {
+    const L0 = half - REL.gap / 2, n = Math.round(L0 / 0.25), xs = Array.from({ length: n + 1 }, (_, i) => (L0 * i) / n);
+    return { L0, left: [1, -1].map((s) => railGeo(xs, s * RAIL_Z)), right: [1, -1].map((s) => railGeo([-L0, 0], s * RAIL_Z)), xl: sleeperXs(-half, 0), xr: sleeperXs(0, half), key: NaN };
+  }, [half]);
+  if (g.key !== poseKey) {
+    g.key = poseKey;
+    for (const geo of g.left) bendZ(geo, (lx) => (pose ? pose(lx - half)[0] : 0));
+  }
+  const k = (half - gap / 2) / g.L0, mats = [R.rail, R.railTop, R.railEnd];
+  return (
+    <>
+      {g.left.map((geo, i) => <mesh key={`l${i}`} geometry={geo} material={mats} position={[-half, 0, 0]} scale={[k, 1, 1]} castShadow receiveShadow />)}
+      {g.right.map((geo, i) => <mesh key={`r${i}`} geometry={geo} material={mats} position={[half, 0, 0]} scale={[k, 1, 1]} castShadow receiveShadow />)}
+      <Bantalan R={R} xs={g.xl} pose={pose} poseKey={poseKey} />
+      <Bantalan R={R} xs={g.xr} />
+    </>
+  );
+};
+
+/**
+ * A rail joint at (x, z): a fish plate on each side of the web and four bolts through them (heads and washers on the
+ * +z side, nuts on the −z side). `out` / `lift` slide the +z plate off with its bolts (metres), so the web, its holes
+ * (`holes` = the gap between the rail ends, to place them) and the gap show. `accent` = the material of the bolts that
+ * come off with it. Wrap the film's hero joint in <Solid id=… kind="prop">.
+ */
+export const Sambungan: React.FC<{ R: RelMats; x: number; z: number; out?: number; lift?: number; holes?: number; accent?: Material }> = ({ R, x, z, out = 0, lift = 0, holes, accent }) => {
+  const { bolts, boltY } = REL.plate, bm = accent ?? R.bolt;
+  return (
+    <group position={[x, REL.y.foot, z]}>
+      <group position={[0, lift, out]}>
+        <mesh geometry={PLATE_GEO} material={R.plate} castShadow receiveShadow />
+        {bolts.map((b) => (
+          <group key={b} position={[b, boltY, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh geometry={UNIT.cyl} material={bm} position={[0, 0.042, 0]} scale={[0.024, 0.004, 0.024]} />
+            <mesh geometry={HEX} material={bm} position={[0, 0.053, 0]} scale={[0.021, 0.018, 0.021]} castShadow />
+            <mesh geometry={UNIT.cyl} material={bm} position={[0, -0.0075, 0]} scale={[0.012, 0.095, 0.012]} />
+          </group>
+        ))}
+      </group>
+      <mesh geometry={PLATE_GEO_IN} material={R.plate} castShadow receiveShadow />
+      {bolts.map((b) => (
+        <group key={b} position={[b, boltY, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh geometry={UNIT.cyl} material={R.bolt} position={[0, -0.042, 0]} scale={[0.024, 0.004, 0.024]} />
+          <mesh geometry={HEX} material={R.bolt} position={[0, -0.054, 0]} scale={[0.021, 0.02, 0.021]} />
+        </group>
+      ))}
+      {holes !== undefined ? [-1, 1].flatMap((s) => [0.052, 0.172].map((d) => (
+        <mesh key={`${s}${d}`} geometry={UNIT.cyl} material={R.hole} position={[s * (holes / 2 + d), boltY, 0.0085]} rotation={[Math.PI / 2, 0, 0]} scale={[0.0145, 0.0008, 0.0145]} />
+      ))) : null}
+    </group>
+  );
+};
+
+// ---- the train -------------------------------------------------------------------------------------------------------------
+// Origin: the front coupler on the rail top, body toward −x, running toward +x. `dist` = metres travelled.
+// `Roda` (a wheelset) and `Bogie` are exported: a new train in its own struktur file (an electric unit, a freight
+// wagon) stands on these instead of redrawing them.
+const WHEEL = new LatheGeometry([[0.25, -0.5], [1.075, -0.5], [1.075, -0.34], [1, -0.2], [0.985, 0.5], [0.25, 0.5]].map(([r, y]) => new Vector2(r, y)), 40);
+const WZ = RAIL_Z + 0.011; // wheel centre: the flange runs inside the gauge face
+export const Roda: React.FC<{ M: SiteMats; R: RelMats; x: number; r: number; spin: number }> = ({ M, R, x, r, spin }) => (
+  <group position={[x, r, 0]} rotation={[0, 0, -spin]}>
+    <mesh geometry={UNIT.cyl} material={R.wheelWeb} rotation={[Math.PI / 2, 0, 0]} scale={[0.075, 2 * WZ, 0.075]} />
+    {[1, -1].map((s) => (
+      <group key={s} position={[0, 0, s * WZ]} rotation={[(s * Math.PI) / 2, 0, 0]}>
+        <mesh geometry={WHEEL} material={R.wheel} scale={[r, 0.135, r]} castShadow />
+        <mesh geometry={UNIT.cyl} material={R.wheelWeb} position={[0, 0.012, 0]} scale={[r * 0.9, 0.1, r * 0.9]} />
+        <mesh geometry={UNIT.cyl} material={R.wheel} position={[0, 0.05, 0]} scale={[r * 0.3, 0.1, r * 0.3]} />
+        {[0, 1, 2].map((i) => <mesh key={i} geometry={UNIT.cyl} material={M.dark} position={[Math.cos(i * 2.094) * r * 0.6, 0.063, Math.sin(i * 2.094) * r * 0.6]} scale={[r * 0.12, 0.004, r * 0.12]} />)}
+      </group>
+    ))}
+  </group>
+);
+export const Bogie: React.FC<{ M: SiteMats; R: RelMats; x: number; axles: number[]; r: number; dist: number }> = ({ M, R, x, axles, r, dist }) => {
+  const span = axles[axles.length - 1] - axles[0];
+  return (
+    <>
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <RB m={M.dark} p={[x, r + 0.08, s * 0.99]} s={[span + 1.1, 0.2, 0.12]} r={0.05} />
+          {axles.map((a) => <RB key={a} m={R.shoulder} p={[x + a, r, s * 1.0]} s={[0.32, 0.34, 0.18]} r={0.06} />)}
+          {axles.slice(1).map((a, i) => <mesh key={a} geometry={UNIT.cyl} material={M.steel} position={[x + (a + axles[i]) / 2, r + 0.27, s * 0.99]} scale={[0.1, 0.22, 0.1]} />)}
+        </group>
+      ))}
+      <RB m={M.dark} p={[x, r + 0.3, 0]} s={[0.5, 0.22, 2.1]} r={0.06} />
+      {axles.map((a) => <Roda key={a} M={M} R={R} x={x + a} r={r} spin={dist / r} />)}
+    </>
+  );
+};
+export type TrainPaint = { loco: Material; band: Material; coach: Material; roof: Material };
+
+const LOCO = { length: 14, bogies: [-3, -11], axles: [-1.7, 0, 1.7], r: 0.45 };
+const Loko: React.FC<{ M: SiteMats; R: RelMats; P: TrainPaint; dist: number }> = ({ M, R, P, dist }) => (
+  <>
+    <RB m={M.dark} p={[-7, 1.18, 0]} s={[13.7, 0.26, 2.72]} r={0.06} />
+    {[-0.42, -13.58].map((x) => <RB key={x} m={M.dark} p={[x, 0.72, 0]} s={[0.5, 0.62, 2.5]} r={0.08} />)}
+    {[0.08, -14.08].map((x) => <RB key={x} m={M.steel} p={[x, 0.88, 0]} s={[0.5, 0.22, 0.26]} r={0.05} />)}
+    {/* cab: full width at the front, glass, lights */}
+    <RB m={P.loco} p={[-2, 2.5, 0]} s={[2.7, 2.4, 2.74]} r={0.2} />
+    <RB m={P.roof} p={[-2, 3.72, 0]} s={[2.8, 0.14, 2.6]} r={0.07} />
+    <RB m={P.band} p={[-2, 2.0, 0]} s={[2.73, 0.34, 2.77]} r={0.05} shadow={false} />
+    <RB m={M.light} p={[-0.63, 3.52, 0]} s={[0.08, 0.16, 0.5]} r={0.04} shadow={false} />
+    {[1, -1].map((s) => (
+      <group key={s}>
+        <RB m={M.glass} p={[-0.63, 3.03, s * 0.66]} s={[0.08, 0.7, 1.08]} r={0.04} shadow={false} />
+        <RB m={M.light} p={[-0.63, 1.62, s * 1.0]} s={[0.08, 0.16, 0.26]} r={0.04} shadow={false} />
+        <RB m={M.glass} p={[-1.75, 3.03, s * 1.36]} s={[1.25, 0.7, 0.06]} r={0.03} shadow={false} />
+        <RB m={M.dark} p={[-2.9, 2.35, s * 1.365]} s={[0.62, 1.9, 0.03]} r={0.012} shadow={false} />
+        {/* long hood: grilles, doors, walkway rail */}
+        <RB m={M.dark} p={[-5.6, 2.9, s * 1.075]} s={[2.4, 0.7, 0.04]} r={0.015} shadow={false} />
+        <RB m={M.dark} p={[-11.6, 2.85, s * 1.075]} s={[2.8, 0.9, 0.04]} r={0.015} shadow={false} />
+        {[2.66, 2.8, 2.94, 3.08].map((y) => <mesh key={y} geometry={UNIT.box} material={M.steel} position={[-11.6, y, s * 1.098]} scale={[2.7, 0.03, 0.012]} />)}
+        {[-7.3, -8.1, -8.9, -9.7].map((x) => <mesh key={x} geometry={UNIT.box} material={M.dark} position={[x, 2.75, s * 1.074]} scale={[0.03, 1.3, 0.012]} />)}
+        <mesh geometry={UNIT.cyl} material={M.steel} position={[-8.5, 2.28, s * 1.31]} rotation={[0, 0, Math.PI / 2]} scale={[0.024, 10.1, 0.024]} />
+        {[-3.6, -5.56, -7.52, -9.48, -11.44, -13.4].map((x) => <mesh key={x} geometry={UNIT.cyl} material={M.steel} position={[x, 1.8, s * 1.31]} scale={[0.02, 0.98, 0.02]} />)}
+      </group>
+    ))}
+    <RB m={P.loco} p={[-8.5, 2.38, 0]} s={[10.3, 2.16, 2.14]} r={0.16} />
+    <RB m={P.band} p={[-8.5, 2.0, 0]} s={[10.33, 0.34, 2.17]} r={0.05} shadow={false} />
+    <RB m={M.dark} p={[-6, 3.52, 0]} s={[0.6, 0.2, 0.5]} r={0.06} />
+    {[-11, -12.5].map((x) => (
+      <group key={x}>
+        <mesh geometry={UNIT.cyl} material={M.dark} position={[x, 3.48, 0]} scale={[0.6, 0.06, 0.6]} />
+        <mesh geometry={UNIT.cyl} material={M.steel} position={[x, 3.5, 0]} scale={[0.14, 0.07, 0.14]} />
+      </group>
+    ))}
+    <RB m={M.dark} p={[-7, 0.66, 0]} s={[3.4, 0.62, 2.3]} r={0.26} />
+    {LOCO.bogies.map((x) => <Bogie key={x} M={M} R={R} x={x} axles={LOCO.axles} r={LOCO.r} dist={dist} />)}
+  </>
+);
+
+const COACH = { length: 20, bogies: [-3, -17], axles: [-1.1, 1.1], r: 0.385 };
+const Gerbong: React.FC<{ M: SiteMats; R: RelMats; P: TrainPaint; dist: number; last?: boolean }> = ({ M, R, P, dist, last = false }) => (
+  <>
+    <RB m={M.dark} p={[-10, 1.0, 0]} s={[19.2, 0.2, 2.6]} r={0.05} />
+    <RB m={P.coach} p={[-10, 2.4, 0]} s={[19.6, 2.6, 2.9]} r={0.24} />
+    <RB m={P.roof} p={[-10, 3.72, 0]} s={[19.3, 0.2, 2.5]} r={0.1} />
+    <RB m={P.band} p={[-10, 1.95, 0]} s={[19.62, 0.46, 2.93]} r={0.06} shadow={false} />
+    <RB m={P.band} p={[-10, 1.38, 0]} s={[19.62, 0.1, 2.93]} r={0.04} shadow={false} />
+    {[-5, -15].map((x) => <RB key={x} m={M.steel} p={[x, 3.9, 0]} s={[2.4, 0.24, 1.6]} r={0.08} />)}
+    <RB m={M.dark} p={[0.15, 2.3, 0]} s={[0.6, 2.1, 1.3]} r={0.1} />
+    <RB m={M.steel} p={[-20.12, 0.88, 0]} s={[0.5, 0.22, 0.26]} r={0.05} />
+    {[1, -1].map((s) => (
+      <group key={s}>
+        {Array.from({ length: 9 }, (_, i) => <RB key={i} m={M.glass} p={[-3.2 - i * 1.7, 2.78, s * 1.44]} s={[1.3, 0.84, 0.06]} r={0.03} shadow={false} />)}
+        {[-1.25, -18.75].map((x) => (
+          <group key={x}>
+            <RB m={M.dark} p={[x, 2.3, s * 1.445]} s={[0.86, 2.0, 0.04]} r={0.015} shadow={false} />
+            <RB m={M.glass} p={[x, 2.78, s * 1.455]} s={[0.5, 0.7, 0.04]} r={0.015} shadow={false} />
+          </group>
+        ))}
+        <RB m={M.dark} p={[-8.4, 0.68, s * 0.82]} s={[2.6, 0.46, 0.7]} r={0.08} />
+        <RB m={M.dark} p={[-12.2, 0.7, s * -0.82]} s={[1.6, 0.42, 0.7]} r={0.08} />
+        {last ? <RB m={M.tail} p={[-19.8, 1.66, s * 1.1]} s={[0.08, 0.18, 0.3]} r={0.03} shadow={false} /> : null}
+      </group>
+    ))}
+    {COACH.bogies.map((x) => <Bogie key={x} M={M} R={R} x={x} axles={COACH.axles} r={COACH.r} dist={dist} />)}
+  </>
+);
+
+const LINK = 0.6, COACHES = 3;
+const coachX = (i: number) => -(LOCO.length + LINK) - i * (COACH.length + LINK);
+/** The train's measures. `axles` = how far behind the front coupler every axle is (for "jeg-jeg" at a joint). */
+export const KERETA = {
+  length: LOCO.length + COACHES * (COACH.length + LINK), width: 2.9, height: 4.0,
+  axles: [
+    ...LOCO.bogies.flatMap((b) => LOCO.axles.map((a) => -(b + a))),
+    ...Array.from({ length: COACHES }, (_, i) => COACH.bogies.flatMap((b) => COACH.axles.map((a) => -(coachX(i) + b + a)))).flat(),
+  ].sort((a, b) => a - b),
+};
+/** A diesel locomotive and three coaches (75.8 m). Place the group at [x of the front coupler, REL.y.rail, 0]. */
+export const Kereta: React.FC<{ M: SiteMats; R: RelMats; paint: TrainPaint; dist: number }> = ({ M, R, paint, dist }) => (
+  <>
+    <Loko M={M} R={R} P={paint} dist={dist} />
+    {Array.from({ length: COACHES }, (_, i) => <group key={i} position={[coachX(i), 0, 0]}><Gerbong M={M} R={R} P={paint} dist={dist} last={i === COACHES - 1} /></group>)}
+  </>
+);
+
+// ---- light ---------------------------------------------------------------------------------------------------------------------
+/** Shadow biases of the sun for close work on centimetre-sized parts. `Outdoor` is tuned for a ±115 m shadow box (a
+ *  5 cm normal offset); when a film shrinks the box around a detail, mount this after <Outdoor> with the offsets that
+ *  fit the box (≈ two shadow texels for `normal`). */
+export const SunBias: React.FC<{ normal: number; bias: number }> = ({ normal, bias }) => {
+  const scene = useThree((s) => s.scene);
+  useLayoutEffect(() => {
+    scene.traverse((o) => {
+      const l = o as DirectionalLight;
+      if (l.isDirectionalLight && l.castShadow) { l.shadow.normalBias = normal; l.shadow.bias = bias; }
+    });
+  });
+  return null;
+};

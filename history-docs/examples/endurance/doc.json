@@ -1,0 +1,757 @@
+{
+ "title": "The Endurance",
+ "slug": "endurance",
+ "voiceName": "Charon",
+ "names": [
+  {
+   "name": "Shackleton"
+  },
+  {
+   "name": "Endurance"
+  },
+  {
+   "name": "South Georgia"
+  },
+  {
+   "name": "Weddell",
+   "say": "Weddle"
+  },
+  {
+   "name": "Elephant Island"
+  },
+  {
+   "name": "Caird",
+   "say": "Card"
+  },
+  {
+   "name": "Worsley"
+  },
+  {
+   "name": "Crean",
+   "say": "Crane"
+  },
+  {
+   "name": "Stromness"
+  },
+  {
+   "name": "Yelcho",
+   "say": "Yell-cho"
+  }
+ ],
+ "chapters": [
+  {
+   "title": "Into the Ice",
+   "kicker": "The Weddell Sea, 1914–1915",
+   "beats": [
+    {
+     "id": "c1b1",
+     "text": "In 1915, the Antarctic ice crushed Ernest Shackleton's ship. Its 28 men were stranded on the frozen sea. Every one came home.",
+     "headline": {
+      "text": "CRUSHED BY THE ICE",
+      "hi": "CRUSHED",
+      "kicker": "Antarctica, 1915",
+      "at": "crushed"
+     },
+     "blocks": [
+      {
+       "type": "print",
+       "img": "shackleton_portrait.jpg",
+       "title": "Ernest Shackleton",
+       "sub": "Expedition leader",
+       "at": "Ernest"
+      },
+      {
+       "type": "print",
+       "img": "endurance_pressure_ridge.jpg",
+       "title": "The Endurance",
+       "sub": "In the ice, Frank Hurley, 1915",
+       "size": "large",
+       "at": "ship",
+       "key": "Every one came home",
+       "keyAt": "home"
+      },
+      {
+       "type": "counter",
+       "value": 28,
+       "suffix": " men",
+       "label": "Stranded",
+       "at": "28"
+      },
+      {
+       "type": "prop",
+       "kind": "snow",
+       "at": "frozen",
+       "for": 6
+      }
+     ]
+    },
+    {
+     "id": "c1b2",
+     "text": "The Endurance sailed from South Georgia on 5 December 1914.",
+     "headline": {
+      "text": "ENDURANCE SAILS SOUTH",
+      "hi": "SOUTH",
+      "kicker": "South Georgia",
+      "at": "sailed"
+     },
+     "blocks": [
+      {
+       "type": "print",
+       "img": "endurance_full_sail.jpg",
+       "title": "The Endurance",
+       "sub": "Under full sail, 1915",
+       "at": "Endurance"
+      },
+      {
+       "type": "prop",
+       "kind": "ship",
+       "at": "sailed"
+      },
+      {
+       "type": "date",
+       "kicker": "Leaves South Georgia",
+       "text": "5 December 1914",
+       "at": "December",
+       "card": "hero"
+      }
+     ]
+    },
+    {
+     "id": "c1b3",
+     "text": "By January 1915, the pack ice of the Weddell Sea had trapped her fast.",
+     "headline": {
+      "text": "TRAPPED IN THE PACK",
+      "hi": "TRAPPED",
+      "kicker": "January 1915",
+      "at": "January"
+     },
+     "blocks": [
+      {
+       "type": "print",
+       "img": "endurance_pack_ice.jpg",
+       "title": "Beset",
+       "sub": "Endurance in the pack ice, 1915",
+       "at": "January",
+       "key": "Trapped",
+       "keyAt": "trapped",
+       "trace": {
+        "at": "pack"
+       }
+      },
+      {
+       "type": "map",
+       "title": "INTO THE PACK ICE",
+       "at": "Weddell",
+       "places": [
+        {
+         "name": "South Georgia",
+         "lon": -36.51,
+         "lat": -54.28
+        },
+        {
+         "name": "Weddell Sea",
+         "lon": -40,
+         "lat": -67.5,
+         "kind": "sea",
+         "at": "Weddell"
+        },
+        {
+         "name": "Trapped",
+         "lon": -31.5,
+         "lat": -76.57,
+         "tag": true,
+         "at": "trapped"
+        }
+       ],
+       "route": {
+        "points": [
+         [
+          -36.51,
+          -54.28
+         ],
+         [
+          -30.5,
+          -56.8
+         ],
+         [
+          -26.5,
+          -59.5
+         ],
+         [
+          -21,
+          -64.5
+         ],
+         [
+          -18.5,
+          -69.5
+         ],
+         [
+          -21,
+          -73
+         ],
+         [
+          -26,
+          -75.2
+         ],
+         [
+          -31.5,
+          -76.57
+         ]
+        ],
+        "at": "Weddell",
+        "to": "trapped"
+       },
+       "size": "normal",
+       "actions": [
+        {
+         "kind": "ship",
+         "from": "South Georgia",
+         "to": "Trapped",
+         "at": "Weddell",
+         "untilAt": "trapped"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "The Ship Is Lost",
+   "kicker": "The Weddell Sea, 1915",
+   "beats": [
+    {
+     "id": "c2b1",
+     "text": "For months the ice squeezed her hull. On 27 October 1915, Shackleton ordered his men onto the ice.",
+     "headline": {
+      "text": "ABANDON SHIP",
+      "hi": "ABANDON",
+      "kicker": "27 October 1915",
+      "at": "squeezed"
+     },
+     "blocks": [
+      {
+       "type": "prop",
+       "kind": "hourglass",
+       "at": "months"
+      },
+      {
+       "type": "print",
+       "img": "shackleton_portrait.jpg",
+       "title": "Ernest Shackleton",
+       "sub": "Orders the men onto the ice",
+       "at": "Shackleton",
+       "stamp": "Abandon ship",
+       "stampAt": "ordered"
+      },
+      {
+       "type": "date",
+       "text": "27 October 1915",
+       "at": "October"
+      }
+     ]
+    },
+    {
+     "id": "c2b2",
+     "text": "In his diary he wrote: the task is to reach land with all the members of the Expedition.",
+     "headline": {
+      "text": "THE TASK AHEAD",
+      "hi": "TASK",
+      "kicker": "Shackleton's diary",
+      "at": "In"
+     },
+     "blocks": [
+      {
+       "type": "prop",
+       "kind": "candle",
+       "at": "diary"
+      },
+      {
+       "type": "quote",
+       "text": "The end of the Endurance has come. … The task is to reach land with all the members of the Expedition.",
+       "by": "Ernest Shackleton, diary, 27 October 1915 (South, 1919)",
+       "mark": "all the members",
+       "markAt": "with",
+       "at": "task"
+      }
+     ]
+    },
+    {
+     "id": "c2b3",
+     "text": "On 21 November 1915, she sank as the men watched from their camp on the ice.",
+     "headline": {
+      "text": "THE SHIP IS LOST",
+      "hi": "LOST",
+      "kicker": "21 November 1915",
+      "at": "November"
+     },
+     "blocks": [
+      {
+       "type": "map",
+       "title": "THE DRIFT",
+       "sub": "Weddell Sea, January to November 1915",
+       "at": "On",
+       "places": [
+        {
+         "name": "Beset, Jan 1915",
+         "lon": -31.5,
+         "lat": -76.57
+        },
+        {
+         "name": "Weddell Sea",
+         "lon": -42,
+         "lat": -71.2,
+         "kind": "sea"
+        },
+        {
+         "name": "Sank here",
+         "lon": -52.3,
+         "lat": -68.7,
+         "tag": true,
+         "at": "November"
+        }
+       ],
+       "route": {
+        "points": [
+         [
+          -31.5,
+          -76.57
+         ],
+         [
+          -35,
+          -76.9
+         ],
+         [
+          -40,
+          -76.6
+         ],
+         [
+          -44,
+          -75.5
+         ],
+         [
+          -47,
+          -74.2
+         ],
+         [
+          -49,
+          -72.8
+         ],
+         [
+          -50.5,
+          -71
+         ],
+         [
+          -51.5,
+          -69.6
+         ],
+         [
+          -52.3,
+          -68.7
+         ]
+        ],
+        "at": "November",
+        "to": "1915"
+       },
+       "size": "normal"
+      },
+      {
+       "type": "print",
+       "img": "endurance_sinking.jpg",
+       "title": "The Endurance, wrecked",
+       "sub": "Frank Hurley, November 1915",
+       "size": "large",
+       "at": "sank",
+       "stamp": "Lost",
+       "stampAt": "watched"
+      }
+     ]
+    },
+    {
+     "id": "c2b4",
+     "text": "Now they had only the ice, and three small boats.",
+     "headline": {
+      "text": "THREE SMALL BOATS",
+      "hi": "BOATS",
+      "at": "Now"
+     },
+     "blocks": []
+    }
+   ]
+  },
+  {
+   "title": "The Open Boat",
+   "kicker": "Elephant Island to South Georgia, 1916",
+   "beats": [
+    {
+     "id": "c3b1",
+     "text": "In April 1916, the boats carried all 28 men to Elephant Island.",
+     "headline": {
+      "text": "ASHORE ON ELEPHANT ISLAND",
+      "hi": "ASHORE",
+      "kicker": "April 1916",
+      "at": "In"
+     },
+     "blocks": [
+      {
+       "type": "date",
+       "text": "April 1916",
+       "at": "April"
+      },
+      {
+       "type": "print",
+       "img": "elephant_island_landing.jpg",
+       "title": "Elephant Island",
+       "sub": "Landed 15 April 1916",
+       "at": "boats",
+       "key": "All 28 ashore",
+       "keyAt": "Island",
+       "subRoll": {
+        "from": 9,
+        "at": "Elephant"
+       }
+      }
+     ]
+    },
+    {
+     "id": "c3b2",
+     "text": "On 24 April, Shackleton and five others sailed the James Caird for South Georgia, 800 miles away.",
+     "headline": {
+      "text": "800 MILES BY OPEN BOAT",
+      "hi": "OPEN",
+      "kicker": "24 April 1916",
+      "at": "Caird"
+     },
+     "blocks": [
+      {
+       "type": "map",
+       "title": "THE JAMES CAIRD",
+       "sub": "Elephant Island to South Georgia, 1916",
+       "at": "On",
+       "places": [
+        {
+         "name": "Elephant Island",
+         "lon": -55.1,
+         "lat": -61.1
+        },
+        {
+         "name": "Scotia Sea",
+         "lon": -46,
+         "lat": -59.2,
+         "kind": "sea"
+        },
+        {
+         "name": "South Georgia",
+         "lon": -37.3,
+         "lat": -54.17
+        }
+       ],
+       "route": {
+        "points": [
+         [
+          -54.9,
+          -60.95
+         ],
+         [
+          -54.2,
+          -59.9
+         ],
+         [
+          -51.8,
+          -58.3
+         ],
+         [
+          -47.5,
+          -56.8
+         ],
+         [
+          -42.5,
+          -55.5
+         ],
+         [
+          -39,
+          -54.6
+         ],
+         [
+          -37.6,
+          -54.2
+         ]
+        ],
+        "at": "April",
+        "to": "sailed"
+       },
+       "size": "normal",
+       "actions": [
+        {
+         "kind": "ship",
+         "from": "Elephant Island",
+         "to": "South Georgia",
+         "at": "sailed",
+         "untilAt": "away"
+        }
+       ],
+       "people": [
+        {
+         "img": "shackleton_portrait.jpg",
+         "title": "Shackleton",
+         "place": "South Georgia",
+         "at": "Shackleton"
+        },
+        {
+         "img": "frank_worsley.jpg",
+         "title": "Worsley",
+         "place": "South Georgia",
+         "at": "Shackleton"
+        }
+       ]
+      },
+      {
+       "type": "print",
+       "img": "james_caird_launch.jpg",
+       "title": "The James Caird",
+       "sub": "Launched 24 April 1916",
+       "at": "Caird"
+      },
+      {
+       "type": "prop",
+       "kind": "compass",
+       "bearing": 40,
+       "at": "sailed"
+      },
+      {
+       "type": "counter",
+       "value": 800,
+       "suffix": " miles",
+       "label": "In an open boat",
+       "at": "800"
+      }
+     ]
+    },
+    {
+     "id": "c3b3",
+     "text": "After 17 days they landed. Then Shackleton, Worsley and Crean crossed the mountains to the whaling station at Stromness.",
+     "headline": {
+      "text": "ACROSS THE MOUNTAINS",
+      "hi": "MOUNTAINS",
+      "kicker": "South Georgia, May 1916",
+      "at": "crossed"
+     },
+     "blocks": [
+      {
+       "type": "plate",
+       "title": "South Georgia",
+       "sub": "Landed after 17 days",
+       "at": "landed",
+       "key": "To Stromness",
+       "keyAt": "Stromness"
+      },
+      {
+       "type": "prop",
+       "kind": "clock",
+       "spin": true,
+       "at": "days"
+      },
+      {
+       "type": "print",
+       "img": "shackleton_portrait.jpg",
+       "title": "Shackleton",
+       "size": "small",
+       "at": "Shackleton"
+      },
+      {
+       "type": "print",
+       "img": "frank_worsley.jpg",
+       "title": "Frank Worsley",
+       "sub": "Captain, navigator",
+       "size": "small",
+       "at": "Worsley"
+      },
+      {
+       "type": "plate",
+       "title": "Tom Crean",
+       "sub": "Second officer",
+       "at": "Crean"
+      }
+     ],
+     "board": "evidence"
+    }
+   ],
+   "transition": "whip"
+  },
+  {
+   "title": "All Saved",
+   "kicker": "Elephant Island, 1916",
+   "beats": [
+    {
+     "id": "c4b1",
+     "text": "On 30 August 1916, the Chilean ship Yelcho reached Elephant Island. Not one of the 28 men had been lost.",
+     "headline": {
+      "text": "ALL 28 SAVED",
+      "hi": "SAVED",
+      "kicker": "30 August 1916",
+      "at": "Not"
+     },
+     "blocks": [
+      {
+       "type": "map",
+       "title": "THE YELCHO",
+       "sub": "Punta Arenas to Elephant Island, August 1916",
+       "at": "On",
+       "places": [
+        {
+         "name": "Punta Arenas",
+         "lon": -70.91,
+         "lat": -53.16
+        },
+        {
+         "name": "Drake Passage",
+         "lon": -65,
+         "lat": -58.2,
+         "kind": "sea"
+        },
+        {
+         "name": "Elephant Island",
+         "lon": -55.1,
+         "lat": -61.1,
+         "tag": true,
+         "at": "Chilean"
+        }
+       ],
+       "route": {
+        "points": [
+         [
+          -70.91,
+          -53.16
+         ],
+         [
+          -70.3,
+          -52.75
+         ],
+         [
+          -69.3,
+          -52.5
+         ],
+         [
+          -68,
+          -52.4
+         ],
+         [
+          -67,
+          -52.7
+         ],
+         [
+          -65,
+          -54
+         ],
+         [
+          -63.3,
+          -55
+         ],
+         [
+          -59,
+          -58.3
+         ],
+         [
+          -55.3,
+          -60.9
+         ]
+        ],
+        "at": "August",
+        "to": "ship"
+       },
+       "size": "normal",
+       "sides": {
+        "Chile": "ally"
+       },
+       "focus": [
+        {
+         "name": "Chile",
+         "at": "Chilean",
+         "side": "ally"
+        }
+       ],
+       "actions": [
+        {
+         "kind": "ship",
+         "from": "Punta Arenas",
+         "to": "Elephant Island",
+         "at": "Yelcho",
+         "untilAt": "reached"
+        }
+       ]
+      },
+      {
+       "type": "print",
+       "img": "yelcho_rescue.jpg",
+       "title": "The Yelcho",
+       "sub": "Rescue at Elephant Island, 1916",
+       "at": "Not",
+       "stamp": "All saved",
+       "stampAt": "lost"
+      }
+     ]
+    },
+    {
+     "id": "c4b2",
+     "text": "On 5 March 2022, searchers found the Endurance, 3,008 metres down.",
+     "headline": {
+      "text": "ENDURANCE FOUND",
+      "hi": "FOUND",
+      "kicker": "Weddell Sea, 2022",
+      "at": "searchers"
+     },
+     "blocks": [
+      {
+       "type": "date",
+       "kicker": "The wreck is found",
+       "text": "5 March 2022",
+       "at": "March"
+      },
+      {
+       "type": "print",
+       "img": "endurance_full_sail.jpg",
+       "title": "The Endurance",
+       "sub": "3,008 metres down",
+       "at": "Endurance",
+       "stamp": "Found",
+       "stampAt": "metres"
+      },
+      {
+       "type": "counter",
+       "value": 3008,
+       "suffix": " m",
+       "label": "Depth of the wreck",
+       "at": "3,008"
+      }
+     ]
+    },
+    {
+     "id": "c4b3",
+     "text": "The ship was lost. Her crew was not.",
+     "headline": {
+      "text": "THE CREW CAME HOME",
+      "hi": "HOME",
+      "at": "The"
+     },
+     "blocks": [
+      {
+       "type": "print",
+       "img": "elephant_island_party.jpg",
+       "title": "The Elephant Island party",
+       "sub": "10 May 1916",
+       "size": "large",
+       "at": "ship",
+       "key": "Not one lost",
+       "keyAt": "not"
+      },
+      {
+       "type": "stamp",
+       "text": "Case closed",
+       "at": "lost"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{"type": "map", "title": "THE WESTERN FRONT", "sub": "August 1914", "size": "large",
+ "places": [
+   {"name": "Paris", "lon": 2.35, "lat": 48.86},
+   {"name": "Berlin", "lon": 13.4, "lat": 52.52},
+   {"name": "Liège", "lon": 5.57, "lat": 50.63},
+   {"name": "London", "lon": -0.13, "lat": 51.5},
+   {"name": "North Sea", "lon": 3.2, "lat": 55.2, "kind": "sea"}
+ ],
+ "sides": {"Germany": "aggressor", "France": "defender", "Belgium": "defender", "United Kingdom": "ally", "Netherlands": "neutral", "Switzerland": "neutral"},
+ "focus": [{"name": "Belgium", "side": "defender"}],
+ "actions": [
+   {"kind": "arrow", "from": [7.2, 51.3], "to": [3.6, 50.2]},
+   {"kind": "arrow", "from": [7.4, 49.9], "to": [4.4, 49.0], "bend": -0.25},
+   {"kind": "tank", "from": [10.8, 51.6], "to": [6.6, 51.7], "count": 3},
+   {"kind": "plane", "from": [12.5, 50.2], "to": [5.4, 48.4], "count": 2},
+   {"kind": "ship", "from": [-1.8, 50.4], "to": [1.4, 51.1]},
+   {"kind": "burst", "after": 4},
+   {"kind": "missile", "from": [8.4, 49.1], "to": "Paris"},
+   {"kind": "fire", "on": "Liège"},
+   {"kind": "troops", "from": [5.9, 47.7], "to": [3.7, 48.2]}
+ ],
+ "people": [
+   {"img": "shackleton_portrait.jpg", "title": "Joffre", "place": "Paris"},
+   {"img": "frank_worsley.jpg", "title": "Moltke", "place": "Berlin"}
+ ]}

@@ -1,0 +1,22 @@
+{
+  "name": "history-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Make narrated history documentaries (case-file look) with Claude Code: research, script, voice, public-domain pictures, automatic layout and camera, local render.",
+  "scripts": {
+    "make": "node tools/make.mjs",
+    "studio": "remotion studio src/index.js"
+  },
+  "dependencies": {
+    "@fontsource/courier-prime": "5.3.0",
+    "@fontsource/old-standard-tt": "5.3.0",
+    "@fontsource/special-elite": "5.3.0",
+    "@remotion/bundler": "4.0.290",
+    "@remotion/cli": "4.0.290",
+    "@remotion/renderer": "4.0.290",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.290"
+  }
+}
