@@ -1,27 +1,18 @@
 # 📜 Sertifikat Backup
 
-Sertifikat integritas untuk arsip **Skills Animasi**.
+Sertifikat integritas untuk repo **putra84048/skills-animasi** (private).
 
 | Field | Value |
 |---|---|
-| Nama arsip | `SKILLS-ANIMASI.zip` |
-| Ukuran arsip | 1.119.539.941 bytes (1,04 GiB) |
-| SHA-256 arsip | `f5271a200a4788fa2559a42d705bdc9fb40492d98f81cf4b41cf8142f210da66` |
-| Jumlah skill (`SKILL.md`) | 241 |
-| Folder top-level | 114 |
-| Total file (unpacked) | 15.168 |
-| Ukuran unpacked | 1.434.498.661 bytes |
-| Tanggal backup | 2026-12-17 (isi arsip), 2026-12-26 (repo) |
-| Sumber | Backup skills animasi (241 skills) |
+| Tanggal pembersihan | 2026-12-27 |
+| Jumlah skill (`SKILL.md`) | 196 |
+| Folder top-level | 83 |
+| Total file | 11096 |
+| Ukuran unpacked | 1098611742 bytes |
+| Lisensi repo | MIT (lihat `LICENSE`) |
 | Status | ✅ Verified |
 
 ## Verifikasi
-
-Cek isi arsip:
-```bash
-sha256sum SKILLS-ANIMASI.zip
-# f5271a200a4788fa2559a42d705bdc9fb40492d98f81cf4b41cf8142f210da66
-```
 
 Cek file repo:
 ```bash
@@ -30,10 +21,10 @@ sha256sum -c MANIFEST.sha256
 
 Hitung ulang skill:
 ```bash
-find . -name SKILL.md | wc -l   # 241
+find . -name SKILL.md | wc -l   # 196
 ```
 
 ## Catatan
-- Semua 241 `SKILL.md` sudah ter-include.
-- File >90MB tidak ada (maksimum ~36MB — aman untuk GitHub).
-- Lisensi tiap skill mengikuti `LICENSE.md` masing-masing folder.
+- Semua 196 `SKILL.md` sudah ter-include.
+- Folder berlisensi pembeli/komersial (Kreatorlab, Coded Shorts Segment Zero, Motion Format, 2D Stickman, kit mod APK) sudah dihapus 27 Des 2026.
+- Lisensi tiap skill mengikuti `LICENSE.md` masing-masing folder bila ada.
